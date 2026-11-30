@@ -4,7 +4,7 @@
 
 Help someone find activities near a location, save interesting places, and plan one or more possible trips. The user can compare weather-based plans, view routes by day, and save a selected plan to Google Calendar.
 
-## Build Assumptions
+### Implementation assumptions
 
 - Implementation type: a client-side web application with no application backend.
 - Primary build target: desktop web, with the responsive mobile behavior defined below.
@@ -16,7 +16,7 @@ Help someone find activities near a location, save interesting places, and plan 
 - Supported browsers: current Chrome, Edge, Firefox, and Safari.
 - Local data may be cleared only when the user requests a reset or clears browser storage. It must not expire or be silently discarded after a refresh.
 
-## Data Model
+### Data model
 
 The browser stores versioned JSON under local storage. The implementer may use one or several storage keys, but the following entities must retain the stated fields.
 
@@ -340,7 +340,7 @@ Store saved searches, lists, plans, and calendar entries in the browser so they 
 
 On a phone, stack the map, sidebar, filters, and calendar controls so users can reach them without horizontal scrolling.
 
-## Required Behavior and Edge Cases
+### Required behavior and edge cases
 
 ### Dates and Time
 
@@ -567,7 +567,7 @@ Inputs:
 - Guaranteeing real-time traffic or exact arrival times
 - Rating-provider integrations without authorized API access
 
-## API References
+### API references
 
 - Google Places Nearby Search: https://developers.google.com/maps/documentation/places/web-service/nearby-search
 - Google Places fields and ratings: https://developers.google.com/maps/documentation/places/web-service/data-fields

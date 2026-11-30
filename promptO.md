@@ -12,3 +12,8 @@
 - Asked: Add schedule/travel warnings, trip budgets, plan comparison, opening hours and reservations, demo mode, and a warm vintage-travel visual design.
 - Changed: Expanded spec.md inputs and data fields, calculations, outputs, demo behavior, visual direction, and validation cases for these features.
 - Worked: Updated specification only; no code was written. Rechecked hand calculations for radius, route, and budget cases.
+
+## 2026-11-30
+- Asked: Make the specification fit the provided seven-section format.
+- Changed: Converted extra top-level specification headings into subsections so spec.md now has exactly Purpose, Inputs, Calculations, Outputs, Look and feel, Validation, and Out of scope.
+- Worked: The format check confirmed exactly those seven top-level `##` headings.
