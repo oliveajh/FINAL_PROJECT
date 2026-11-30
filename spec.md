@@ -69,6 +69,8 @@ The browser stores versioned JSON under local storage. The implementer may use o
 - Ordered scheduled activities
 - Route order for each day
 - Google Calendar event-ID mappings
+- Trip budget, in US dollars
+- Budget warning state
 
 ### Scheduled Activity
 
@@ -81,6 +83,9 @@ The browser stores versioned JSON under local storage. The implementer may use o
 - Duration, in minutes
 - Setting: indoor, outdoor, or flexible
 - Optional saved cost estimate, in US dollars
+- Optional reservation requirement
+- Optional reservation information URL
+- Place opening-hours information for the activity date
 
 ### Other State
 
@@ -128,6 +133,7 @@ Each activity can have an optional user-entered cost estimate, duration, and ind
 | Calendar view | 7-day, week, or month | 7-day | Buttons or dropdown |
 | Plan name | Text, up to 40 characters | Plan A | Text box |
 | Weather profile | Any, sunny/outdoor, or rainy/indoor | Any | Dropdown |
+| Trip budget | US dollars per trip; $0–$100,000 | Off | Number box |
 | Activity date | Calendar date | Selected date | Calendar |
 | Activity start time | Local time | 10:00 a.m. | Time picker |
 | Activity duration | 15 minutes–24 hours, in 15-minute increments | 60 minutes | Number box or dropdown |
@@ -146,6 +152,11 @@ The user can create, rename, duplicate, and delete plans. Each plan has its own 
 | Starting location | Place name or address | First activity of the day | Search box |
 | Return to starting location | On or off | Off | Checkbox |
 | Optimize route | On or off | On | Button or checkbox |
+| Demo mode | On or off | Off | Toggle |
+
+### Demo Mode
+
+Demo mode includes bundled sample locations, places, opening hours, reservation notes, weather forecasts, route travel times, and at least Plan A and Plan B. It must work with no API key and no internet connection.
 
 ## Calculations
 
@@ -197,6 +208,35 @@ For each scheduled activity:
 - `end time = start time + duration`
 - Dragging a saved activity onto a calendar date uses a default start time of 10:00 a.m. and a default duration of 60 minutes. The user can edit both.
 
+### Schedule and Travel Warnings
+
+- If two activities overlap, flag the later activity and display `Overlap: <overlap minutes> minutes`.
+- Calculate `gap minutes = later start time - earlier end time - travel minutes`.
+- Travel time is the route estimate for the leg between the two activities.
+- If `gap minutes < 0`, the schedule overlaps and show the overlap warning.
+- If `0 <= gap minutes < 15`, show `Tight schedule: only <gap minutes> minutes available` using the nearest whole minute.
+- If `gap minutes >= 15`, show no tight-schedule warning.
+- Warnings must be informational and must not remove or move any activity.
+- If travel time is unavailable, show `Travel time unknown` instead of applying a numeric tight-schedule warning.
+
+### Trip Budget
+
+- Activity cost is the scheduled activity’s known estimated cost in US dollars.
+- `day_total = sum(activity costs for that calendar date)`
+- `trip_total = sum(activity costs for all scheduled dates)`
+- Unknown activity costs are excluded from totals and shown as `Cost unknown`.
+- Known costs plus unknown-cost activities may be compared only as `Estimated minimum` if all unknown costs are treated as $0.
+- If the trip budget is set and `trip_total > trip_budget`, show `Over budget by $<amount>` with the amount rounded to the nearest US dollar.
+- If the trip budget is set and `trip_total <= trip_budget`, show `Within budget`.
+- The daily and trip totals include only activity costs, not lodging, meals, transportation, or taxes unless the user separately enters that information; the app never adds hidden fees.
+
+### Opening Hours and Reservations
+
+- For a planned date, show `Open`, `Closed`, `Hours vary`, or `Hours unknown`.
+- If the planned start time is outside the place’s known hours, show `May be closed at 10:00 a.m.` using the activity’s scheduled time.
+- Reservations are shown only when the provider supplies a field or approved booking/reservation link. Supported text values are `Reservation recommended`, `Reservation required`, or `Reservation not indicated`.
+- Never claim availability or complete a booking. Users leave the app through the provider link.
+
 ### Route Planning
 
 For each selected day:
@@ -208,6 +248,19 @@ For each selected day:
 5. Let the user manually reorder stops.
 
 Show route distance and estimated travel time for each leg and for the full day. Route estimates may change with the selected travel mode.
+
+### Plan Comparison
+
+Plan comparison is calculated independently for each plan:
+
+- `activity_count = number of scheduled activities`
+- `known_cost_total = sum of known activity costs`
+- `travel_time_total = sum of successfully calculated route legs`
+- `weather_fit = Weather fit, Weather unknown, or Not weather fit`
+- `schedule_warning_count = number of overlap warnings plus tight-schedule warnings`
+- `budget_status = Within budget, Over budget, or No budget set`
+
+Plans may be compared in a side-by-side table or cards. The table must show name, weather fit, activity count, known cost, total travel time, schedule-warning count, and budget status.
 
 ## Outputs
 
@@ -227,10 +280,15 @@ Show route distance and estimated travel time for each leg and for the full day.
 - A sidebar containing saved activity lists. The user can select an activity to see its details and drag it onto a calendar date.
 - Calendar entries showing activity name, time, duration, and location.
 - Controls to edit, move, or remove scheduled activities.
+- Overlap warnings and tight-schedule warnings appear next to affected entries and in a daily summary.
+- Each scheduled activity shows opening-hours status for the planned date and reservation guidance when available.
+- The plan summary shows the trip budget, daily cost totals, whole-trip known-cost total, and unknown-cost count.
+- Unknown costs are displayed as `Cost unknown`, not as $0.
 - A plan selector for Plan A, Plan B, Plan C, and additional plans.
 - A weather profile and forecast-fit indicator for each plan.
 - A trip start date and trip-length input.
 - A **View Trip** button that opens the Trip Map page for the selected plan.
+- A **Compare Plans** button opens a side-by-side comparison of selected plans.
 
 ### Trip Map Page
 
@@ -238,6 +296,7 @@ Show route distance and estimated travel time for each leg and for the full day.
 - An itinerary sidebar grouping activities by day, with each activity’s time, name, location, and details.
 - Day controls to show all days, hide selected days, or show only one day.
 - A travel-mode selector and an **Optimize Route** control.
+- Schedule warnings and the daily trip-budget summary are visible beside the itinerary.
 - A **Save selected plan to Google Calendar** button.
 
 ### Google Calendar
@@ -259,6 +318,17 @@ The app has three tabs:
 1. **Map** — find nearby activities.
 2. **Calendar** — organize activities and compare weather plans.
 3. **View Trip** — see the selected plan and its routes on a map.
+
+Use a warm vintage-travel visual theme:
+
+- Main colors: deep navy for text and navigation, warm cream for backgrounds, terracotta for primary actions, sage green for weather-fit and indoor activities, and ochre yellow for warnings.
+- Use a subtle paper texture, rounded cards, and thin luggage-tag style borders without reducing readability.
+- Primary navigation and major actions use a tag, stamp, or old-fashioned luggage-label shape.
+- Decorative luggage tags may appear beside buttons or in page headers, but text must remain a normal readable label.
+- Use a compact, readable map control style and consistent iconography across desktop and phone layouts.
+- Use clear success, warning, error, and unknown-state colors that remain understandable without relying on color alone.
+- All text must meet readable contrast standards; focus states must have a visible outline.
+- Use plain, friendly wording and avoid excessive vintage decoration around data, forms, and warnings.
 
 The Map tab opens with a location search box on the left and a map beside it. After the user searches, show the location and weather in the left sidebar. Keep the activity list in that sidebar. Place the **Filter and Sort** button at the top and open its controls in a panel on the right.
 
@@ -352,6 +422,15 @@ On a phone, stack the map, sidebar, filters, and calendar controls so users can 
 - Validate loaded values against declared ranges and enums.
 - If browser storage is unavailable or full, tell the user which save action failed and keep the in-memory state usable for the current session.
 
+### Demo Mode
+
+- Demo mode is a built-in, clearly labeled mode and never calls live APIs.
+- Bundled sample data includes at least one location, multiple activities, one indoor and one outdoor activity, Plan A and Plan B, opening-hours cases, a reservation-needed case, sunny and rainy forecasts, route estimates, and known and unknown costs.
+- Demo mode must include a visible `Demo data` label in map, calendar, route, and comparison views.
+- Exiting demo mode must not delete saved browser plans or lists.
+- Starting demo mode must not overwrite the user’s live or locally stored plans.
+- Google Calendar actions may be simulated in demo mode and must state that no real calendar event was created.
+
 ## Validation
 
 Fill in the **Actual result** column after checking the app.
@@ -421,6 +500,60 @@ Create Plan A with one activity and Plan B with a different activity. Select Pla
 | Events added | Plan B’s scheduled activities only | Fill in after implementation |
 | Plan A activities | Not added | Fill in after implementation |
 | Save Plan B again | Existing event updates; no duplicate is created | Fill in after implementation |
+
+### Case 5: Schedule and Travel Warnings
+
+Inputs:
+
+- Activity A ends at 10:00 a.m.
+- Activity B starts at 10:10 a.m.
+- Travel time from Activity A to Activity B is 10 minutes.
+
+| Check | Expected result | Actual result |
+|---|---|---|
+| Available gap | 0 minutes | Fill in after implementation |
+| Warning shown | Tight schedule or overlap warning | Fill in after implementation |
+| Activities removed or moved | Neither activity changes | Fill in after implementation |
+
+### Case 6: Trip Budget
+
+Inputs:
+
+- Plan A has three activities costing $20.00, $35.00, and $15.00 per person.
+- A fourth activity has an unknown cost.
+- The trip budget is $60.00.
+
+| Output | Expected result | Actual result |
+|---|---:|---|
+| Day or trip known-cost total | $70.00 | Fill in after implementation |
+| Unknown-cost label | Cost unknown shown separately | Fill in after implementation |
+| Budget status | Over budget by $10.00 | Fill in after implementation |
+
+### Case 7: Plan Comparison
+
+Create Plan A and Plan B with different weather fit, costs, travel times, and schedule warning counts.
+
+| Check | Expected result | Actual result |
+|---|---|---|
+| Comparison shows both plans | Plan A and Plan B appear side by side | Fill in after implementation |
+| Weather fit | Each plan shows its own status | Fill in after implementation |
+| Cost and travel time | Each plan shows its independently calculated totals | Fill in after implementation |
+| Warning count | Each plan shows its own count | Fill in after implementation |
+
+### Case 8: Opening Hours, Reservations, and Demo Mode
+
+Inputs:
+
+- A demo place is scheduled outside its listed hours.
+- A second demo place indicates that reservations are required.
+- The app has no API key or internet connection.
+
+| Check | Expected result | Actual result |
+|---|---|---|
+| Opening-hours warning | The place is shown as possibly closed at the scheduled time | Fill in after implementation |
+| Reservation label | Reservation required is shown | Fill in after implementation |
+| Demo map and plans | Sample locations and Plan A/Plan B are available | Fill in after implementation |
+| Demo Calendar action | No real Google Calendar event is created | Fill in after implementation |
 
 ## Out of scope
 

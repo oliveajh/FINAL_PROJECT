@@ -7,3 +7,8 @@
 - Asked: Read spec.md and help finish the specification for build readiness without writing code.
 - Changed: Reviewed spec.md and added explicit build assumptions, a browser local-storage data model, and required date, location, API, route, Google Calendar, accessibility, loading, error, and storage behavior.
 - Worked: Spec now includes implementation architecture and build-critical edge cases; hand-checks confirmed 10 miles equals 16,093.44 meters and the example route totals 9 minutes.
+
+## 2026-11-30
+- Asked: Add schedule/travel warnings, trip budgets, plan comparison, opening hours and reservations, demo mode, and a warm vintage-travel visual design.
+- Changed: Expanded spec.md inputs and data fields, calculations, outputs, demo behavior, visual direction, and validation cases for these features.
+- Worked: Updated specification only; no code was written. Rechecked hand calculations for radius, route, and budget cases.
