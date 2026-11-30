@@ -5,5 +5,5 @@
 
 ## 2026-11-30
 - Asked: Read spec.md and help finish the specification for build readiness without writing code.
-- Changed: Reviewed the current specification and identified gaps requiring implementation decisions.
-- Worked: The review found the specification largely detailed but missing or ambiguous in build-critical areas.
+- Changed: Reviewed spec.md and added explicit build assumptions, a browser local-storage data model, and required date, location, API, route, Google Calendar, accessibility, loading, error, and storage behavior.
+- Worked: Spec now includes implementation architecture and build-critical edge cases; hand-checks confirmed 10 miles equals 16,093.44 meters and the example route totals 9 minutes.

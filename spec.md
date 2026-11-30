@@ -4,6 +4,94 @@
 
 Help someone find activities near a location, save interesting places, and plan one or more possible trips. The user can compare weather-based plans, view routes by day, and save a selected plan to Google Calendar.
 
+## Build Assumptions
+
+- Implementation type: a client-side web application with no application backend.
+- Primary build target: desktop web, with the responsive mobile behavior defined below.
+- Persistence: browser local storage only. There are no user accounts or server-shared plans.
+- APIs: Google Places, Google Routes, Google Maps, Google Calendar OAuth, and Open-Meteo.
+- API credentials: API keys and OAuth client configuration must be supplied through the build environment. Browser-exposed keys must be restricted to approved origins and APIs.
+- Framework, map rendering library, and route UI may be selected by the implementer, but all required behavior in this document must be preserved.
+- Use US customary units in the interface by default. The app may offer kilometers as an alternate display unit.
+- Supported browsers: current Chrome, Edge, Firefox, and Safari.
+- Local data may be cleared only when the user requests a reset or clears browser storage. It must not expire or be silently discarded after a refresh.
+
+## Data Model
+
+The browser stores versioned JSON under local storage. The implementer may use one or several storage keys, but the following entities must retain the stated fields.
+
+### Saved Search
+
+- Unique ID
+- Name
+- Location text
+- Location latitude and longitude, in decimal degrees
+- Optional activity-search text
+- Radius, in miles or kilometers
+- Distance unit
+- Category IDs
+- Minimum rating
+- Maximum price level
+- Maximum cost estimate, in US dollars
+- Unknown-price inclusion setting
+- Open-on-date setting and date
+- Sort setting
+
+### Saved Activity
+
+- Unique ID
+- Places provider ID
+- Name
+- Category
+- Address
+- Latitude and longitude, in decimal degrees
+- Rating value and rating source
+- Price level
+- Opening hours
+- Optional user cost estimate, in US dollars
+- Optional duration, in minutes
+- Optional setting: indoor, outdoor, or flexible
+- List ID
+
+### List
+
+- Unique ID
+- Name
+- Ordered or unordered activity IDs
+
+### Plan
+
+- Unique ID
+- Name, maximum 40 characters
+- Start date
+- Trip length, 1–30 days
+- Weather profile
+- Ordered scheduled activities
+- Route order for each day
+- Google Calendar event-ID mappings
+
+### Scheduled Activity
+
+- Unique ID
+- Saved-activity ID or manually entered activity
+- Name
+- Location
+- Date
+- Start time
+- Duration, in minutes
+- Setting: indoor, outdoor, or flexible
+- Optional saved cost estimate, in US dollars
+
+### Other State
+
+- Selected tab
+- Selected plan ID
+- Selected calendar date
+- Selected trip-day controls
+- Selected travel mode
+- Google Calendar authorization state
+- Google Calendar event-ID mappings by plan and activity
+
 ## Inputs
 
 ### Map Page: Search and Location
@@ -12,9 +100,9 @@ Help someone find activities near a location, save interesting places, and plan 
 |---|---|---:|---|
 | Location | Place name, address, or postal code | Blank | Search box with suggestions |
 | Activity search | Optional text, such as “hiking trails” or “museums” | Blank | Search box |
-| Search radius | 0.1–50 km or 0.1–31.1 miles | 10 km | Number box |
+| Search radius | 0.1–50 km or 0.1–31.1 miles | 10 miles | Number box |
 | Radius preset | 5, 10, 15, 20, or 25 miles | 10 miles | Buttons in Filter and Sort panel |
-| Distance unit | Kilometers or miles | Kilometers | Dropdown |
+| Distance unit | Kilometers or miles | Miles | Dropdown |
 | Activity categories | Categories returned by the places service | All | Checkboxes |
 | Minimum rating | 0–5 stars | No minimum | Slider or dropdown |
 | Maximum price level | Free, inexpensive, moderate, expensive, or very expensive | Any | Dropdown |
@@ -181,6 +269,88 @@ Use clear labels for rating sources. Do not combine ratings from different websi
 Store saved searches, lists, plans, and calendar entries in the browser so they remain after a refresh. Store Google Calendar event IDs to prevent duplicate events when a plan is saved again.
 
 On a phone, stack the map, sidebar, filters, and calendar controls so users can reach them without horizontal scrolling.
+
+## Required Behavior and Edge Cases
+
+### Dates and Time
+
+- Calendar dates are interpreted in the user’s local time zone.
+- Activity times use the selected date and 12-hour display in the interface.
+- Stored ISO date values use the format `YYYY-MM-DD`.
+- Stored ISO time values use the format `HH:mm`.
+- The app must not shift an existing activity by a day when the user changes its plan, trip start date, or browser time zone.
+- A daylight-saving-time overlap or gap must not change the scheduled local time.
+
+### Location Search
+
+- Geocode location text before running a place search.
+- If geocoding finds no match, show “Location not found” and leave the previous valid location unchanged.
+- If geocoding finds multiple matches, show a short list of matches and require the user to choose one.
+- Browser geolocation may be offered as an optional control. A denied, timed-out, or unavailable geolocation request must not erase the current location.
+- A search may return no activities. Show “No activities found” with the active radius and filters.
+
+### Places Results
+
+- Request only the fields needed for the required display and route inputs.
+- Places that lack a valid latitude and longitude are not shown on the map or included in routes.
+- Price levels use this display mapping:
+  - `0`: Free
+  - `1`: Inexpensive
+  - `2`: Moderate
+  - `3`: Expensive
+  - `4`: Very expensive
+- Maximum estimated activity cost is measured in US dollars per person.
+- Preserve each rating source and do not calculate or display a combined average.
+- Opening hours are informational and do not silently remove an activity unless the user enables “Open on selected date.”
+
+### Weather
+
+- Use the selected location coordinates and trip dates for the Open-Meteo forecast request.
+- Preserve the forecast unit convention returned by Open-Meteo unless the interface explicitly offers a unit selector.
+- Weather-fit calculations use precipitation probability for the scheduled activity date and local hour when available.
+- If hourly precipitation is unavailable, use the closest available daily precipitation probability and show “Hourly forecast unavailable.”
+- Cache a successful forecast with its location and date range for browser-local reuse.
+- A forecast request failure or unavailable date shows “Weather unknown” and does not alter plan activities.
+
+### Routes
+
+- Route calculations use saved latitude and longitude values for activities.
+- When optimization is unavailable, preserve the current stop order and show “Not optimized.”
+- If a route leg cannot be calculated, show “Route unavailable” for that leg instead of inventing a travel time.
+- The full-day travel-time total includes only successfully calculated legs.
+- Manual stop reordering is always available after optimization.
+- No route estimate may be displayed as guaranteed or real-time.
+
+### Google Calendar
+
+- Use Google Identity Services and the Google Calendar API.
+- Request the minimum calendar scope necessary to create and update events.
+- If authorization fails or is canceled, keep the app plan unchanged and offer `.ics` download.
+- Event descriptions must identify that the event was created from Near Me and include the selected activity details.
+- Event-ID mappings must be stored by plan and scheduled activity.
+- Retrying a save must update only events mapped to the selected plan and must remove mappings for no-longer-scheduled activities.
+
+### Drag and Keyboard Behavior
+
+- Dragging an activity onto the calendar is not the only way to schedule it.
+- Provide an add or edit action that can schedule the same activity by date and time.
+- Activity details and every app control must be keyboard reachable.
+- Calendar activity changes must provide visible feedback after move, edit, duplicate, or removal.
+
+### Loading and Error States
+
+- Show an inline loading state while searching locations, loading places, requesting weather, calculating routes, or saving calendar events.
+- Disable duplicate submission while an API request is in progress.
+- Keep the last valid displayed data visible when a refresh request fails.
+- Use plain-language errors and include no API keys or access tokens in visible messages or logs.
+- API quota or permission failures must say that data could not be loaded and offer retry and local-app fallback actions where relevant.
+
+### Local Storage
+
+- Treat missing, malformed, or unsupported saved JSON as corrupt data.
+- Do not silently overwrite corrupt browser data. Offer “Reset app data” after displaying a recoverable error.
+- Validate loaded values against declared ranges and enums.
+- If browser storage is unavailable or full, tell the user which save action failed and keep the in-memory state usable for the current session.
 
 ## Validation
 
