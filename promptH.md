@@ -111,3 +111,7 @@
 - Asked why teammate changes appeared in the source control graph but were not visible in the open file.
 - Pulled `origin/main` and confirmed that Truman’s `0c47ead` updated only `promptT.md` and Olivea’s build sequence was already present in `spec.md`. Confirmed GitHub lists only `main` on `origin`.
 - The pull succeeded. No calculations changed or required validation.
+
+- Asked to locate Truman’s Team workflow change because it still did not appear in the editor.
+- Pulled `origin/main`, compared Truman’s commits with the checked-out `spec.md`, and opened the Team workflow heading directly in VS Code.
+- The checkout already contained the exact workflow text and VS Code accepted the navigation command. No calculations changed or required validation.
