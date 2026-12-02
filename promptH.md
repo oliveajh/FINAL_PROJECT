@@ -91,3 +91,11 @@
 - Asked to verify that the search radius is a number box with a maximum of 3,000 miles.
 - Confirmed the number box was already specified, updated its limit and metric equivalent, and added checks for boundary entries and Google Places request limits.
 - The documentation passed Git diff checks. App validation awaits implementation.
+
+- Asked to pull teammates' latest changes.
+- Fast-forwarded local `main` to `15f476d`, bringing in the team workflow section in `spec.md` and updates to `promptT.md`.
+- The pull succeeded. No calculations changed or required validation.
+
+- Asked to pull teammates' changes from GitHub again.
+- Pulled `origin/main`. Local `main` was already up to date at `15f476d`.
+- The pull succeeded with no incoming changes and no calculations to validate.
