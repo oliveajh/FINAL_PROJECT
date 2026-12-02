@@ -52,3 +52,10 @@
 - Asked: Pull the latest GitHub changes, add a four-to-six-step web-app build plan to the bottom of spec.md, and do not build the app yet.
 - Changed: Added a five-step, planning-only sequence for foundation, Explore/Saved, Plan/pricing, Trip/calendar integrations, and hardening/verification.
 - Worked: Added planning text only; no application code was written. Per the repository's instruction for initial planning, validation was not run.
+
+## 2026-12-02
+- Asked: Begin building the planned foundation, pull before starting, and ask if any questions are needed.
+- User ideas and decisions: Confirmed React, Vite, and TypeScript with the Google Maps JavaScript API for the project, and asked to begin with the foundation step.
+- Assistant recommendations accepted: Followed the agreed staged build plan by establishing the app shell and data/provider boundaries without connecting maps or live services yet.
+- Changed: Pulled the latest GitHub change; created the responsive four-tab shell, typed domain and provider contracts, versioned browser-state handling, project scripts, and setup documentation. The app makes no external API requests.
+- Worked: Production build and lint passed. Browser checks confirmed each tab updates its active state, the selected tab survives refresh, and the phone layout has no horizontal overflow. Map, route, planning, and provider validations remain for their later build steps.
