@@ -6,13 +6,13 @@ Help someone find activities near a location, save interesting places, and plan 
 
 ### Implementation assumptions
 
-- Implementation type: a client-side web application with no application backend.
+- Implementation type: a client-side web application with an optional stateless serverless proxy only for approved supplier-price and currency-rate APIs that require protected credentials. User accounts and plan storage remain entirely client-side.
 - Primary build target: desktop web, with the responsive mobile behavior defined below.
 - Persistence: browser local storage only. There are no user accounts or server-shared plans.
-- APIs: Google Places, Google Routes, Google Maps, Google Calendar OAuth, and Open-Meteo.
-- API credentials: API keys and OAuth client configuration must be supplied through the build environment. Browser-exposed keys must be restricted to approved origins and APIs.
+- APIs: Google Places, Google Routes, Google Maps, Google Calendar OAuth, Open-Meteo, authorized activity-price providers, and a currency-rate source for USD comparisons.
+- API credentials: Browser-exposed keys must be restricted to approved origins and APIs. Supplier and currency API secrets must remain in the serverless proxy and must never be exposed in the browser or logs.
 - Framework, map rendering library, and route UI may be selected by the implementer, but all required behavior in this document must be preserved.
-- Use US customary units in the interface by default. The app may offer kilometers as an alternate display unit.
+- Use US customary units by default: miles for distance, Fahrenheit for temperature, miles per hour for wind, inches for precipitation, and US dollars for budgets and price filters. Offer metric display for measurements as an option; keep budgets and price filters in USD.
 - Supported browsers: current Chrome, Edge, Firefox, and Safari.
 - Local data may be cleared only when the user requests a reset or clears browser storage. It must not expire or be silently discarded after a refresh.
 
@@ -32,8 +32,9 @@ The browser stores versioned JSON under local storage. The implementer may use o
 - Category IDs
 - Minimum rating
 - Maximum price level
-- Maximum cost estimate, in US dollars
-- Unknown-price inclusion setting
+- Maximum exact per-person price, as a USD equivalent
+- Price-provider selection
+- Unknown price information inclusion setting
 - Open-on-date setting and date
 - Sort setting
 
@@ -48,10 +49,23 @@ The browser stores versioned JSON under local storage. The implementer may use o
 - Rating value and rating source
 - Price level
 - Opening hours
-- Optional user cost estimate, in US dollars
+- Optional user-entered total activity cost estimate, in US dollars
 - Optional duration, in minutes
 - Optional setting: indoor, outdoor, or flexible
-- List ID
+- List IDs, allowing one saved activity to appear in multiple lists without duplicating its record
+- Provider offer IDs
+
+### Provider Offer
+
+- Unique offer ID and provider name
+- Provider activity and offer IDs
+- Ticket type and per-person price
+- Original currency and amount
+- Price status: exact, starting price, or unavailable
+- Activity-date and traveler-type applicability, recorded as confirmed or unknown with provider details when provided
+- Taxes and fees status: included, excluded, or unknown
+- Quote timestamp and provider information or booking URL
+- Optional USD conversion amount, exchange-rate source, rate, and rate timestamp
 
 ### List
 
@@ -66,6 +80,7 @@ The browser stores versioned JSON under local storage. The implementer may use o
 - Start date
 - Trip length, 1–30 days
 - Weather profile
+- Traveler counts by provider-supported ticket type; default to one adult when supported
 - Ordered scheduled activities
 - Route order for each day
 - Google Calendar event-ID mappings and sync status: current, decision required, kept outside the plan, or deletion failed
@@ -83,7 +98,10 @@ The browser stores versioned JSON under local storage. The implementer may use o
 - IANA time-zone identifier for the activity location
 - Duration, in minutes
 - Setting: indoor, outdoor, or flexible
-- Optional saved cost estimate, in US dollars
+- Selected provider offer IDs and price snapshots, one per ticket type, if available
+- Ticket types and counts used for this activity
+- Original quoted currency, USD conversion rate and timestamp, and taxes/fees status for each selected offer
+- Optional user-entered total activity cost estimate, in US dollars, when no provider offer is available
 - Optional reservation requirement
 - Optional reservation information URL
 - Place opening-hours information for the activity date
@@ -111,18 +129,23 @@ The browser stores versioned JSON under local storage. The implementer may use o
 | Activity categories | Categories returned by the places service | All | Checkboxes |
 | Minimum rating | 0–5 stars | No minimum | Slider or dropdown |
 | Maximum price level | Free, inexpensive, moderate, expensive, or very expensive | Any | Dropdown |
-| Maximum estimated activity cost | Dollars per person; $0–$1,000 | Off | Number box |
-| Include activities with unknown prices | On or off | On | Checkbox |
+| Maximum exact ticket price | Per person, in USD equivalent; $0–$1,000 | Off | Slider with displayed value |
+| Price providers | Authorized providers with offers for current results | All available | Checkboxes |
+| Include activities with unknown price information | On or off | On | Checkbox |
 | Open on selected date | On or off | Off | Checkbox |
-| Sort by | Closest, highest rated, or lowest price level | Closest | Dropdown |
+| Sort by | Closest, highest rated, lowest price level, or lowest exact ticket price | Closest | Dropdown |
 
 The user can save the current location, activity search, radius, date, and filters as a named **Saved Search**. Selecting a saved search restores those settings and runs the search again.
 
 ### Activity Details and Saved Lists
 
-When saving a map result, the user can choose an existing named list or create a new list. The user can create, rename, and delete lists.
+When saving a map result, the user can choose one or more existing named lists or create a new list. The user can create, rename, and delete lists. Saving a place to additional lists must not create duplicate saved-place records.
 
-Each activity can have an optional user-entered cost estimate, duration, and indoor/outdoor/flexible label.
+Show all offers returned by the authorized provider integrations enabled for the location, date, and activity; do not imply exhaustive marketplace coverage. Group offers by provider and identify the provider, ticket type, quote status, date/party applicability, original currency, USD equivalent when available, quote time, and whether taxes and fees are included. Only group offers when they are confirmed to describe the same activity; otherwise show separate activities.
+
+An exact offer is exact as returned by the provider at its displayed quote time, not a guarantee of checkout price or availability. Show whether its date and traveler-type applicability is confirmed. Treat unknown applicability as unknown for price filtering and trip totals. Let the user refresh an offer. If a refresh changes a selected offer, show the change and require confirmation before replacing the saved price snapshot or changing totals.
+
+Each activity can have an optional user-entered total activity cost estimate, duration, and indoor/outdoor/flexible label. A manual cost is an estimate, not a provider quote.
 
 ### Plan Page: Calendar
 
@@ -133,6 +156,7 @@ Each activity can have an optional user-entered cost estimate, duration, and ind
 | Calendar view | 7-day, week, or month | 7-day | Buttons or dropdown |
 | Plan name | Text, up to 40 characters | Plan A | Text box |
 | Weather profile | Any, sunny/outdoor, or rainy/indoor | Any | Dropdown |
+| Traveler party | Provider-supported ticket types and counts; age when required | One adult | Controls |
 | Trip budget | US dollars per trip; $0–$100,000 | Off | Number box |
 | Activity date | Calendar date | Selected date | Calendar |
 | Activity start time | Local time | 10:00 a.m. | Time picker |
@@ -141,7 +165,9 @@ Each activity can have an optional user-entered cost estimate, duration, and ind
 | Activity location | Place name or address | Place address when available | Text box |
 | Activity setting | Indoor, outdoor, or flexible | Flexible | Dropdown |
 
-The user can create, rename, duplicate, and delete plans. Each plan has its own scheduled activities and route order.
+The user can create, rename, duplicate, and delete plans. Each plan has its own scheduled activities, route order, and traveler party. Ticket categories and required ages come from the selected provider; default to one adult when supported.
+
+The maximum-price slider filters against the USD equivalent of an exact per-person offer for the provider’s standard adult ticket when available. Starting prices and offers without an exact quote are treated as unknown for this filter and follow the unknown-price setting. If a place has multiple exact offers, it remains in results when at least one qualifying offer is at or below the slider value.
 
 The plan start date and trip length define the date range displayed in the Trip tab. Changing that range does not change scheduled activity dates or times. Activities remain unchanged in the Plan calendar; the Trip tab shows only activities within the selected plan date range.
 
@@ -184,9 +210,12 @@ Only show activities whose distance is less than or equal to the selected radius
 ### Filters and Ratings
 
 - A minimum-rating filter shows activities with a rating at or above the selected value.
-- A price-level filter shows places at or below the selected price level.
-- A numeric cost filter only applies when an activity has a known estimate.
-- Unknown-price activities follow the user’s “Include activities with unknown prices” setting.
+- A price-level filter shows places at or below the selected known price level. Places with an unknown price level follow the unknown-price setting.
+- The maximum-price slider filters against exact per-person provider quotes in USD equivalent for the standard adult ticket. Starting-price, unavailable, missing, or date/party applicability-unknown offers are unknown for the slider and follow the unknown-price setting.
+- A place remains in results when at least one exact offer is at or below the slider value. If none qualifies but at least one applicable offer is unknown, the place remains only when the unknown-price setting is on; do not imply that the unknown offer meets the limit.
+- The unknown-price setting applies only when its corresponding price filter is active.
+- Price-provider filters include only offers returned by the selected authorized integrations.
+- If an offer is available only as a starting price, label it `From`; do not imply it is within the slider limit.
 - Show ratings by source, such as Google, rather than combining different sources into one rating.
 
 ### Weather Plans
@@ -214,14 +243,18 @@ For each scheduled activity:
 
 ### Trip Budget
 
-- Activity cost is the scheduled activity’s known estimated cost in US dollars.
-- `day_total = sum(activity costs for that calendar date)`
-- `trip_total = sum(activity costs for all scheduled dates)`
-- Unknown activity costs are excluded from totals and shown as `Cost unknown`.
-- Known costs plus unknown-cost activities may be compared only as `Estimated minimum` if all unknown costs are treated as $0.
-- If the trip budget is set and `trip_total > trip_budget`, show `Over budget by $<amount>` with the amount rounded to the nearest US dollar.
-- If the trip budget is set and `trip_total <= trip_budget`, show `Within budget`.
-- The daily and trip totals include only activity costs, not lodging, meals, transportation, or taxes unless the user separately enters that information; the app never adds hidden fees.
+- Activity cost is the sum of each selected per-person provider offer confirmed applicable to the scheduled date and traveler type, multiplied by the count for its ticket type, using each stored USD exchange-rate snapshot. If no applicable provider quote is available, an optional user-entered total activity cost may be used without multiplying by traveler counts and must be labeled as an estimate.
+- `day_total = sum(selected activity costs for that calendar date)`
+- `trip_total = sum(selected activity costs for all scheduled dates in the plan)`
+- Starting prices, unavailable prices, and offers without confirmed date/party applicability are excluded from exact quoted totals and shown as `From` or `Cost unknown`, as applicable.
+- Show original provider currency and amount beside any USD conversion. The conversion is an estimate, with its exchange-rate source and timestamp visible.
+- `usd_equivalent = original_amount × USD_per_original_currency_unit`; store the applied rate and timestamp with the quote snapshot.
+- If an exchange rate is unavailable, retain the original quote but treat its USD equivalent as unknown; do not compare or add it as though it were USD.
+- Show taxes and fees as included, excluded, or unknown as reported by the provider. Do not present a total as final when additional charges are excluded or unknown.
+- If the trip budget is set and the known total exceeds it, show `Over budget by at least $<amount>` with the difference rounded to the nearest cent, even if other activity prices remain unknown.
+- Show `Within budget` only when every scheduled activity has an exact provider price with a usable USD amount, applicable taxes and fees are included, and the total is within budget. Show `Budget total incomplete` when any price or USD conversion is unknown, based only on a user estimate, or excludes or has unknown applicable fees. When the known total already exceeds the budget and the total is incomplete, show both facts.
+- When a price uses a currency conversion, label the budget comparison as an estimated USD equivalent and retain the original quoted amount.
+- The daily and trip totals include activity ticket prices, not lodging, meals, or transportation; the app never adds hidden fees.
 
 ### Opening Hours and Reservations
 
@@ -249,22 +282,23 @@ Show estimated directions, route distance, and travel time for each leg and for 
 Plan comparison is calculated independently for each plan:
 
 - `activity_count = number of scheduled activities`
-- `known_cost_total = sum of known activity costs`
+- `known_cost_total = sum of selected per-person provider prices multiplied by ticket-type counts, plus any labeled user-entered total activity estimates`
 - `travel_time_total = sum of successfully calculated route legs`
 - `weather_fit = Weather fit, Not weather fit, Weather unknown, or no fit label`
-- `budget_status = Within budget, Over budget, or No budget set`
+- `budget_status = Within budget, Over budget, Budget total incomplete, or No budget set`; when both over budget and incomplete apply, show both.
 
-Plans may be compared in a side-by-side table or cards. The table must show name, weather fit, activity count, known cost, total travel time, and budget status.
+Plans may be compared in a side-by-side table or cards. The table must show name, weather fit, activity count, known cost, total travel time, and budget status. Label user estimates and converted USD totals so they are not mistaken for exact provider prices.
 
 ## Outputs
 
 ### Explore Page
 
 - A map showing the searched location, radius circle, and activity markers.
-- A location information card with the selected location, current conditions, and a seven-day weather summary. Selecting a day expands its hourly forecast.
+- A location information card with the selected location, current conditions, and a seven-day weather summary. Selecting a day expands its hourly forecast. Show the available forecast date range; dates beyond it are `Weather unknown`.
 - A left sidebar with location search, weather, saved searches, and activity results.
 - A **Filter and Sort** button at the top. It opens a right-side panel with radius presets and custom radius, activity categories, rating, price, open-on-date, and sorting controls.
 - Activity details on hover or click, including name, category, address, distance, ratings with their sources, price information, and available opening hours.
+- Activity price offers from authorized providers, grouped only when they refer to the same activity. Label provider, ticket type, quote status, date/party applicability, original currency, USD equivalent, quote time, and tax/fee status. Make clear that offers are not exhaustive and quotes may change.
 - A save button on each activity, with an option to save it to a named list.
 - A way to add an activity directly to a calendar date.
 
@@ -280,10 +314,14 @@ Plans may be compared in a side-by-side table or cards. The table must show name
 - A saved-activities panel remains available beside the calendar while planning on desktop. Group activities by saved list and provide a search field. On phones, a clearly labeled control opens the same panel without leaving the Plan tab.
 - The user can select a saved activity to see its details, add it to the plan, or drag it onto a calendar date.
 - Calendar entries showing activity name, time, duration, and location.
+- For a scheduled activity, let the user select an authorized provider’s offer for each applicable traveler type and review the quote time, date/party applicability, original amount, USD equivalent, and fee status. Show every returned eligible provider offer, without implying exhaustive coverage.
 - Controls to edit, move, or remove scheduled activities.
 - Each scheduled activity shows opening-hours status for the planned date and reservation guidance when available.
 - The plan summary shows the trip budget, daily cost totals, whole-trip known-cost total, and unknown-cost count.
 - Unknown costs are displayed as `Cost unknown`, not as $0.
+- Directly below the calendar week, show each displayed day’s known activity subtotal, the visible week’s known subtotal, and the trip’s known total across every scheduled date in the plan. Clearly mark totals as incomplete or estimated when applicable.
+- Totals use selected provider offers and ticket-type counts. Show unknown-price counts, starting prices, and any excluded or unknown fees separately. Label user-entered estimates and USD currency conversions.
+- No separate Prices tab is added; provider offers stay with activities and their selected costs appear in Plan.
 - A plan selector for Plan A, Plan B, Plan C, and additional plans.
 - A weather profile and forecast-fit indicator for each plan.
 - A trip start date and trip-length input.
@@ -338,13 +376,14 @@ Use a warm vintage-travel visual theme:
 - Use a compact, readable map control style and consistent iconography across desktop and phone layouts.
 - Use clear success, warning, error, and unknown-state colors that remain understandable without relying on color alone.
 - All text must meet readable contrast standards; focus states must have a visible outline.
+- Label every displayed measurement and currency amount with its unit or currency, and label counts, ratings, percentages, and times with their context.
 - Use plain, friendly wording and avoid excessive vintage decoration around data, forms, and warnings.
 
 The **Explore** tab opens with a location search box on the left and a map beside it. After the user searches, show the location and weather in the left sidebar. Keep the activity list in that sidebar. Place the **Filter and Sort** button at the top and open its controls in a panel on the right.
 
 On desktop, hovering over an activity marker or result shows a short preview. Clicking it opens the full details and save controls. On a phone, tapping an activity opens its details.
 
-Use clear labels for rating sources. Do not combine ratings from different websites into a single score. The first version uses Google Places ratings only. Tripadvisor is a design reference, not a first-version data source. Add Tripadvisor ratings only if official API access and terms permit it, with required attribution; never scrape review websites.
+Use clear labels for rating sources. Do not combine ratings from different websites into a single score. The first version uses Google Places ratings only. Tripadvisor, Expedia, Priceline, and other suppliers may provide activity offers only through approved APIs and with required attribution; do not imply any provider is included unless integrated. Never scrape review websites.
 
 Store saved searches, lists, plans, and calendar entries in the browser so they remain after a refresh. Store Google Calendar event IDs to prevent duplicate events when a plan is saved again.
 
@@ -379,11 +418,11 @@ On a phone, stack the map, sidebar, filters, and calendar controls so users can 
   - `2`: Moderate
   - `3`: Expensive
   - `4`: Very expensive
-- Maximum estimated activity cost is measured in US dollars per person.
+- The maximum exact ticket-price filter compares exact provider prices per person for the standard adult ticket in USD equivalent. The unknown-price setting determines whether results with no qualifying exact offer but with unknown price information remain visible.
 - Preserve each rating source and do not calculate or display a combined average.
 - If a minimum-rating filter is active, omit places with no rating; otherwise keep them.
-- Unknown price-level and cost values follow the “Include activities with unknown prices” setting. A numeric cost limit filters known estimates only.
-- When sorting by rating or price, place unknown values after known values.
+- Unknown price-level data and starting, unavailable, missing, or date/party applicability-unknown provider offers follow the unknown-price setting. The exact ticket-price limit filters provider offers, not user-entered estimates.
+- When sorting by rating, price level, or exact ticket price, place unknown values after known values.
 - When “Open on selected date” is enabled, show only places the provider confirms are open on that date; do not infer that a place is open when hours are unknown or variable.
 - Opening hours are informational and do not silently remove an activity unless the user enables “Open on selected date.”
 
@@ -394,9 +433,10 @@ On a phone, stack the map, sidebar, filters, and calendar controls so users can 
 - Above 30% through 40%, show the forecast without a fit label.
 - With the **Any** weather profile, show the forecast without a fit label.
 - Use the selected location coordinates and trip dates for the Open-Meteo forecast request.
-- Preserve the forecast unit convention returned by Open-Meteo unless the interface explicitly offers a unit selector.
+- Request or convert weather values to Fahrenheit, miles per hour, and inches by default. Offer a metric option and label each displayed unit.
 - Weather-fit calculations use precipitation probability for the scheduled activity date and local hour when available.
 - If hourly precipitation is unavailable, use the closest available daily precipitation probability and show “Hourly forecast unavailable.”
+- Show the provider’s available forecast date range. Do not extrapolate or present dates outside that range as a forecast; show `Weather unknown` for those dates.
 - Cache a successful forecast with its location and date range for browser-local reuse.
 - A forecast request failure or unavailable date shows “Weather unknown” and does not alter plan activities.
 
@@ -415,6 +455,7 @@ On a phone, stack the map, sidebar, filters, and calendar controls so users can 
 
 - Use Google Identity Services and the Google Calendar API.
 - Request the minimum calendar scope necessary to create, update, and, after user confirmation, delete events.
+- Do not persist OAuth access or refresh tokens in local storage or exported backups. Use the browser authorization session and ask the user to authorize again when required; persist only authorization/sync status and event-ID mappings.
 - If authorization fails or is canceled, keep the app plan unchanged and offer `.ics` download.
 - Event descriptions must identify that the event was created from Near Me and include the selected activity details.
 - Event-ID mappings and sync status must be stored by plan and scheduled activity.
@@ -448,6 +489,8 @@ On a phone, stack the map, sidebar, filters, and calendar controls so users can 
 - Treat an unknown future schema version as unsupported, not corrupt. Do not overwrite it; explain the issue and offer export or reset.
 - Validate loaded values against declared ranges and enums.
 - If browser storage is unavailable or full, tell the user which save action failed and keep the in-memory state usable for the current session.
+- Let the user export all local app data as a versioned JSON backup. Exclude API secrets and OAuth tokens.
+- Importing a backup must validate its schema and data, show a preview, and require explicit confirmation before replacing current local data. Offer to export current data first; a failed validation or restore must leave current data intact.
 
 ### Demo Mode
 
@@ -548,7 +591,7 @@ Create a plan starting January 1 with a trip length of 3 days. Add Activity A on
 
 Inputs:
 
-- Plan A has three activities costing $20.00, $35.00, and $15.00 per person.
+- Plan A has three exact provider-quoted activity totals of $20.00, $35.00, and $15.00 for one adult, with applicable taxes and fees included.
 - A fourth activity has an unknown cost.
 - The trip budget is $60.00.
 
@@ -556,7 +599,7 @@ Inputs:
 |---|---:|---|
 | Day or trip known-cost total | $70.00 | Fill in after implementation |
 | Unknown-cost label | Cost unknown shown separately | Fill in after implementation |
-| Budget status | Over budget by $10.00 | Fill in after implementation |
+| Budget status | Over budget by at least $10.00; total incomplete because of the unknown activity | Fill in after implementation |
 
 ### Case 7: Plan Comparison
 
@@ -627,9 +670,9 @@ Search results include one unrated place, one place with unknown price data, and
 |---|---|---|
 | No minimum rating | Unrated place remains in results | Fill in after implementation |
 | Minimum rating active | Unrated place is excluded | Fill in after implementation |
-| Unknown-price setting on | Unknown price-level and cost values remain eligible | Fill in after implementation |
-| Unknown-price setting off | Unknown price-level and cost values are excluded | Fill in after implementation |
-| Sort by rating or price | Unknown values appear after known values | Fill in after implementation |
+| Unknown-price setting on | When a price filter is active, results with unknown price levels or non-exact/missing offers remain eligible only if no exact offer qualifies | Fill in after implementation |
+| Unknown-price setting off | When a price filter is active, results with unknown price levels or non-exact/missing offers are excluded | Fill in after implementation |
+| Sort by rating, price level, or exact ticket price | Unknown values appear after known values | Fill in after implementation |
 | Open on selected date with unknown or variable hours | Place is not shown as confirmed open | Fill in after implementation |
 
 ### Case 13: Local Data Migration and Recovery
@@ -654,6 +697,63 @@ Use the app without a mouse and check calendar controls on desktop and phone lay
 | Dynamic status updates | Changes are announced to assistive technology | Fill in after implementation |
 | Dialogs and drawers | Focus returns to the control that opened them | Fill in after implementation |
 | Phone touch targets | Targets are at least 44 CSS pixels in each dimension where practical | Fill in after implementation |
+
+### Case 15: Provider Offers and Exact Price Filtering
+
+The selected authorized integrations return four activities for the selected date and standard adult ticket: one with an exact $39.00 per-person quote, one with an exact $45.00 quote, one with only a starting price of $25.00, and one with no available quote. Set the maximum exact price to $40.00 per person.
+
+| Check | Expected result | Actual result |
+|---|---|---|
+| Exact quote below the limit | Activity remains visible with provider, ticket type, date/party applicability, quote time, original currency, and fee status | Fill in after implementation |
+| Exact quote above the limit | Activity is excluded when it has no other qualifying or unknown offer | Fill in after implementation |
+| Starting price | Activity follows the unknown-price setting and is labeled `From $25.00`; it is not described as meeting the limit | Fill in after implementation |
+| Missing quote, unknown-price setting on | Activity remains visible as `Cost unknown` | Fill in after implementation |
+| Missing quote, unknown-price setting off | Activity is excluded | Fill in after implementation |
+| Refresh changes a selected quote | User sees the change and must confirm before the saved snapshot and totals change | Fill in after implementation |
+| Provider coverage wording | UI does not claim that offers cover every marketplace provider | Fill in after implementation |
+
+### Case 16: Traveler Counts and Currency Conversion
+
+The traveler party is two adults and one child. Activity A has date- and party-applicable exact adult tickets at $30.00 each and a child ticket at $15.00, with fees included. Activity B has date- and party-applicable exact adult tickets at €20.00 each and a child ticket at €10.00, with fees included. The stored exchange-rate snapshot is 1 EUR = $1.10 USD. Set the trip budget to $140.00.
+
+| Check | Expected result | Actual result |
+|---|---|---|
+| Activity A total | $75.00 for the activity | Fill in after implementation |
+| Activity B original total | €50.00 retained and shown | Fill in after implementation |
+| Activity B USD equivalent | $55.00 estimated USD equivalent, with rate source and timestamp | Fill in after implementation |
+| Trip total | $130.00 estimated USD equivalent | Fill in after implementation |
+| Budget status | Within budget, labeled as an estimated USD equivalent | Fill in after implementation |
+
+### Case 17: One Saved Activity in Multiple Lists
+
+Save the same map result to an existing list and a newly created list, then remove it from only one list.
+
+| Check | Expected result | Actual result |
+|---|---|---|
+| After saving to both lists | One saved-activity record is linked to both lists | Fill in after implementation |
+| After removing from one list | Activity remains in the other list with the same saved-activity ID | Fill in after implementation |
+
+### Case 18: Weather Forecast Coverage and Units
+
+Use a weather provider response that covers January 1 through January 5 and schedule an activity for January 6.
+
+| Check | Expected result | Actual result |
+|---|---|---|
+| Forecast coverage | Available date range is shown; January 6 is `Weather unknown`, with no extrapolated forecast or fit label | Fill in after implementation |
+| Default weather units | Temperature is Fahrenheit, wind is miles per hour, and precipitation is inches | Fill in after implementation |
+| Alternate units | Metric display is available and all displayed values retain unit labels | Fill in after implementation |
+| Distance display | Miles are the default, with the selected unit labeled | Fill in after implementation |
+
+### Case 19: Local Backup and OAuth Token Safety
+
+Export valid local data, inspect the backup, then restore it. Also test an invalid backup and Google Calendar authorization.
+
+| Check | Expected result | Actual result |
+|---|---|---|
+| Export | Versioned JSON includes saved app data but no API secrets or OAuth tokens | Fill in after implementation |
+| Restore preview | Valid backup is validated and previewed before replacement | Fill in after implementation |
+| Invalid backup | Current local data remains intact and an error is shown | Fill in after implementation |
+| OAuth authorization | Access and refresh tokens are not persisted in local storage or exported backup | Fill in after implementation |
 
 ## Out of scope
 

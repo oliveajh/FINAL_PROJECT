@@ -32,3 +32,8 @@
 - Asked: Enact the accepted recommendations, organize the app into tabs if needed, keep saved activities visible while planning, and start with Google Places ratings.
 - Changed: Updated spec.md to define Explore, Saved, Plan, and Trip tabs; keep saved activities grouped and searchable beside the desktop calendar and available in a phone drawer; place comparison within Plan; use Google Places ratings first; and specify opening-hours, Google Calendar event cleanup, location time zones, unknown filters, schema migrations, accessibility, and weather-fit rules. Added validation cases for the new behaviors.
 - Worked: Specification structure, all 14 validation-case headings, and numeric, date-range, and weather-threshold examples passed. The repository has no app implementation yet, so application-level validation remains pending.
+
+## 2026-12-02
+- Asked: Identify remaining design problems, propose solutions, and enact the confirmed recommendations for provider pricing, traveler counts, currency display, weather units, lists, routing, and local API boundaries.
+- Changed: Expanded spec.md with authorized provider offers and exact-versus-starting quotes, per-ticket-type totals, timestamped USD conversions, inline Plan totals, weather coverage and US customary defaults, multi-list membership, local backup/restore, OAuth token safety, and five focused validation cases.
+- Worked: Specification structure and hand-checked calculations passed; the app has no implementation yet, so UI acceptance cases remain pending implementation.
