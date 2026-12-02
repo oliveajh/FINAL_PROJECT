@@ -78,7 +78,7 @@ The browser stores versioned JSON under local storage. The implementer may use o
 - Unique ID
 - Name, maximum 40 characters
 - Start date
-- Trip length, 1–30 days
+- Trip length, single day or between any two dates
 - Weather profile
 - Traveler counts by provider-supported ticket type; default to one adult when supported
 - Ordered scheduled activities
@@ -520,7 +520,7 @@ Check the main workflows in current Chrome, Edge, Firefox, and Safari. Check pho
 | What to test | What should happen | How to verify |
 |---|---|---|
 | Search for an ambiguous location, an unrecognized location, and a valid location with no activities. If geolocation is offered, deny permission and simulate a timeout. | An ambiguous match requires a choice before querying Places. A failed lookup or geolocation attempt preserves the last valid location. Empty results show the active radius and filters. | Compare the map center and search fields before and after each attempt, and record whether a Places request was made. |
-| Use places just inside, exactly on, and just outside the search radius. Include a result with invalid coordinates. Exercise radius presets, the number box limit, and both unit settings. | The boundary result is included, the outside result is excluded, and invalid coordinates produce no map marker or route stop. Each provider request stays within its supported radius. | Calculate fixture distances independently and compare result IDs, markers, route stops, and request parameters. |
+| Use places just inside, exactly on, and just outside the search radius. Include a result with invalid coordinates. Exercise radius presets and both unit settings. | The boundary result is included, the outside result is excluded, and invalid coordinates produce no map marker or route stop. Radius requests use the correct meter value. | Calculate fixture distances independently and compare result IDs, markers, route stops, and request parameters. |
 | Combine category, minimum rating, maximum price level, provider selection, exact price, and open-on-date filtering. Include an exact quote equal to the cap, an unconfirmed quote, and distinct activities with the same name. Save the search and reopen it after a refresh. | Each filter applies its own rule. The qualifying quote at the cap is included, unconfirmed quotes follow the unknown-price setting, and unrelated offers remain separate. The saved search restores its settings and reruns. | Compare results and sort order against fixture IDs, check rating source and offer attribution, and compare the restored controls and outgoing request with the saved settings. |
 | Try the stated minimum and maximum values, then values outside the supported bounds. Include fractional trip days, invalid duration increments, and names over their character limits. | Supported boundary values are accepted. Invalid entries receive feedback and do not become saved values or invalid API inputs. | Inspect feedback and confirm stored values and outgoing requests after each submission. |
 | Create, rename, and delete a list and a plan. Search saved activities from Plan, add activities by drag and by keyboard, then edit, move, and remove them. Duplicate the plan and edit its copy. | Both scheduling paths work. Dragging uses 10:00 a.m. local time and a 60-minute duration. Edits show feedback, duplicated plans can be edited independently, and entities that remain saved survive reload. | Compare activity IDs, schedules, and route order across plans before and after edits and reload. Check that focus and screen-reader feedback work during the same flow. |
@@ -826,6 +826,8 @@ Create Plan A and Plan B with different dates, activities, and route orders. Swi
 - Sharing plans between user accounts
 - Guaranteeing real-time traffic or exact arrival times
 - Rating-provider integrations without authorized API access
+- Additional tab that includes a flight finder
+- Travel advisories pulled from: travel.state.gov displayed in a similar format as the weather forecast
 
 ### API references
 
