@@ -9,7 +9,7 @@ Help someone find activities near a location, save interesting places, and plan 
 - Implementation type: a client-side web application with an optional stateless serverless proxy only for approved supplier-price and currency-rate APIs that require protected credentials. User accounts and plan storage remain entirely client-side.
 - Primary build target: desktop web, with the responsive mobile behavior defined below.
 - Persistence: browser local storage only. There are no user accounts or server-shared plans.
-- APIs: Google Places, Google Routes, Google Maps, Google Calendar OAuth, Open-Meteo, authorized activity-price providers, and a currency-rate source for USD comparisons.
+- APIs: Google Places, Google Routes, Google Maps, Google Calendar OAuth, Open-Meteo, authorized activity-price providers, and a currency-rate source for USD comparisons and international display conversions.
 - API credentials: Browser-exposed keys must be restricted to approved origins and APIs. Supplier and currency API secrets must remain in the serverless proxy and must never be exposed in the browser or logs.
 - Framework, map rendering library, and route UI may be selected by the implementer, but all required behavior in this document must be preserved.
 - Use US customary units by default: miles for distance, Fahrenheit for temperature, miles per hour for wind, inches for precipitation, and US dollars for budgets and price filters. Offer metric display for measurements as an option; keep budgets and price filters in USD.
@@ -113,6 +113,8 @@ The browser stores versioned JSON under local storage. The implementer may use o
 - Selected calendar date
 - Selected trip-day controls
 - Selected travel mode
+- Display currency preference, default USD
+- Time format preference: Device default, 12-hour, or 24-hour
 - Google Calendar authorization state
 
 ## Inputs
@@ -123,7 +125,7 @@ The browser stores versioned JSON under local storage. The implementer may use o
 |---|---|---:|---|
 | Location | Place name, address, or postal code | Blank | Search box with suggestions |
 | Activity search | Optional text, such as “hiking trails” or “museums” | Blank | Search box |
-| Search radius | 0.1–50 km or 0.1–31.1 miles | 10 miles | Number box |
+| Search radius | 0.1–3,000 miles or 0.1–4,828.032 km | 10 miles | Number box with the selected unit shown |
 | Radius preset | 5, 10, 15, 20, or 25 miles | 10 miles | Buttons in Filter and Sort panel |
 | Distance unit | Kilometers or miles | Miles | Dropdown |
 | Activity categories | Categories returned by the places service | All | Checkboxes |
@@ -138,6 +140,8 @@ The browser stores versioned JSON under local storage. The implementer may use o
 The user can save the current location, activity search, radius, date, and filters as a named **Saved Search**. Selecting a saved search restores those settings and runs the search again.
 
 ### Activity Details and Saved Lists
+
+Provide a display currency selector searchable by currency name or ISO currency code. Offer every currency supported by the configured rate source. Keep the selected currency across tabs and reloads. When the selected currency differs from USD, show converted estimates alongside original quotes and USD equivalents, and show the selected currency equivalent beside USD costs, totals, budgets, and price limits wherever those amounts appear. Budget and price-filter inputs and comparisons use USD.
 
 When saving a map result, the user can choose one or more existing named lists or create a new list. The user can create, rename, and delete lists. Saving a place to additional lists must not create duplicate saved-place records.
 
@@ -189,10 +193,14 @@ Demo mode includes bundled sample locations, places, opening hours, reservation 
 
 ### Distance Radius
 
-Convert the user’s radius into meters for the places search:
+Convert the user’s radius into meters for the map and places search:
 
 - Kilometers to meters: `radius_meters = radius_km × 1,000`
 - Miles to meters: `radius_meters = radius_miles × 1,609.344`
+
+Validate the typed radius before starting a search. Accept the upper limit in either unit, reject values above it with a unit-labeled message, and preserve the last valid radius when an entry is rejected. Switching units preserves the physical distance.
+
+Google Places Nearby Search limits each request to a radius of 50,000 meters. For larger searches, use provider-supported queries across the requested area, deduplicate by provider place ID, and apply the selected radius around the original search location to the combined results. If request limits or errors leave part of the area unsearched, tell the user that coverage is partial. Keep the selected radius visible on the map.
 
 Calculate the straight-line distance between the selected search location and an activity using the Haversine formula:
 
@@ -254,6 +262,7 @@ For each scheduled activity:
 - If the trip budget is set and the known total exceeds it, show `Over budget by at least $<amount>` with the difference rounded to the nearest cent, even if other activity prices remain unknown.
 - Show `Within budget` only when every scheduled activity has an exact provider price with a usable USD amount, applicable taxes and fees are included, and the total is within budget. Show `Budget total incomplete` when any price or USD conversion is unknown, based only on a user estimate, or excludes or has unknown applicable fees. When the known total already exceeds the budget and the total is incomplete, show both facts.
 - When a price uses a currency conversion, label the budget comparison as an estimated USD equivalent and retain the original quoted amount.
+- For display, multiply the USD amount by the selected currency units per USD. Show the currency code, rate source, and timestamp, and round the displayed result to the currency's minor unit. Changing display currency does not modify saved quotes, rate snapshots, budget limits, or filter results. If a usable display rate is unavailable, show `Conversion unavailable` and keep the original and any available USD amounts visible.
 - The daily and trip totals include activity ticket prices, not lodging, meals, or transportation; the app never adds hidden fees.
 
 ### Opening Hours and Reservations
@@ -322,7 +331,7 @@ Plans may be compared in a side-by-side table or cards. The table must show name
 - Directly below the calendar week, show each displayed day’s known activity subtotal, the visible week’s known subtotal, and the trip’s known total across every scheduled date in the plan. Clearly mark totals as incomplete or estimated when applicable.
 - Totals use selected provider offers and ticket-type counts. Show unknown-price counts, starting prices, and any excluded or unknown fees separately. Label user-entered estimates and USD currency conversions.
 - No separate Prices tab is added; provider offers stay with activities and their selected costs appear in Plan.
-- A plan selector for Plan A, Plan B, Plan C, and additional plans.
+- A plan selector for Plan A, Plan B, Plan C, and additional plans. Plan and Trip share the selected plan. Selecting another plan loads its own schedule, date range, and route order without changing either itinerary.
 - A weather profile and forecast-fit indicator for each plan.
 - A trip start date and trip-length input.
 - A **View Trip** button that opens the Trip Map page for the selected plan.
@@ -330,6 +339,7 @@ Plans may be compared in a side-by-side table or cards. The table must show name
 
 ### Trip Page
 
+- The same plan selector as Plan, so users can switch trips while viewing the map.
 - A map with the locations and route for the selected plan.
 - An itinerary sidebar grouping activities by day, with each activity’s time, name, location, and details.
 - Day controls to show all days, hide selected days, or show only one day.
@@ -363,9 +373,9 @@ The app has four main tabs:
 3. **Plan** — schedule activities in the calendar and compare plans. Keep the saved-activities panel available while planning.
 4. **Trip** — view the selected plan and route suggestions on a map.
 
-Plan comparison is a view within **Plan**, not an additional main tab. On phones, all main tabs must remain easy to reach without horizontal scrolling; the saved-activities panel opens as a labeled drawer while staying on **Plan**.
+Show the main navigation bar on every tab, with the current tab identified. Use the same tab names and order throughout. On phones, keep a compact navigation bar visible with all four destinations reachable without horizontal scrolling.
 
-On phones, use a compact navigation control that keeps all four tabs reachable without horizontal scrolling.
+Plan comparison is a view within **Plan**, not an additional main tab. On phones, all main tabs must remain easy to reach without horizontal scrolling; the saved-activities panel opens as a labeled drawer while staying on **Plan**.
 
 Use a warm vintage-travel visual theme:
 
@@ -394,7 +404,7 @@ On a phone, stack the map, sidebar, filters, and calendar controls so users can 
 ### Dates and Time
 
 - Each scheduled activity is interpreted in the IANA time zone for its location. If the location time zone cannot be determined, let the user select one before scheduling.
-- Activity times use the activity location’s local date and 12-hour display in the interface. Clearly show the time-zone label when it differs from the browser’s local time zone.
+- Display clock times using the device's 12-hour or 24-hour preference when available to the app. If the preference is unavailable, use the browser locale's default format. Offer explicit 12-hour and 24-hour overrides and a Device default setting. Activity times still use the activity location's local date and time, with its time-zone label shown when it differs from the browser's time zone. Changing display format does not modify stored times or calendar events.
 - Store the local date as `YYYY-MM-DD`, local time as `HH:mm`, and the activity’s IANA time-zone identifier.
 - Changing a plan's start date or trip length changes only the date range shown in the Trip tab; it does not shift, reschedule, or delete existing activities.
 - Changing the browser time zone must not change the stored activity date, time, or location time zone.
@@ -505,12 +515,12 @@ On a phone, stack the map, sidebar, filters, and calendar controls so users can 
 
 After implementation, run every numbered case under [Validation cases](#validation-cases) and the additional checks in this section through the app’s normal controls. Start with a fresh browser profile for default settings and a seeded profile for saved data and recovery. Use fixed locations, dates, time zones, quotes, forecasts, and route responses so expected results can be checked independently. Use controlled provider responses to reproduce errors. Use a dedicated test calendar and approved test credentials for a live integration check, and disconnect the network for the offline Demo check.
 
-Check the main workflows in current Chrome, Edge, Firefox, and Safari. Check phone and desktop layouts, keyboard-only operation, and screen-reader announcements. Verify that the default measurement units are US customary, metric settings update measurement values and labels, and budgets and price filters stay in USD. Check that counts, ratings, percentages, and local times have readable labels or context.
+Check the main workflows in current Chrome, Edge, Firefox, and Safari. Check phone and desktop layouts, keyboard-only operation, and screen-reader announcements. Verify that the default measurement units are US customary, metric settings update measurement values and labels, and budgets and price filters use USD when a different display currency is selected. Check device time format, the navigation bar on each tab, and trip switching from both Plan and Trip. Check that counts, ratings, percentages, and local times have readable labels or context.
 
 | What to test | What should happen | How to verify |
 |---|---|---|
 | Search for an ambiguous location, an unrecognized location, and a valid location with no activities. If geolocation is offered, deny permission and simulate a timeout. | An ambiguous match requires a choice before querying Places. A failed lookup or geolocation attempt preserves the last valid location. Empty results show the active radius and filters. | Compare the map center and search fields before and after each attempt, and record whether a Places request was made. |
-| Use places just inside, exactly on, and just outside the search radius. Include a result with invalid coordinates. Exercise radius presets and both unit settings. | The boundary result is included, the outside result is excluded, and invalid coordinates produce no map marker or route stop. Radius requests use the correct meter value. | Calculate fixture distances independently and compare result IDs, markers, route stops, and request parameters. |
+| Use places just inside, exactly on, and just outside the search radius. Include a result with invalid coordinates. Exercise radius presets, the number box limit, and both unit settings. | The boundary result is included, the outside result is excluded, and invalid coordinates produce no map marker or route stop. Each provider request stays within its supported radius. | Calculate fixture distances independently and compare result IDs, markers, route stops, and request parameters. |
 | Combine category, minimum rating, maximum price level, provider selection, exact price, and open-on-date filtering. Include an exact quote equal to the cap, an unconfirmed quote, and distinct activities with the same name. Save the search and reopen it after a refresh. | Each filter applies its own rule. The qualifying quote at the cap is included, unconfirmed quotes follow the unknown-price setting, and unrelated offers remain separate. The saved search restores its settings and reruns. | Compare results and sort order against fixture IDs, check rating source and offer attribution, and compare the restored controls and outgoing request with the saved settings. |
 | Try the stated minimum and maximum values, then values outside the supported bounds. Include fractional trip days, invalid duration increments, and names over their character limits. | Supported boundary values are accepted. Invalid entries receive feedback and do not become saved values or invalid API inputs. | Inspect feedback and confirm stored values and outgoing requests after each submission. |
 | Create, rename, and delete a list and a plan. Search saved activities from Plan, add activities by drag and by keyboard, then edit, move, and remove them. Duplicate the plan and edit its copy. | Both scheduling paths work. Dragging uses 10:00 a.m. local time and a 60-minute duration. Edits show feedback, duplicated plans can be edited independently, and entities that remain saved survive reload. | Compare activity IDs, schedules, and route order across plans before and after edits and reload. Check that focus and screen-reader feedback work during the same flow. |
@@ -544,6 +554,15 @@ Inputs:
 | Activity A | Shown | Fill in after implementation |
 | Activity B | Shown | Fill in after implementation |
 | Activity C | Hidden | Fill in after implementation |
+
+In Filter and Sort, type a radius directly into the number box. Use controlled provider responses for the large-radius checks.
+
+| Check | Expected result | Actual result |
+|---|---|---|
+| Type 3,000 miles, then switch to kilometers | The value is accepted and shown as 4,828.032 km after switching. The map covers the same area | Fill in after implementation |
+| Type 3,000.1 miles or 4,828.033 km | The number box reports the limit in the selected unit. The last valid radius is preserved and the invalid entry sends no search request | Fill in after implementation |
+| Submit 3,000 miles with places in multiple provider query areas | Each Nearby Search request stays at or below 50,000 meters. In-radius results from different areas are shown once per provider place ID, and results outside the selected radius are excluded | Fill in after implementation |
+| Simulate a request limit that leaves part of the selected area unsearched | The full selected radius remains on the map and the results are labeled as partial coverage | Fill in after implementation |
 
 ### Case 2: Weather Plans Stay Separate
 
@@ -659,7 +678,7 @@ Open the Plan tab on desktop and on a phone.
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Main navigation | Explore, Saved, Plan, and Trip are available | Fill in after implementation |
+| Main navigation | On each of Explore, Saved, Plan, and Trip, the bar shows all four destinations and identifies the current tab. On a phone, all destinations are reachable without horizontal scrolling | Fill in after implementation |
 | Desktop Plan view | Saved activities remain visible beside the calendar | Fill in after implementation |
 | Phone Plan view | A labeled control opens the saved-activities drawer without leaving Plan | Fill in after implementation |
 | Plan comparison | Opens within Plan and does not add another main tab | Fill in after implementation |
@@ -676,7 +695,7 @@ Save a plan containing two activities to Google Calendar, then remove one activi
 | Confirmed delete | The event mapping is removed only after Google Calendar confirms deletion | Fill in after implementation |
 | Delete failure | The mapping remains and the failure is shown | Fill in after implementation |
 
-### Case 11: Activity Time Zones and Daylight-Saving Changes
+### Case 11: Device Time Format, Activity Time Zones, and Daylight-Saving Changes
 
 Schedule an activity for 9:30 a.m. on April 14 in the `America/New_York` time zone. Change the browser time zone to `America/Los_Angeles`, then save the activity to Google Calendar.
 
@@ -684,6 +703,8 @@ Schedule an activity for 9:30 a.m. on April 14 in the `America/New_York` time zo
 |---|---|---|
 | Stored activity | Date, local time, and `America/New_York` time zone remain unchanged | Fill in after implementation |
 | Calendar event | Event uses the activity's stored time zone | Fill in after implementation |
+| Device time format | With Device default selected, an afternoon activity appears as 2:30 p.m. on a device that exposes a 12-hour preference and as 14:30 on one that exposes a 24-hour preference. Check calendar, itinerary, and hourly forecast times | Fill in after implementation |
+| Time format fallback and override | When device preference is unavailable, the browser locale supplies the default. Each explicit override survives reload. Stored times and exported event times remain the same | Fill in after implementation |
 | Repeated daylight-saving local time | User is asked to select which occurrence | Fill in after implementation |
 | Nonexistent daylight-saving local time | User is asked to choose a valid time; no silent shift occurs | Fill in after implementation |
 
@@ -749,6 +770,9 @@ The traveler party is two adults and one child. Activity A has date- and party-a
 | Activity B USD equivalent | $55.00 estimated USD equivalent, with rate source and timestamp | Fill in after implementation |
 | Trip total | $130.00 estimated USD equivalent | Fill in after implementation |
 | Budget status | Within budget, labeled as an estimated USD equivalent | Fill in after implementation |
+| Currency coverage | Compare the selector with the configured source's supported currency list. Every supported code is selectable and searchable | Fill in after implementation |
+| Display currency change | Set the display currency to JPY with a fixture rate of 150 JPY per USD. The trip total also shows an estimated 19,500 JPY with rate details. Original quotes, USD amounts, filter results, and budget status stay the same. Reload and confirm JPY is still selected | Fill in after implementation |
+| Missing display rate | Withhold the selected currency's rate and verify `Conversion unavailable` appears alongside available original and USD prices | Fill in after implementation |
 
 ### Case 17: One Saved Activity in Multiple Lists
 
@@ -780,6 +804,16 @@ Export valid local data, inspect the backup, then restore it. Also test an inval
 | Restore preview | Valid backup is validated and previewed before replacement | Fill in after implementation |
 | Invalid backup | Current local data remains intact and an error is shown | Fill in after implementation |
 | OAuth authorization | Access and refresh tokens are not persisted in local storage or exported backup | Fill in after implementation |
+
+### Case 20: Switch Between Trips
+
+Create Plan A and Plan B with different dates, activities, and route orders. Switch from Plan A to Plan B in Plan, select **View Trip**, switch back to Plan A in Trip, and return to Plan.
+
+| Check | Expected result | Actual result |
+|---|---|---|
+| Switch in Plan | The calendar and plan summary reflect Plan B | Fill in after implementation |
+| Open Trip and switch plans | Trip opens on Plan B and shows its itinerary. Selecting Plan A refreshes the map, trip dates, itinerary, and route order for Plan A | Fill in after implementation |
+| Return to Plan | Plan A remains selected. Switching back to Plan B shows its original dates, activities, and route order | Fill in after implementation |
 
 ## Out of scope
 

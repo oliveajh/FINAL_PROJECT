@@ -83,3 +83,11 @@
 - Asked to verify that the validation plan matches the numbered cases in `spec.md`.
 - Compared every case with the plan, linked the two sections, and clarified the whole-trip budget total, plan-comparison fields, and unknown-price filtering expectations.
 - The documentation review and Git diff check passed. App validation was not run.
+
+- Asked for device-local clock formatting, international display currencies, navigation on every tab, and the ability to switch between trips.
+- Updated the spec and validation cases for device format and overrides, rate-source currency coverage and conversion fallback, navigation across all tabs, and shared trip selection in Plan and Trip.
+- The document passed Git diff checks. The repository contains specification and prompt files, so app behavior and live currency coverage await implementation.
+
+- Asked to verify that the search radius is a number box with a maximum of 3,000 miles.
+- Confirmed the number box was already specified, updated its limit and metric equivalent, and added checks for boundary entries and Google Places request limits.
+- The documentation passed Git diff checks. App validation awaits implementation.
