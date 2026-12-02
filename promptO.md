@@ -24,16 +24,27 @@
 - Worked: The design review identified issues and recommendations. No executable application validations exist yet, so the numerical examples were hand-checked and passed; radius conversion was 16,093.44 meters, route total was 9 minutes, and known trip cost was $70.00 with a $10.00 budget excess.
 
 ## 2026-12-02
-- Asked: Clarify weather display, remove schedule warnings, define trip date behavior, refine routing, and recommend solutions for remaining design questions.
-- Changed: Updated spec.md so weather defaults to a seven-day summary with expandable hourly detail; removed schedule warning requirements; made plan dates a Trip Map display range without rescheduling; and changed routing to begin at the first displayed location and offer user-applied route-order suggestions. Replaced the schedule-warning validation case with a trip-date-range check and updated route/weather validation expectations.
-- Worked: Specification checks passed; no application code was written. Open-hours semantics, Google Calendar cleanup, timezone policy, unknown-value filters, storage migration, and accessibility target remain recommendations for the user to confirm.
+- Asked: The user specified a weekly weather summary that expands by day, no schedule warnings, plan dates that only control the Trip tab's displayed range, and route suggestions starting at the first location shown for the day. The user also asked for explanations and recommendations on unresolved design points.
+- User ideas and decisions: Keep the week as the standard weather view with a day expanding on selection; do not show schedule warnings; changing plan dates must not reschedule activities; begin each day's route at its first displayed location and offer travel and stop-order suggestions.
+- Assistant recommendations: Explained the remaining design choices and presented additional recommendations for the user to accept or reject; those recommendations were not treated as user decisions at this stage.
+- Changed: Updated spec.md to implement the user's weather, warning, date-range, and routing requirements; left unconfirmed recommendations pending.
+- Worked: Specification checks passed and no application code was written. The log now distinguishes the user's requirements from recommendations still awaiting approval.
 
 ## 2026-12-02
-- Asked: Enact the accepted recommendations, organize the app into tabs if needed, keep saved activities visible while planning, and start with Google Places ratings.
-- Changed: Updated spec.md to define Explore, Saved, Plan, and Trip tabs; keep saved activities grouped and searchable beside the desktop calendar and available in a phone drawer; place comparison within Plan; use Google Places ratings first; and specify opening-hours, Google Calendar event cleanup, location time zones, unknown filters, schema migrations, accessibility, and weather-fit rules. Added validation cases for the new behaviors.
-- Worked: Specification structure, all 14 validation-case headings, and numeric, date-range, and weather-threshold examples passed. The repository has no app implementation yet, so application-level validation remains pending.
+- Asked: The user said the recommendations looked good, invited additional tabs if needed to avoid crowding, described the goal as an easier mix of maps, activity discovery, and calendar planning, and asked to keep saved activities visible while planning.
+- User ideas and decisions: Use a navigation structure that stays easy to use; keep saved activities available alongside the calendar; use Google Places ratings first; preserve the user's broader trip-planning vision rather than implementing recommendations in isolation.
+- Assistant recommendations accepted: Use Explore, Saved, Plan, and Trip tabs; keep plan comparison inside Plan; show saved activities in a desktop side panel and a phone drawer; specify opening-hours behavior, calendar cleanup, time zones, unknown-value handling, migrations, accessibility, and weather-fit rules.
+- Changed: Updated spec.md to combine those user priorities with the recommendations the user accepted, and added validation cases.
+- Worked: The seven-section structure, 14 validation-case headings, and numeric, date-range, and weather checks passed. The repository has no app implementation, so UI acceptance remains pending.
 
 ## 2026-12-02
-- Asked: Identify remaining design problems, propose solutions, and enact the confirmed recommendations for provider pricing, traveler counts, currency display, weather units, lists, routing, and local API boundaries.
-- Changed: Expanded spec.md with authorized provider offers and exact-versus-starting quotes, per-ticket-type totals, timestamped USD conversions, inline Plan totals, weather coverage and US customary defaults, multi-list membership, local backup/restore, OAuth token safety, and five focused validation cases.
-- Worked: Specification structure and hand-checked calculations passed; the app has no implementation yet, so UI acceptance cases remain pending implementation.
+- Asked: The user requested additional design issues and recommendations, explicitly asked that they wait for confirmation before implementation, then confirmed their preferred pricing, currency, weather, list, route, and API-boundary behavior.
+- User ideas and decisions: Request offers from authorized provider APIs; show exact quotes when returned and label starting prices `From`; price tickets per person using traveler counts; retain original currency beside timestamped USD conversions; keep offers and totals inline rather than adding a Prices tab; use US customary units and label displayed values; allow one saved activity in multiple lists; and ensure route suggestions never change scheduled times unless applied. The user also approved a narrow proxy for protected supplier-price and currency APIs while keeping plans local.
+- Assistant recommendations accepted: Distinguish exact, starting, unavailable, and unknown-fee offers; show quote timestamps and applicability; calculate totals by ticket type; disclose conversion source and time; show forecast coverage; support local backup/restore; keep OAuth tokens out of local storage; and avoid implying exhaustive provider coverage.
+- Changed: Updated spec.md to combine the user's explicit product decisions with the specific assistant recommendations the user approved. Added five pricing, currency, lists, weather, and backup validation cases.
+- Worked: The seven-section structure, 19 validation-case headings, and hand-checked calculations passed. No app implementation exists, so UI acceptance tests remain pending.
+
+## 2026-12-02
+- Asked: The user asked that promptO.md explicitly credit their ideas and decisions, and distinguish them from assistant recommendations.
+- Changed: Revised the prior entries to label user ideas/decisions separately from recommendations the user accepted.
+- Worked: Historical decisions and recommendations are now attributed separately; no application or specification behavior was changed.
