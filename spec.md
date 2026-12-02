@@ -501,7 +501,31 @@ On a phone, stack the map, sidebar, filters, and calendar controls so users can 
 - Starting demo mode must not overwrite the user’s live or locally stored plans.
 - Google Calendar actions may be simulated in demo mode and must state that no real calendar event was created.
 
-## Validation
+## Validation plan
+
+After implementation, run every numbered case under [Validation cases](#validation-cases) and the additional checks in this section through the app’s normal controls. Start with a fresh browser profile for default settings and a seeded profile for saved data and recovery. Use fixed locations, dates, time zones, quotes, forecasts, and route responses so expected results can be checked independently. Use controlled provider responses to reproduce errors. Use a dedicated test calendar and approved test credentials for a live integration check, and disconnect the network for the offline Demo check.
+
+Check the main workflows in current Chrome, Edge, Firefox, and Safari. Check phone and desktop layouts, keyboard-only operation, and screen-reader announcements. Verify that the default measurement units are US customary, metric settings update measurement values and labels, and budgets and price filters stay in USD. Check that counts, ratings, percentages, and local times have readable labels or context.
+
+| What to test | What should happen | How to verify |
+|---|---|---|
+| Search for an ambiguous location, an unrecognized location, and a valid location with no activities. If geolocation is offered, deny permission and simulate a timeout. | An ambiguous match requires a choice before querying Places. A failed lookup or geolocation attempt preserves the last valid location. Empty results show the active radius and filters. | Compare the map center and search fields before and after each attempt, and record whether a Places request was made. |
+| Use places just inside, exactly on, and just outside the search radius. Include a result with invalid coordinates. Exercise radius presets and both unit settings. | The boundary result is included, the outside result is excluded, and invalid coordinates produce no map marker or route stop. Radius requests use the correct meter value. | Calculate fixture distances independently and compare result IDs, markers, route stops, and request parameters. |
+| Combine category, minimum rating, maximum price level, provider selection, exact price, and open-on-date filtering. Include an exact quote equal to the cap, an unconfirmed quote, and distinct activities with the same name. Save the search and reopen it after a refresh. | Each filter applies its own rule. The qualifying quote at the cap is included, unconfirmed quotes follow the unknown-price setting, and unrelated offers remain separate. The saved search restores its settings and reruns. | Compare results and sort order against fixture IDs, check rating source and offer attribution, and compare the restored controls and outgoing request with the saved settings. |
+| Try the stated minimum and maximum values, then values outside the supported bounds. Include fractional trip days, invalid duration increments, and names over their character limits. | Supported boundary values are accepted. Invalid entries receive feedback and do not become saved values or invalid API inputs. | Inspect feedback and confirm stored values and outgoing requests after each submission. |
+| Create, rename, and delete a list and a plan. Search saved activities from Plan, add activities by drag and by keyboard, then edit, move, and remove them. Duplicate the plan and edit its copy. | Both scheduling paths work. Dragging uses 10:00 a.m. local time and a 60-minute duration. Edits show feedback, duplicated plans can be edited independently, and entities that remain saved survive reload. | Compare activity IDs, schedules, and route order across plans before and after edits and reload. Check that focus and screen-reader feedback work during the same flow. |
+| Give an activity an hourly precipitation probability different from the daily value, then remove hourly data. Test at 30%, at 40%, above 40%, and beyond forecast coverage. Mix an outdoor rain notice and a missing forecast in one plan. | Hourly data takes precedence. Daily fallback is identified. Thresholds follow the selected profile, uncovered dates show `Weather unknown`, and a rain-related mismatch takes precedence over unknown in the plan summary. | Compare activity and plan labels to the fixture values and confirm the scheduled dates and activities are preserved. |
+| Check an activity that ends at closing and another that extends past closing or across a gap between opening intervals. Include a place with no reservation information. | Ending at closing fits the interval. A schedule that extends outside the interval shows the opening-hours warning and stays scheduled. Reservation guidance appears only when supported by provider information. | Compare the displayed status with the full activity interval in the place’s local time and inspect the reservation details. |
+| Route several days with different travel modes, toggle return to origin, simulate an unavailable leg and unsupported optimization, and reorder manually. | Only selected days appear. Each day starts at its first scheduled location, and returning adds a leg back to that origin. An unavailable leg is labeled and excluded from the travel-time total. Manual ordering remains available. | Inspect route requests and the displayed stop sequence, recompute totals from successful fixture legs, and reload to confirm only applied or manual ordering is saved. |
+| Place activities across different calendar weeks and outside the Trip date range. Include mixed tickets, a missing exchange rate, excluded or unknown fees, a manual estimate, and a quote refresh that changes the price. | Daily and visible-week subtotals cover their displayed dates. The whole-plan total includes all scheduled dates. Unknown or estimated costs are labeled, and incomplete totals never show `Within budget`. A changed quote updates the saved total only after confirmation. | Recalculate expected totals from fixture quantities and stored rates, compare the visible week, whole-plan and comparison totals, and decline then accept the refreshed quote. |
+| Cancel Google authorization, save after authorizing, and simulate a save where one event succeeds and another fails. Retry and reschedule an activity whose event was kept outside the plan. | Cancellation preserves the plan and offers an .ics download. Retrying updates the mapped event and creates the missing one without duplication. Rescheduling offers to reconnect the kept event. | Import the .ics file into the test calendar and compare event details and local times. Clear those test events before checking live sync. Inspect event IDs, sync results, and the selected plan’s events after each attempt. |
+| Delay provider responses, submit repeatedly during loading, then simulate quota, permission, and refresh failures. | Loading is visible, duplicate submissions are disabled, and a failed refresh preserves the last valid display. Errors explain what failed and offer retry or a local fallback where applicable. | Compare request counts, displayed data, and retry behavior. Inspect browser, request, export, and log output for accidental exposure of test secrets or OAuth tokens. |
+| Simulate full or unavailable browser storage, a backup with invalid field values, a canceled restore, and a restore that fails after confirmation. | The app identifies the failed save and remains usable in the session. Invalid, canceled, or failed restores preserve the original data. A valid restore shows a preview, offers export first, and requires confirmation. | Compare the original stored data before and after each failed operation. Reload after a successful restore and compare the recovered records with the backup. |
+| Enter Demo with live data already saved, disconnect the network, and navigate every tab and the plan comparison. Simulate Calendar export to Google, then exit Demo. | Demo remains usable offline and labels every demo view. Its Calendar action states that no real event was created. Live plans and lists are preserved. | Inspect the network log for live API requests and compare the saved live data before and after Demo. |
+
+For each check, record the fixture or setup, browser and layout, actual result, and pass or fail. Capture evidence where useful, such as a screenshot, a redacted request, a stored record comparison, or a test event ID. Mark a check blocked if its required integration or test setup is unavailable and record what is missing. Validation passes when every required check matches its expected result. After changes to calculations, rerun the cases below and the applicable checks above.
+
+## Validation cases
 
 Fill in the **Actual result** column after checking the app.
 
@@ -597,19 +621,20 @@ Inputs:
 
 | Output | Expected result | Actual result |
 |---|---:|---|
-| Day or trip known-cost total | $70.00 | Fill in after implementation |
+| Whole-trip known-cost total | $70.00 USD | Fill in after implementation |
 | Unknown-cost label | Cost unknown shown separately | Fill in after implementation |
 | Budget status | Over budget by at least $10.00; total incomplete because of the unknown activity | Fill in after implementation |
 
 ### Case 7: Plan Comparison
 
-Create Plan A and Plan B with different weather fit, costs, and travel times.
+Create Plan A and Plan B with different weather fit, activity counts, costs, travel times, and budget statuses.
 
 | Check | Expected result | Actual result |
 |---|---|---|
 | Comparison shows both plans | Plan A and Plan B appear side by side | Fill in after implementation |
 | Weather fit | Each plan shows its own status | Fill in after implementation |
 | Cost and travel time | Each plan shows its independently calculated totals | Fill in after implementation |
+| Activity count and budget status | Each plan shows its own count and budget status, including both over-budget and incomplete labels when both apply | Fill in after implementation |
 
 ### Case 8: Opening Hours, Reservations, and Demo Mode
 
@@ -670,8 +695,9 @@ Search results include one unrated place, one place with unknown price data, and
 |---|---|---|
 | No minimum rating | Unrated place remains in results | Fill in after implementation |
 | Minimum rating active | Unrated place is excluded | Fill in after implementation |
-| Unknown-price setting on | When a price filter is active, results with unknown price levels or non-exact/missing offers remain eligible only if no exact offer qualifies | Fill in after implementation |
-| Unknown-price setting off | When a price filter is active, results with unknown price levels or non-exact/missing offers are excluded | Fill in after implementation |
+| Unknown price level | With a price-level filter active, an unknown price level passes that filter only when the unknown-price setting is on | Fill in after implementation |
+| Exact ticket price and unknown offers | With the exact ticket-price filter active, a qualifying exact offer passes the filter with either setting. If no exact offer qualifies, an unknown offer passes the filter only when the unknown-price setting is on | Fill in after implementation |
+| No price filter active | Toggling the unknown-price setting leaves the results unchanged | Fill in after implementation |
 | Sort by rating, price level, or exact ticket price | Unknown values appear after known values | Fill in after implementation |
 | Open on selected date with unknown or variable hours | Place is not shown as confirmed open | Fill in after implementation |
 

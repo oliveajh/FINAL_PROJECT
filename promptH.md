@@ -75,3 +75,11 @@
 - Asked to pull the latest GitHub changes and summarize teammate work since the last session.
 - Confirmed the local `main` branch was pulled to `6e1f08c`; summarized teammate commits and file changes from the previous `46e1073` baseline.
 - The pull and review worked; no calculation validation was required.
+
+- Asked to read `spec.md` and add a validation plan with expected results, ways to verify them, and tests that try to break the app, without writing code.
+- Added a `Validation plan` section with test setup, evidence and pass criteria, and failure and boundary checks. Kept the numbered validation cases.
+- The documentation change was reviewed with Git diff checks. App validation is pending implementation.
+
+- Asked to verify that the validation plan matches the numbered cases in `spec.md`.
+- Compared every case with the plan, linked the two sections, and clarified the whole-trip budget total, plan-comparison fields, and unknown-price filtering expectations.
+- The documentation review and Git diff check passed. App validation was not run.
