@@ -840,7 +840,7 @@ Create Plan A and Plan B with different dates, activities, and route orders. Swi
 - Google Calendar event creation: https://developers.google.com/workspace/calendar/api/guides/create-events
 
 
-## Team workflow 
+## Team workflow
 
 Who is responsible for which features and other parts of the project:
-- We will take turns committing and plan to all work on it at the same time. 
+- We will take turns committing and plan to all work on it at the same time.
