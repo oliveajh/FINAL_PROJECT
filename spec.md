@@ -844,3 +844,11 @@ Create Plan A and Plan B with different dates, activities, and route orders. Swi
 
 Who is responsible for which features and other parts of the project:
 - We will take turns committing and plan to all work on it at the same time.
+
+### Proposed build sequence (planning only)
+
+1. **Set the foundation.** Choose the framework and map library, establish the four-tab responsive shell, define the app data and provider contracts, and plan versioned local storage. Keep plans client-side and limit the stateless proxy to protected supplier-price and currency-rate requests.
+2. **Build Explore and Saved.** Implement location search, maps, radius handling, activity filters and ratings, weather, approved provider offers, saved searches, and lists. Include the offline demo path so later features can use consistent sample data.
+3. **Build Plan and pricing.** Add the calendar and saved-activity panel, scheduling and location time zones, independent plans, traveler counts, applicable provider quotes, currency display, daily/week/trip totals, and plan comparison.
+4. **Build Trip and calendar integrations.** Add the trip map, day and travel-mode controls, route directions, and user-applied route-order suggestions. Then connect the selected plan to Google Calendar and provide the `.ics` fallback.
+5. **Harden and verify.** Complete loading/error handling, migrations and backup/restore, accessibility, responsive layouts, and credential protections. After implementation, work through the specification's validation cases and broader browser, offline-demo, provider, and calendar checks.
