@@ -45,10 +45,6 @@
 - Worked: The seven-section structure, 19 validation-case headings, and hand-checked calculations passed. No app implementation exists, so UI acceptance tests remain pending.
 
 ## 2026-12-02
-- Asked: The user asked that promptO.md explicitly credit their ideas and decisions, and distinguish them from assistant recommendations.
-- Changed: Revised the prior entries to label user ideas/decisions separately from recommendations the user accepted.
-- Worked: Historical decisions and recommendations are now attributed separately; no application or specification behavior was changed.
-## 2026-12-02
 - Asked: Pull the latest GitHub changes, add a four-to-six-step web-app build plan to the bottom of spec.md, and do not build the app yet.
 - Changed: Added a five-step, planning-only sequence for foundation, Explore/Saved, Plan/pricing, Trip/calendar integrations, and hardening/verification.
 - Worked: Added planning text only; no application code was written. Per the repository's instruction for initial planning, validation was not run.
