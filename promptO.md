@@ -22,3 +22,8 @@
 - Asked: Read spec.md and review the design without writing code.
 - Changed: Reviewed the specification for implementation ambiguities and design gaps; no application code or specification text was changed.
 - Worked: The design review identified issues and recommendations. No executable application validations exist yet, so the numerical examples were hand-checked and passed; radius conversion was 16,093.44 meters, route total was 9 minutes, and known trip cost was $70.00 with a $10.00 budget excess.
+
+## 2026-12-02
+- Asked: Clarify weather display, remove schedule warnings, define trip date behavior, refine routing, and recommend solutions for remaining design questions.
+- Changed: Updated spec.md so weather defaults to a seven-day summary with expandable hourly detail; removed schedule warning requirements; made plan dates a Trip Map display range without rescheduling; and changed routing to begin at the first displayed location and offer user-applied route-order suggestions. Replaced the schedule-warning validation case with a trip-date-range check and updated route/weather validation expectations.
+- Worked: Specification checks passed; no application code was written. Open-hours semantics, Google Calendar cleanup, timezone policy, unknown-value filters, storage migration, and accessibility target remain recommendations for the user to confirm.

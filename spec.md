@@ -143,15 +143,16 @@ Each activity can have an optional user-entered cost estimate, duration, and ind
 
 The user can create, rename, duplicate, and delete plans. Each plan has its own scheduled activities and route order.
 
+The plan start date and trip length define the date range displayed in the Trip Map tab. Changing that range does not change scheduled activity dates or times. Activities remain unchanged in the Calendar tab; the Trip Map shows only activities within the selected plan date range.
+
 ### Trip Map Page
 
 | Input | Units and range | Default | Control |
 |---|---|---:|---|
 | Days to display | Day 1 through the final trip day; any combination | All days | Day buttons or checkboxes |
 | Travel mode | Driving, walking, bicycling, or transit | Driving | Dropdown |
-| Starting location | Place name or address | First activity of the day | Search box |
 | Return to starting location | On or off | Off | Checkbox |
-| Optimize route | On or off | On | Button or checkbox |
+| Route order suggestions | Request suggestions or not | Not requested | Button |
 | Demo mode | On or off | Off | Toggle |
 
 ### Demo Mode
@@ -208,17 +209,6 @@ For each scheduled activity:
 - `end time = start time + duration`
 - Dragging a saved activity onto a calendar date uses a default start time of 10:00 a.m. and a default duration of 60 minutes. The user can edit both.
 
-### Schedule and Travel Warnings
-
-- If two activities overlap, flag the later activity and display `Overlap: <overlap minutes> minutes`.
-- Calculate `gap minutes = later start time - earlier end time - travel minutes`.
-- Travel time is the route estimate for the leg between the two activities.
-- If `gap minutes < 0`, the schedule overlaps and show the overlap warning.
-- If `0 <= gap minutes < 15`, show `Tight schedule: only <gap minutes> minutes available` using the nearest whole minute.
-- If `gap minutes >= 15`, show no tight-schedule warning.
-- Warnings must be informational and must not remove or move any activity.
-- If travel time is unavailable, show `Travel time unknown` instead of applying a numeric tight-schedule warning.
-
 ### Trip Budget
 
 - Activity cost is the scheduled activity’s known estimated cost in US dollars.
@@ -242,12 +232,13 @@ For each scheduled activity:
 For each selected day:
 
 1. Collect the scheduled activity locations for that day.
-2. Use the selected travel mode to request route distances and durations.
-3. Optimize the stop order when the route service supports optimization for that request.
-4. If optimization is unavailable, keep the user’s current order and label the route **Not optimized**.
-5. Let the user manually reorder stops.
+2. Use the first scheduled location shown for that day as the fixed route origin.
+3. Use the selected travel mode to request route distances and durations.
+4. Offer a suggested order for the remaining stops when the route service supports optimization for that request.
+5. If suggestions are unavailable, preserve the current order and show **Route order suggestions unavailable**.
+6. Let the user apply a suggested order or manually reorder stops.
 
-Show route distance and estimated travel time for each leg and for the full day. Route estimates may change with the selected travel mode.
+Show estimated directions, route distance, and travel time for each leg and for the full day. Route estimates may change with the selected travel mode. Requesting a suggestion does not change the saved itinerary.
 
 ### Plan Comparison
 
@@ -257,17 +248,16 @@ Plan comparison is calculated independently for each plan:
 - `known_cost_total = sum of known activity costs`
 - `travel_time_total = sum of successfully calculated route legs`
 - `weather_fit = Weather fit, Weather unknown, or Not weather fit`
-- `schedule_warning_count = number of overlap warnings plus tight-schedule warnings`
 - `budget_status = Within budget, Over budget, or No budget set`
 
-Plans may be compared in a side-by-side table or cards. The table must show name, weather fit, activity count, known cost, total travel time, schedule-warning count, and budget status.
+Plans may be compared in a side-by-side table or cards. The table must show name, weather fit, activity count, known cost, total travel time, and budget status.
 
 ## Outputs
 
 ### Map Page
 
 - A map showing the searched location, radius circle, and activity markers.
-- A location information card with the selected location, current conditions, and a seven-day hourly weather forecast.
+- A location information card with the selected location, current conditions, and a seven-day weather summary. Selecting a day expands its hourly forecast.
 - A left sidebar with location search, weather, saved searches, and activity results.
 - A **Filter and Sort** button at the top. It opens a right-side panel with radius presets and custom radius, activity categories, rating, price, open-on-date, and sorting controls.
 - Activity details on hover or click, including name, category, address, distance, ratings with their sources, price information, and available opening hours.
@@ -280,7 +270,6 @@ Plans may be compared in a side-by-side table or cards. The table must show name
 - A sidebar containing saved activity lists. The user can select an activity to see its details and drag it onto a calendar date.
 - Calendar entries showing activity name, time, duration, and location.
 - Controls to edit, move, or remove scheduled activities.
-- Overlap warnings and tight-schedule warnings appear next to affected entries and in a daily summary.
 - Each scheduled activity shows opening-hours status for the planned date and reservation guidance when available.
 - The plan summary shows the trip budget, daily cost totals, whole-trip known-cost total, and unknown-cost count.
 - Unknown costs are displayed as `Cost unknown`, not as $0.
@@ -295,8 +284,9 @@ Plans may be compared in a side-by-side table or cards. The table must show name
 - A map with the locations and route for the selected plan.
 - An itinerary sidebar grouping activities by day, with each activity’s time, name, location, and details.
 - Day controls to show all days, hide selected days, or show only one day.
-- A travel-mode selector and an **Optimize Route** control.
-- Schedule warnings and the daily trip-budget summary are visible beside the itinerary.
+- A travel-mode selector and a control to request suggested route orders.
+- Route suggestions start at the first scheduled location shown for that day, include estimated travel directions and times between locations, and offer an alternative order without changing the saved itinerary unless the user applies it.
+- The daily trip-budget summary is visible beside the itinerary.
 - A **Save selected plan to Google Calendar** button.
 
 ### Google Calendar
@@ -348,7 +338,8 @@ On a phone, stack the map, sidebar, filters, and calendar controls so users can 
 - Activity times use the selected date and 12-hour display in the interface.
 - Stored ISO date values use the format `YYYY-MM-DD`.
 - Stored ISO time values use the format `HH:mm`.
-- The app must not shift an existing activity by a day when the user changes its plan, trip start date, or browser time zone.
+- Changing a plan's start date or trip length changes only the date range shown in the Trip Map tab; it does not shift, reschedule, or delete existing activities.
+- The app must not shift an existing activity by a day when the browser time zone changes.
 - A daylight-saving-time overlap or gap must not change the scheduled local time.
 
 ### Location Search
@@ -385,10 +376,12 @@ On a phone, stack the map, sidebar, filters, and calendar controls so users can 
 ### Routes
 
 - Route calculations use saved latitude and longitude values for activities.
-- When optimization is unavailable, preserve the current stop order and show “Not optimized.”
+- The first scheduled location shown for each day is the fixed route origin.
+- Route-order suggestions may reorder the remaining locations, but must not change the saved itinerary unless the user applies a suggestion.
+- When route-order suggestions are unavailable, preserve the current order and show “Route order suggestions unavailable.”
 - If a route leg cannot be calculated, show “Route unavailable” for that leg instead of inventing a travel time.
 - The full-day travel-time total includes only successfully calculated legs.
-- Manual stop reordering is always available after optimization.
+- Manual stop reordering is always available.
 - No route estimate may be displayed as guaranteed or real-time.
 
 ### Google Calendar
@@ -465,10 +458,12 @@ Use a saved forecast with an 80% precipitation probability during a scheduled ac
 | Plan B weather status | Indoor activity is marked weather fit | Fill in after implementation |
 | Switching from Plan A to Plan B | Displays the museum visit | Fill in after implementation |
 | Switching back to Plan A | The hike remains scheduled | Fill in after implementation |
+| Default weather display | Seven-day summary is shown | Fill in after implementation |
+| Selecting a forecast day | That day's hourly forecast expands | Fill in after implementation |
 
 ### Case 3: Route Optimization
 
-Use a controlled travel-time table for one day. Start at Hotel H and visit A, B, and C. The route does not return to the hotel.
+Use a controlled travel-time table for one day. Hotel H is the first location shown for the day, followed by candidate stops A, B, and C in the current order C, B, A. Request a suggested order. The route does not return to H.
 
 | Route leg | Travel time |
 |---|---:|
@@ -488,8 +483,9 @@ Expected total travel time: **2 + 3 + 4 = 9 minutes**
 
 | Output | Expected result | Actual result |
 |---|---|---|
-| Optimized stop order | A, B, C | Fill in after implementation |
+| Suggested stop order after H | A, B, C | Fill in after implementation |
 | Total travel time | 9 minutes | Fill in after implementation |
+| Saved itinerary before applying suggestion | Remains C, B, A | Fill in after implementation |
 
 ### Case 4: Save One Plan to Google Calendar
 
@@ -501,19 +497,15 @@ Create Plan A with one activity and Plan B with a different activity. Select Pla
 | Plan A activities | Not added | Fill in after implementation |
 | Save Plan B again | Existing event updates; no duplicate is created | Fill in after implementation |
 
-### Case 5: Schedule and Travel Warnings
+### Case 5: Trip Date Range Does Not Reschedule Activities
 
-Inputs:
-
-- Activity A ends at 10:00 a.m.
-- Activity B starts at 10:10 a.m.
-- Travel time from Activity A to Activity B is 10 minutes.
+Create a plan starting January 1 with a trip length of 3 days. Add Activity A on January 1 at 10:00 a.m., Activity B on January 2 at 11:00 a.m., and Activity C on January 4 at 2:00 p.m. Then change the plan start date to January 2 and its length to 2 days.
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Available gap | 0 minutes | Fill in after implementation |
-| Warning shown | Tight schedule or overlap warning | Fill in after implementation |
-| Activities removed or moved | Neither activity changes | Fill in after implementation |
+| Trip Map before changing the date range | Activities A and B are shown; Activity C is outside the range | Fill in after implementation |
+| Trip Map after changing the date range | Only Activity B is shown | Fill in after implementation |
+| Calendar activities after changing the date range | All three activities retain their original dates and times | Fill in after implementation |
 
 ### Case 6: Trip Budget
 
@@ -531,14 +523,13 @@ Inputs:
 
 ### Case 7: Plan Comparison
 
-Create Plan A and Plan B with different weather fit, costs, travel times, and schedule warning counts.
+Create Plan A and Plan B with different weather fit, costs, and travel times.
 
 | Check | Expected result | Actual result |
 |---|---|---|
 | Comparison shows both plans | Plan A and Plan B appear side by side | Fill in after implementation |
 | Weather fit | Each plan shows its own status | Fill in after implementation |
 | Cost and travel time | Each plan shows its independently calculated totals | Fill in after implementation |
-| Warning count | Each plan shows its own count | Fill in after implementation |
 
 ### Case 8: Opening Hours, Reservations, and Demo Mode
 
