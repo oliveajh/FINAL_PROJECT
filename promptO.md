@@ -27,3 +27,8 @@
 - Asked: Clarify weather display, remove schedule warnings, define trip date behavior, refine routing, and recommend solutions for remaining design questions.
 - Changed: Updated spec.md so weather defaults to a seven-day summary with expandable hourly detail; removed schedule warning requirements; made plan dates a Trip Map display range without rescheduling; and changed routing to begin at the first displayed location and offer user-applied route-order suggestions. Replaced the schedule-warning validation case with a trip-date-range check and updated route/weather validation expectations.
 - Worked: Specification checks passed; no application code was written. Open-hours semantics, Google Calendar cleanup, timezone policy, unknown-value filters, storage migration, and accessibility target remain recommendations for the user to confirm.
+
+## 2026-12-02
+- Asked: Enact the accepted recommendations, organize the app into tabs if needed, keep saved activities visible while planning, and start with Google Places ratings.
+- Changed: Updated spec.md to define Explore, Saved, Plan, and Trip tabs; keep saved activities grouped and searchable beside the desktop calendar and available in a phone drawer; place comparison within Plan; use Google Places ratings first; and specify opening-hours, Google Calendar event cleanup, location time zones, unknown filters, schema migrations, accessibility, and weather-fit rules. Added validation cases for the new behaviors.
+- Worked: Specification structure, all 14 validation-case headings, and numeric, date-range, and weather-threshold examples passed. The repository has no app implementation yet, so application-level validation remains pending.

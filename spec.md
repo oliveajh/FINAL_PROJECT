@@ -68,7 +68,7 @@ The browser stores versioned JSON under local storage. The implementer may use o
 - Weather profile
 - Ordered scheduled activities
 - Route order for each day
-- Google Calendar event-ID mappings
+- Google Calendar event-ID mappings and sync status: current, decision required, kept outside the plan, or deletion failed
 - Trip budget, in US dollars
 - Budget warning state
 
@@ -80,6 +80,7 @@ The browser stores versioned JSON under local storage. The implementer may use o
 - Location
 - Date
 - Start time
+- IANA time-zone identifier for the activity location
 - Duration, in minutes
 - Setting: indoor, outdoor, or flexible
 - Optional saved cost estimate, in US dollars
@@ -89,17 +90,16 @@ The browser stores versioned JSON under local storage. The implementer may use o
 
 ### Other State
 
-- Selected tab
+- Selected tab: Explore, Saved, Plan, or Trip
 - Selected plan ID
 - Selected calendar date
 - Selected trip-day controls
 - Selected travel mode
 - Google Calendar authorization state
-- Google Calendar event-ID mappings by plan and activity
 
 ## Inputs
 
-### Map Page: Search and Location
+### Explore Page: Search and Location
 
 | Input | Units and range | Default | Control |
 |---|---|---:|---|
@@ -124,7 +124,7 @@ When saving a map result, the user can choose an existing named list or create a
 
 Each activity can have an optional user-entered cost estimate, duration, and indoor/outdoor/flexible label.
 
-### Calendar Page
+### Plan Page: Calendar
 
 | Input | Units and range | Default | Control |
 |---|---|---:|---|
@@ -143,9 +143,9 @@ Each activity can have an optional user-entered cost estimate, duration, and ind
 
 The user can create, rename, duplicate, and delete plans. Each plan has its own scheduled activities and route order.
 
-The plan start date and trip length define the date range displayed in the Trip Map tab. Changing that range does not change scheduled activity dates or times. Activities remain unchanged in the Calendar tab; the Trip Map shows only activities within the selected plan date range.
+The plan start date and trip length define the date range displayed in the Trip tab. Changing that range does not change scheduled activity dates or times. Activities remain unchanged in the Plan calendar; the Trip tab shows only activities within the selected plan date range.
 
-### Trip Map Page
+### Trip Page
 
 | Input | Units and range | Default | Control |
 |---|---|---:|---|
@@ -193,12 +193,15 @@ Only show activities whose distance is less than or equal to the selected radius
 
 Each plan stores its own name, weather profile, activities, dates, and route order.
 
-- A sunny/outdoor plan is marked **Weather fit** when the precipitation probability during a scheduled outdoor activity is 30% or lower.
-- A rainy/indoor plan is marked **Weather fit** when scheduled activities during forecast rain are labeled indoor or flexible.
-- For precipitation probability above 40%, flag an outdoor activity with a weather notice.
-- Between 30% and 40%, show the forecast without a fit label.
+- A sunny/outdoor plan marks a scheduled outdoor activity **Weather fit** when precipitation probability is 30% or lower.
+- A rainy/indoor plan marks scheduled indoor or flexible activities **Weather fit** when precipitation probability is above 40%.
+- Above 40%, an outdoor activity receives a rain notice and is not weather fit.
+- Above 30% through 40%, show the forecast without a fit label.
+- For a rainy/indoor plan at 30% or lower, show the forecast without a fit label.
+- With the **Any** weather profile, show the forecast without a fit label.
 - If the forecast is unavailable for a date, show **Weather unknown**.
 - Weather notices never delete or move activities. The user decides which plan to use.
+- A plan is **Not weather fit** if any activity is not fit. It is **Weather unknown** if any activity lacks a usable forecast and none is not fit. It is **Weather fit** only when every activity has a usable forecast and all are fit; otherwise it has no fit label.
 
 Switching between plans changes the displayed schedule and route. It does not overwrite the other plans.
 
@@ -223,7 +226,8 @@ For each scheduled activity:
 ### Opening Hours and Reservations
 
 - For a planned date, show `Open`, `Closed`, `Hours vary`, or `Hours unknown`.
-- If the planned start time is outside the place’s known hours, show `May be closed at 10:00 a.m.` using the activity’s scheduled time.
+- Treat provider-reported variable hours as `Hours vary`; missing or unusable hours are `Hours unknown`.
+- Check the entire scheduled activity duration against known opening intervals for the planned local date. If the duration does not fit within an interval, show `May be closed during the scheduled time`; do not automatically remove or move the activity.
 - Reservations are shown only when the provider supplies a field or approved booking/reservation link. Supported text values are `Reservation recommended`, `Reservation required`, or `Reservation not indicated`.
 - Never claim availability or complete a booking. Users leave the app through the provider link.
 
@@ -247,14 +251,14 @@ Plan comparison is calculated independently for each plan:
 - `activity_count = number of scheduled activities`
 - `known_cost_total = sum of known activity costs`
 - `travel_time_total = sum of successfully calculated route legs`
-- `weather_fit = Weather fit, Weather unknown, or Not weather fit`
+- `weather_fit = Weather fit, Not weather fit, Weather unknown, or no fit label`
 - `budget_status = Within budget, Over budget, or No budget set`
 
 Plans may be compared in a side-by-side table or cards. The table must show name, weather fit, activity count, known cost, total travel time, and budget status.
 
 ## Outputs
 
-### Map Page
+### Explore Page
 
 - A map showing the searched location, radius circle, and activity markers.
 - A location information card with the selected location, current conditions, and a seven-day weather summary. Selecting a day expands its hourly forecast.
@@ -264,10 +268,17 @@ Plans may be compared in a side-by-side table or cards. The table must show name
 - A save button on each activity, with an option to save it to a named list.
 - A way to add an activity directly to a calendar date.
 
-### Calendar Page
+### Saved Page
+
+- Saved searches, saved activity lists, and saved activities are available from one page.
+- Selecting a saved search restores its location and filters and runs the search again.
+- Users can create, rename, and delete lists, and remove activities from lists.
+
+### Plan Page
 
 - A seven-day calendar by default, with options for week and month views.
-- A sidebar containing saved activity lists. The user can select an activity to see its details and drag it onto a calendar date.
+- A saved-activities panel remains available beside the calendar while planning on desktop. Group activities by saved list and provide a search field. On phones, a clearly labeled control opens the same panel without leaving the Plan tab.
+- The user can select a saved activity to see its details, add it to the plan, or drag it onto a calendar date.
 - Calendar entries showing activity name, time, duration, and location.
 - Controls to edit, move, or remove scheduled activities.
 - Each scheduled activity shows opening-hours status for the planned date and reservation guidance when available.
@@ -277,9 +288,9 @@ Plans may be compared in a side-by-side table or cards. The table must show name
 - A weather profile and forecast-fit indicator for each plan.
 - A trip start date and trip-length input.
 - A **View Trip** button that opens the Trip Map page for the selected plan.
-- A **Compare Plans** button opens a side-by-side comparison of selected plans.
+- A **Compare Plans** control opens a side-by-side comparison within the Plan tab.
 
-### Trip Map Page
+### Trip Page
 
 - A map with the locations and route for the selected plan.
 - An itinerary sidebar grouping activities by day, with each activity’s time, name, location, and details.
@@ -298,16 +309,25 @@ When the user selects **Save selected plan to Google Calendar**:
 - Create calendar events with each activity’s name, date, start time, end time, location, and description.
 - Store the event IDs so saving the same plan again updates its existing events instead of creating duplicates.
 - Show which plan was saved and how many events were created or updated.
+- If an activity with a mapped event ID is no longer scheduled, show it as an event needing a decision. Let the user keep it in Google Calendar or explicitly confirm deletion. Do not silently delete it.
+- If the user keeps the event, mark it as kept outside the plan and do not prompt again unless the user opens event management.
+- Keep the event-ID mapping until a confirmed deletion succeeds. If deletion fails, retain the mapping, show its status, and allow retry.
+- Saving a plan updates only events for currently scheduled activities; kept-outside-plan events are not updated. If the activity is later scheduled again, offer to reconnect its existing event before creating a new one.
 
 Offer a **Download .ics file** option if Google sign-in is unavailable. The user can import the file into Google Calendar. The `.ics` import is a one-time copy and does not automatically sync later changes.
 
 ## Look and feel
 
-The app has three tabs:
+The app has four main tabs:
 
-1. **Map** — find nearby activities.
-2. **Calendar** — organize activities and compare weather plans.
-3. **View Trip** — see the selected plan and its routes on a map.
+1. **Explore** — find nearby activities on the map, with search, filters, and weather.
+2. **Saved** — manage saved searches, places, and lists.
+3. **Plan** — schedule activities in the calendar and compare plans. Keep the saved-activities panel available while planning.
+4. **Trip** — view the selected plan and route suggestions on a map.
+
+Plan comparison is a view within **Plan**, not an additional main tab. On phones, all main tabs must remain easy to reach without horizontal scrolling; the saved-activities panel opens as a labeled drawer while staying on **Plan**.
+
+On phones, use a compact navigation control that keeps all four tabs reachable without horizontal scrolling.
 
 Use a warm vintage-travel visual theme:
 
@@ -320,11 +340,11 @@ Use a warm vintage-travel visual theme:
 - All text must meet readable contrast standards; focus states must have a visible outline.
 - Use plain, friendly wording and avoid excessive vintage decoration around data, forms, and warnings.
 
-The Map tab opens with a location search box on the left and a map beside it. After the user searches, show the location and weather in the left sidebar. Keep the activity list in that sidebar. Place the **Filter and Sort** button at the top and open its controls in a panel on the right.
+The **Explore** tab opens with a location search box on the left and a map beside it. After the user searches, show the location and weather in the left sidebar. Keep the activity list in that sidebar. Place the **Filter and Sort** button at the top and open its controls in a panel on the right.
 
 On desktop, hovering over an activity marker or result shows a short preview. Clicking it opens the full details and save controls. On a phone, tapping an activity opens its details.
 
-Use clear labels for rating sources. Do not combine ratings from different websites into a single score. The first version should use Google Places ratings. Add other rating sources only through their approved APIs and with their required attribution. Do not scrape review websites.
+Use clear labels for rating sources. Do not combine ratings from different websites into a single score. The first version uses Google Places ratings only. Tripadvisor is a design reference, not a first-version data source. Add Tripadvisor ratings only if official API access and terms permit it, with required attribution; never scrape review websites.
 
 Store saved searches, lists, plans, and calendar entries in the browser so they remain after a refresh. Store Google Calendar event IDs to prevent duplicate events when a plan is saved again.
 
@@ -334,13 +354,12 @@ On a phone, stack the map, sidebar, filters, and calendar controls so users can 
 
 ### Dates and Time
 
-- Calendar dates are interpreted in the user’s local time zone.
-- Activity times use the selected date and 12-hour display in the interface.
-- Stored ISO date values use the format `YYYY-MM-DD`.
-- Stored ISO time values use the format `HH:mm`.
-- Changing a plan's start date or trip length changes only the date range shown in the Trip Map tab; it does not shift, reschedule, or delete existing activities.
-- The app must not shift an existing activity by a day when the browser time zone changes.
-- A daylight-saving-time overlap or gap must not change the scheduled local time.
+- Each scheduled activity is interpreted in the IANA time zone for its location. If the location time zone cannot be determined, let the user select one before scheduling.
+- Activity times use the activity location’s local date and 12-hour display in the interface. Clearly show the time-zone label when it differs from the browser’s local time zone.
+- Store the local date as `YYYY-MM-DD`, local time as `HH:mm`, and the activity’s IANA time-zone identifier.
+- Changing a plan's start date or trip length changes only the date range shown in the Trip tab; it does not shift, reschedule, or delete existing activities.
+- Changing the browser time zone must not change the stored activity date, time, or location time zone.
+- When a local time occurs twice during a daylight-saving transition, ask the user to select which occurrence. If a local time does not exist during a transition, ask the user to choose a valid time; never silently shift it.
 
 ### Location Search
 
@@ -362,10 +381,18 @@ On a phone, stack the map, sidebar, filters, and calendar controls so users can 
   - `4`: Very expensive
 - Maximum estimated activity cost is measured in US dollars per person.
 - Preserve each rating source and do not calculate or display a combined average.
+- If a minimum-rating filter is active, omit places with no rating; otherwise keep them.
+- Unknown price-level and cost values follow the “Include activities with unknown prices” setting. A numeric cost limit filters known estimates only.
+- When sorting by rating or price, place unknown values after known values.
+- When “Open on selected date” is enabled, show only places the provider confirms are open on that date; do not infer that a place is open when hours are unknown or variable.
 - Opening hours are informational and do not silently remove an activity unless the user enables “Open on selected date.”
 
 ### Weather
 
+- For a rainy/indoor plan, mark indoor or flexible activities **Weather fit** when precipitation probability is above 40%. Outdoor activities at that probability receive a weather notice and are not weather fit.
+- At 30% or lower, mark scheduled outdoor activities in a sunny/outdoor plan **Weather fit**.
+- Above 30% through 40%, show the forecast without a fit label.
+- With the **Any** weather profile, show the forecast without a fit label.
 - Use the selected location coordinates and trip dates for the Open-Meteo forecast request.
 - Preserve the forecast unit convention returned by Open-Meteo unless the interface explicitly offers a unit selector.
 - Weather-fit calculations use precipitation probability for the scheduled activity date and local hour when available.
@@ -387,17 +414,22 @@ On a phone, stack the map, sidebar, filters, and calendar controls so users can 
 ### Google Calendar
 
 - Use Google Identity Services and the Google Calendar API.
-- Request the minimum calendar scope necessary to create and update events.
+- Request the minimum calendar scope necessary to create, update, and, after user confirmation, delete events.
 - If authorization fails or is canceled, keep the app plan unchanged and offer `.ics` download.
 - Event descriptions must identify that the event was created from Near Me and include the selected activity details.
-- Event-ID mappings must be stored by plan and scheduled activity.
-- Retrying a save must update only events mapped to the selected plan and must remove mappings for no-longer-scheduled activities.
+- Event-ID mappings and sync status must be stored by plan and scheduled activity.
+- Retrying a save must update only events for currently scheduled activities in the selected plan. For no-longer-scheduled activities, ask whether to keep or delete the mapped Google Calendar event. Remove its mapping only after confirmed deletion succeeds.
+- Kept-outside-plan events are not updated by later plan saves. If the activity is scheduled again, offer to reconnect the existing event before creating another one.
+- Create event start and end values using each activity’s stored IANA time zone.
 
 ### Drag and Keyboard Behavior
 
 - Dragging an activity onto the calendar is not the only way to schedule it.
 - Provide an add or edit action that can schedule the same activity by date and time.
-- Activity details and every app control must be keyboard reachable.
+- Meet WCAG AA accessibility requirements.
+- Activity details and every app control must be keyboard reachable, with visible focus and sufficient contrast; never rely on color alone.
+- Calendar dates must support keyboard navigation and activation, and dynamic status updates must be announced to assistive technology.
+- Restore focus after closing dialogs or drawers. Make phone touch targets at least 44 CSS pixels in each dimension where practical.
 - Calendar activity changes must provide visible feedback after move, edit, duplicate, or removal.
 
 ### Loading and Error States
@@ -410,8 +442,10 @@ On a phone, stack the map, sidebar, filters, and calendar controls so users can 
 
 ### Local Storage
 
-- Treat missing, malformed, or unsupported saved JSON as corrupt data.
-- Do not silently overwrite corrupt browser data. Offer “Reset app data” after displaying a recoverable error.
+- Store an explicit schema version and provide sequential migrations for supported older versions.
+- Before migration, preserve the original data. Validate migrated data before replacing the stored version; on failure or insufficient storage for a safe migration, leave the original intact and offer recovery.
+- Treat missing or malformed saved JSON as corrupt data. Do not silently overwrite it; show a recoverable error and offer export or “Reset app data.”
+- Treat an unknown future schema version as unsupported, not corrupt. Do not overwrite it; explain the issue and offer export or reset.
 - Validate loaded values against declared ranges and enums.
 - If browser storage is unavailable or full, tell the user which save action failed and keep the in-memory state usable for the current session.
 
@@ -419,7 +453,7 @@ On a phone, stack the map, sidebar, filters, and calendar controls so users can 
 
 - Demo mode is a built-in, clearly labeled mode and never calls live APIs.
 - Bundled sample data includes at least one location, multiple activities, one indoor and one outdoor activity, Plan A and Plan B, opening-hours cases, a reservation-needed case, sunny and rainy forecasts, route estimates, and known and unknown costs.
-- Demo mode must include a visible `Demo data` label in map, calendar, route, and comparison views.
+- Demo mode must include a visible `Demo data` label in Explore, Saved, Plan, Trip, and plan-comparison views when demo content is displayed.
 - Exiting demo mode must not delete saved browser plans or lists.
 - Starting demo mode must not overwrite the user’s live or locally stored plans.
 - Google Calendar actions may be simulated in demo mode and must state that no real calendar event was created.
@@ -454,10 +488,13 @@ Use a saved forecast with an 80% precipitation probability during a scheduled ac
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Plan A weather status | Outdoor activity receives a rain notice | Fill in after implementation |
+| Plan A weather status | Outdoor activity receives a rain notice and is not weather fit | Fill in after implementation |
 | Plan B weather status | Indoor activity is marked weather fit | Fill in after implementation |
 | Switching from Plan A to Plan B | Displays the museum visit | Fill in after implementation |
 | Switching back to Plan A | The hike remains scheduled | Fill in after implementation |
+| Sunny/outdoor plan at 20% precipitation | Outdoor activity is marked weather fit | Fill in after implementation |
+| Rainy/indoor plan at 20% precipitation | Forecast appears without a fit label | Fill in after implementation |
+| Either plan at 35% or 40% precipitation | Forecast appears without a fit label | Fill in after implementation |
 | Default weather display | Seven-day summary is shown | Fill in after implementation |
 | Selecting a forecast day | That day's hourly forecast expands | Fill in after implementation |
 
@@ -541,10 +578,82 @@ Inputs:
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Opening-hours warning | The place is shown as possibly closed at the scheduled time | Fill in after implementation |
+| Opening-hours status | The place is shown as possibly closed during the scheduled activity | Fill in after implementation |
+| Variable hours | The place is labeled `Hours vary` | Fill in after implementation |
+| Missing hours | The place is labeled `Hours unknown`, not incorrectly marked closed | Fill in after implementation |
 | Reservation label | Reservation required is shown | Fill in after implementation |
 | Demo map and plans | Sample locations and Plan A/Plan B are available | Fill in after implementation |
 | Demo Calendar action | No real Google Calendar event is created | Fill in after implementation |
+
+### Case 9: Saved Activities Available While Planning
+
+Open the Plan tab on desktop and on a phone.
+
+| Check | Expected result | Actual result |
+|---|---|---|
+| Main navigation | Explore, Saved, Plan, and Trip are available | Fill in after implementation |
+| Desktop Plan view | Saved activities remain visible beside the calendar | Fill in after implementation |
+| Phone Plan view | A labeled control opens the saved-activities drawer without leaving Plan | Fill in after implementation |
+| Plan comparison | Opens within Plan and does not add another main tab | Fill in after implementation |
+
+### Case 10: Removed Activities and Google Calendar Events
+
+Save a plan containing two activities to Google Calendar, then remove one activity from the app plan and save again.
+
+| Check | Expected result | Actual result |
+|---|---|---|
+| Removed activity event | The app asks whether to keep or delete its Google Calendar event | Fill in after implementation |
+| Keep choice | The event is not deleted, its mapping remains, and later saves do not prompt again | Fill in after implementation |
+| Later plan save | Kept-outside-plan event is not updated | Fill in after implementation |
+| Confirmed delete | The event mapping is removed only after Google Calendar confirms deletion | Fill in after implementation |
+| Delete failure | The mapping remains and the failure is shown | Fill in after implementation |
+
+### Case 11: Activity Time Zones and Daylight-Saving Changes
+
+Schedule an activity for 9:30 a.m. on April 14 in the `America/New_York` time zone. Change the browser time zone to `America/Los_Angeles`, then save the activity to Google Calendar.
+
+| Check | Expected result | Actual result |
+|---|---|---|
+| Stored activity | Date, local time, and `America/New_York` time zone remain unchanged | Fill in after implementation |
+| Calendar event | Event uses the activity's stored time zone | Fill in after implementation |
+| Repeated daylight-saving local time | User is asked to select which occurrence | Fill in after implementation |
+| Nonexistent daylight-saving local time | User is asked to choose a valid time; no silent shift occurs | Fill in after implementation |
+
+### Case 12: Unknown Ratings, Prices, and Sorting
+
+Search results include one unrated place, one place with unknown price data, and places with known ratings and prices.
+
+| Check | Expected result | Actual result |
+|---|---|---|
+| No minimum rating | Unrated place remains in results | Fill in after implementation |
+| Minimum rating active | Unrated place is excluded | Fill in after implementation |
+| Unknown-price setting on | Unknown price-level and cost values remain eligible | Fill in after implementation |
+| Unknown-price setting off | Unknown price-level and cost values are excluded | Fill in after implementation |
+| Sort by rating or price | Unknown values appear after known values | Fill in after implementation |
+| Open on selected date with unknown or variable hours | Place is not shown as confirmed open | Fill in after implementation |
+
+### Case 13: Local Data Migration and Recovery
+
+Load valid data from a supported older schema version, then test a failed migration, malformed data, and data from an unknown future version.
+
+| Check | Expected result | Actual result |
+|---|---|---|
+| Supported older version | Data migrates and remains intact | Fill in after implementation |
+| Migration failure | Original data remains available and is not overwritten | Fill in after implementation |
+| Malformed data | Recoverable error is shown with export or reset options | Fill in after implementation |
+| Unknown future version | Data is reported as unsupported and is not overwritten | Fill in after implementation |
+
+### Case 14: Keyboard and Assistive Technology
+
+Use the app without a mouse and check calendar controls on desktop and phone layouts.
+
+| Check | Expected result | Actual result |
+|---|---|---|
+| Main navigation and controls | Every control is keyboard reachable with visible focus | Fill in after implementation |
+| Calendar dates | Keyboard navigation and activation work | Fill in after implementation |
+| Dynamic status updates | Changes are announced to assistive technology | Fill in after implementation |
+| Dialogs and drawers | Focus returns to the control that opened them | Fill in after implementation |
+| Phone touch targets | Targets are at least 44 CSS pixels in each dimension where practical | Fill in after implementation |
 
 ## Out of scope
 
