@@ -385,13 +385,13 @@ Use a warm vintage-travel visual theme:
 - Primary navigation and major actions use a tag, stamp, or old-fashioned luggage-label shape.
 - Decorative luggage tags may appear beside buttons or in page headers, but text must remain a normal readable label.
 - Use a compact, readable map control style and consistent iconography across desktop and phone layouts.
-- Keep a fixed phone/computer layout switcher in the bottom-right corner. Show both device icons, emphasize the active mode, and let users switch independently of the current viewport.
+- Keep a fixed phone/computer layout switcher in the bottom-right corner. Show only the icon for the other layout, label the destination, and let users switch independently of the current viewport.
 - Use clear success, warning, error, and unknown-state colors that remain understandable without relying on color alone.
 - All text must meet readable contrast standards; focus states must have a visible outline.
 - Label every displayed measurement and currency amount with its unit or currency, and label counts, ratings, percentages, and times with their context.
 - Use plain, friendly wording and avoid excessive vintage decoration around data, forms, and warnings.
 
-The **Explore** tab opens with a location search box on the left and a map beside it. After the user searches, show the location and weather in the left sidebar. Keep the activity list in that sidebar. Place the **Filter and Sort** button at the top and open its controls in a panel on the right.
+The **Explore** tab opens with a location search box on the left and a map beside it. Group location, weather, activity search, and activity results in one sidebar card, in that order. Place the **Filter and Sort** button at the top and keep its right-side panel fixed to the viewport while open. Scrolling inside the panel must not move the page behind it. On phones, reduce the Explore title size so it stays on one line and tighten the vertical spacing before the search controls.
 
 On desktop, hovering over an activity marker or result shows a short preview. Clicking it opens the full details and save controls. On a phone, tapping an activity opens its details.
 
@@ -829,6 +829,17 @@ In Demo mode, search Provo, Utah, select Other and enter "museum", then enable t
 | Saved search | Restoring the saved search restores Other text and opening-hours settings | Pass: "museum", 09:00 start, and 17:00 end restored |
 | Phone/computer modes | The bottom-right control switches modes and indicates the active layout; phone mode fits a phone-width viewport without horizontal overflow | Pass: switcher changed modes; at a 375-pixel viewport, phone layout and document were both 375 pixels wide |
 | Sort control | Sort by remains readable and compact within Filter and Sort | Pass: control width measured at 272 pixels (17 rem) |
+
+### Case 22: Explore Layout and Fixed Filters
+
+Open Filter and Sort, scroll through its controls, and then close it. Check the Explore sidebar card order and the heading and layout switcher in phone mode.
+
+| Check | Expected result | Actual result |
+|---|---|---|
+| Fixed Filter and Sort | The panel stays anchored to the viewport; scrolling its controls does not scroll the page behind it | Pass: panel remains fixed, scrolls internally, and keeps the page stationary; closing it restores page scrolling |
+| Explore sidebar card | Location, weather, activity search, and activity results appear in that order inside one card | Pass: forecast and results appear inside the same card in the requested order |
+| Explore heading on phone | “Find somewhere worth going.” stays on one line with a smaller phone-mode font and tighter top spacing | Pass: one line at 320-pixel and 375-pixel viewports; no horizontal overflow |
+| Layout switcher icon | Only the icon for the alternate layout is shown, and its label names the layout it will switch to | Pass: computer mode shows only the phone icon and label; phone mode shows only the computer icon and label |
 
 ## Out of scope
 

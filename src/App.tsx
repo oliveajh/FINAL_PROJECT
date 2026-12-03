@@ -199,14 +199,20 @@ function App() {
         ))}
       </nav>
 
-      <main className="page-container" id="page-content">
+      <main
+        className={appState.selectedTab === 'Explore' ? 'page-container explore-page-container' : 'page-container'}
+        id="page-content"
+      >
         {storageMessage && (
           <p className="storage-message" role="status">{storageMessage}</p>
         )}
         {appState.demoMode && (appState.selectedTab === 'Explore' || appState.selectedTab === 'Saved') && (
           <p className="demo-mode-indicator">Demo data is active for this tab.</p>
         )}
-        <section aria-labelledby="page-title" className="page-introduction">
+        <section
+          aria-labelledby="page-title"
+          className={appState.selectedTab === 'Explore' ? 'page-introduction explore-page-introduction' : 'page-introduction'}
+        >
           <p className="eyebrow">{currentPage.eyebrow}</p>
           <h1 id="page-title">{currentPage.title}</h1>
           <p className="page-description">{currentPage.description}</p>
@@ -214,20 +220,27 @@ function App() {
         {renderActivePage()}
       </main>
       <button
-        aria-label={`Switch layout, currently ${layoutMode}`}
+        aria-label={`Switch to ${layoutMode === 'computer' ? 'phone' : 'computer'} layout; currently ${layoutMode}`}
         aria-pressed={layoutMode === 'phone'}
         className={`layout-switcher layout-switcher-${layoutMode}`}
         onClick={() => setLayoutMode((current) => current === 'computer' ? 'phone' : 'computer')}
         title={`Switch to ${layoutMode === 'computer' ? 'phone' : 'computer'} layout`}
         type="button"
       >
-        <svg aria-hidden="true" viewBox="0 0 58 34">
-          <rect className="computer-device-icon" height="22" rx="2" width="37" x="2" y="2" />
-          <path className="computer-device-icon" d="M13 30h15M20.5 24v6M9 30h23" />
-          <rect className="phone-device-icon" height="28" rx="3" width="15" x="40" y="2" />
-          <path className="phone-device-icon" d="M45 6h5M46 26h3" />
+        <svg aria-hidden="true" viewBox="0 0 42 34">
+          {layoutMode === 'computer' ? (
+            <>
+              <rect className="phone-device-icon" height="28" rx="3" width="15" x="13.5" y="2" />
+              <path className="phone-device-icon" d="M18 6h5M19 26h4" />
+            </>
+          ) : (
+            <>
+              <rect className="computer-device-icon" height="22" rx="2" width="37" x="2" y="2" />
+              <path className="computer-device-icon" d="M13 30h15M20.5 24v6M9 30h23" />
+            </>
+          )}
         </svg>
-        <span>{layoutMode === 'computer' ? 'Computer' : 'Phone'}</span>
+        <span>{layoutMode === 'computer' ? 'Phone' : 'Computer'}</span>
       </button>
     </div>
   )

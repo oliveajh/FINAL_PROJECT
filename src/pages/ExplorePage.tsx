@@ -113,6 +113,22 @@ export function ExplorePage({
   const [newListName, setNewListName] = useState('')
   const restoredSearchId = useRef<string | null>(null)
 
+  useEffect(() => {
+    if (!filtersOpen) {
+      return
+    }
+
+    const bodyOverflow = document.body.style.overflow
+    const rootOverflow = document.documentElement.style.overflow
+    document.body.style.overflow = 'hidden'
+    document.documentElement.style.overflow = 'hidden'
+
+    return () => {
+      document.body.style.overflow = bodyOverflow
+      document.documentElement.style.overflow = rootOverflow
+    }
+  }, [filtersOpen])
+
   const filteredPlaces = useMemo(
     () => location ? filterAndSortPlaces(places, location, filters) : [],
     [filters, location, places],
@@ -438,7 +454,10 @@ export function ExplorePage({
 
       <div className="explore-layout">
         <aside className="explore-sidebar" aria-label="Location, forecast, and activity results">
-          <section className="location-search-panel">
+          <section
+            aria-label="Location, forecast, activity search, and results"
+            className="location-search-panel explore-search-card"
+          >
             <p className="eyebrow">START WITH A PLACE</p>
             <form className="location-search-form" onSubmit={resolveLocation}>
               <label htmlFor="location-query">Location</label>
@@ -479,7 +498,24 @@ export function ExplorePage({
               </p>
             )}
 
-            <label htmlFor="activity-query">What would you like to do?</label>
+            <WeatherPanel
+              demoMode={demoMode}
+              expandedDate={expandedWeatherDate}
+              forecast={weather}
+              loading={weatherLoading}
+              measurementSystem={measurementSystem}
+              message={weatherMessage}
+              onExpandDate={(date) => setExpandedWeatherDate(date)}
+              onRetry={() => location && void fetchWeather(location)}
+              onToggleMeasurementSystem={() => onUpdate({
+                measurementSystem: measurementSystem === 'us' ? 'metric' : 'us',
+              })}
+            />
+            {weatherCacheMessage && <p className="cache-notice" role="status">{weatherCacheMessage}</p>}
+
+            <label className="activity-query-label" htmlFor="activity-query">
+              What would you like to do?
+            </label>
             <input
               id="activity-query"
               onChange={(event) => setActivityQuery(event.target.value)}
@@ -531,118 +567,103 @@ export function ExplorePage({
               </div>
               {saveMessage && <p className="inline-status" role="status">{saveMessage}</p>}
             </form>
-          </section>
 
-          <WeatherPanel
-            demoMode={demoMode}
-            expandedDate={expandedWeatherDate}
-            forecast={weather}
-            loading={weatherLoading}
-            measurementSystem={measurementSystem}
-            message={weatherMessage}
-            onExpandDate={(date) => setExpandedWeatherDate(date)}
-            onRetry={() => location && void fetchWeather(location)}
-            onToggleMeasurementSystem={() => onUpdate({
-              measurementSystem: measurementSystem === 'us' ? 'metric' : 'us',
-            })}
-          />
-          {weatherCacheMessage && <p className="cache-notice" role="status">{weatherCacheMessage}</p>}
-
-          <section className="activity-results" aria-labelledby="activity-results-heading">
-            <div className="section-heading-row">
-              <div>
-                <p className="eyebrow">PLACES TO CONSIDER</p>
-                <h2 id="activity-results-heading">Activity results</h2>
-              </div>
-              <span className="section-count">{filteredPlaces.length} places</span>
-            </div>
-            {isSearching && <p className="inline-status" role="status">Loading activities…</p>}
-            {!location && (
-              <div className="empty-panel">
-                <p>Search a location to see nearby places and a local forecast.</p>
-                <button className="text-button" onClick={onEnableDemo} type="button">Try offline Demo data</button>
-              </div>
-            )}
-            {location && places.length === 0 && !isSearching && !searchError && (
-              <div className="empty-panel">
-                <p>No activities found within {filters.radius} {filters.distanceUnit}.</p>
-                <p>Active filters: {filterSummary(filters)}</p>
-              </div>
-            )}
-            {places.length > 0 && filteredPlaces.length === 0 && (
-              <div className="empty-panel">
-                <p>No activities found within {filters.radius} {filters.distanceUnit}.</p>
-                <p>Try changing the active filters or search radius.</p>
-              </div>
-            )}
-            <ul className="activity-result-list">
-              {filteredPlaces.map((place) => (
-                <li key={place.providerPlaceId}>
-                  <article className={`activity-result-card${selectedPlaceId === place.providerPlaceId ? ' is-selected' : ''}`}>
-                    <button
-                      aria-pressed={selectedPlaceId === place.providerPlaceId}
-                      className="activity-result-main"
-                      onClick={() => setSelectedPlaceId(place.providerPlaceId)}
-                      type="button"
-                    >
-                      <span className="result-category">{place.category}</span>
-                      <strong>{place.name}</strong>
-                      <span>{formatDistance(place.distanceMeters, filters.distanceUnit)} · {place.address}</span>
-                      {place.rating && (
-                        <span>{place.rating.value.toFixed(1)} out of 5 stars · {place.rating.source}</span>
-                      )}
-                    </button>
-                    <button
-                      className="save-place-button"
-                      onClick={() => {
-                        setPlaceToSave(place)
-                        setChosenListIds([])
-                      }}
-                      type="button"
-                    >
-                      Save
-                    </button>
-                  </article>
-                </li>
-              ))}
-            </ul>
-
-            {selectedPlace && (
-              <section className="activity-detail-panel" aria-labelledby="activity-detail-heading">
-                <div className="section-heading-row">
-                  <div>
-                    <p className="eyebrow">PLACE DETAILS</p>
-                    <h3 id="activity-detail-heading">{selectedPlace.name}</h3>
-                  </div>
-                  <button className="text-button" onClick={() => setSelectedPlaceId(null)} type="button">Close</button>
+            <section className="activity-results" aria-labelledby="activity-results-heading">
+              <div className="section-heading-row">
+                <div>
+                  <p className="eyebrow">PLACES TO CONSIDER</p>
+                  <h2 id="activity-results-heading">Activity results</h2>
                 </div>
-                <p>{selectedPlace.category} · {selectedPlace.address}</p>
-                <p>Distance: {formatDistance(selectedPlace.distanceMeters, filters.distanceUnit)}</p>
-                <p>Rating: {selectedPlace.rating
-                  ? `${selectedPlace.rating.value.toFixed(1)} out of 5 stars from ${selectedPlace.rating.source}`
-                  : 'Rating unknown'}</p>
-                <p>Price level: {priceLevelLabel(selectedPlace.priceLevel)}</p>
-                <p>Opening hours: {openingStatus(selectedPlace, filters.openOnDate)}</p>
-                <p>{selectedPlace.reservationRequirement ?? 'Reservation information unavailable'}</p>
-                <h4>Activity offers</h4>
-                {selectedPlace.providerOffers.length === 0 ? (
-                  <p>No authorized activity-price provider is connected for live searches. Provider coverage is not exhaustive.</p>
-                ) : (
-                  <ul className="offer-list">
-                    {selectedPlace.providerOffers.map((offer) => (
-                      <li key={offer.id}>
-                        <strong>{offer.priceStatus === 'starting' ? 'From ' : ''}{formatOfferPrice(offer.originalAmount, offer.originalCurrency)}</strong>
-                        <span>{offer.providerName} · {offer.ticketType} · {offer.applicability === 'confirmed' ? 'Date and party confirmed' : 'Date and party unknown'}</span>
-                        <span>Taxes and fees: {offer.taxesAndFees} · Quote time: {formatQuoteTime(offer.quotedAt)}</span>
-                        {offer.providerUrl && <a href={offer.providerUrl} rel="noreferrer" target="_blank">View provider offer</a>}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <p className="disclosure-copy">Offers shown are not exhaustive. Quotes may change and are not a checkout guarantee.</p>
-                <button className="secondary-button" disabled type="button">Add to a plan in the next build step</button>
-              </section>
-            )}
+                <span className="section-count">{filteredPlaces.length} places</span>
+              </div>
+              {isSearching && <p className="inline-status" role="status">Loading activities…</p>}
+              {!location && (
+                <div className="empty-panel">
+                  <p>Search a location to see nearby places and a local forecast.</p>
+                  <button className="text-button" onClick={onEnableDemo} type="button">Try offline Demo data</button>
+                </div>
+              )}
+              {location && places.length === 0 && !isSearching && !searchError && (
+                <div className="empty-panel">
+                  <p>No activities found within {filters.radius} {filters.distanceUnit}.</p>
+                  <p>Active filters: {filterSummary(filters)}</p>
+                </div>
+              )}
+              {places.length > 0 && filteredPlaces.length === 0 && (
+                <div className="empty-panel">
+                  <p>No activities found within {filters.radius} {filters.distanceUnit}.</p>
+                  <p>Try changing the active filters or search radius.</p>
+                </div>
+              )}
+              <ul className="activity-result-list">
+                {filteredPlaces.map((place) => (
+                  <li key={place.providerPlaceId}>
+                    <article className={`activity-result-card${selectedPlaceId === place.providerPlaceId ? ' is-selected' : ''}`}>
+                      <button
+                        aria-pressed={selectedPlaceId === place.providerPlaceId}
+                        className="activity-result-main"
+                        onClick={() => setSelectedPlaceId(place.providerPlaceId)}
+                        type="button"
+                      >
+                        <span className="result-category">{place.category}</span>
+                        <strong>{place.name}</strong>
+                        <span>{formatDistance(place.distanceMeters, filters.distanceUnit)} · {place.address}</span>
+                        {place.rating && (
+                          <span>{place.rating.value.toFixed(1)} out of 5 stars · {place.rating.source}</span>
+                        )}
+                      </button>
+                      <button
+                        className="save-place-button"
+                        onClick={() => {
+                          setPlaceToSave(place)
+                          setChosenListIds([])
+                        }}
+                        type="button"
+                      >
+                        Save
+                      </button>
+                    </article>
+                  </li>
+                ))}
+              </ul>
+
+              {selectedPlace && (
+                <section className="activity-detail-panel" aria-labelledby="activity-detail-heading">
+                  <div className="section-heading-row">
+                    <div>
+                      <p className="eyebrow">PLACE DETAILS</p>
+                      <h3 id="activity-detail-heading">{selectedPlace.name}</h3>
+                    </div>
+                    <button className="text-button" onClick={() => setSelectedPlaceId(null)} type="button">Close</button>
+                  </div>
+                  <p>{selectedPlace.category} · {selectedPlace.address}</p>
+                  <p>Distance: {formatDistance(selectedPlace.distanceMeters, filters.distanceUnit)}</p>
+                  <p>Rating: {selectedPlace.rating
+                    ? `${selectedPlace.rating.value.toFixed(1)} out of 5 stars from ${selectedPlace.rating.source}`
+                    : 'Rating unknown'}</p>
+                  <p>Price level: {priceLevelLabel(selectedPlace.priceLevel)}</p>
+                  <p>Opening hours: {openingStatus(selectedPlace, filters.openOnDate)}</p>
+                  <p>{selectedPlace.reservationRequirement ?? 'Reservation information unavailable'}</p>
+                  <h4>Activity offers</h4>
+                  {selectedPlace.providerOffers.length === 0 ? (
+                    <p>No authorized activity-price provider is connected for live searches. Provider coverage is not exhaustive.</p>
+                  ) : (
+                    <ul className="offer-list">
+                      {selectedPlace.providerOffers.map((offer) => (
+                        <li key={offer.id}>
+                          <strong>{offer.priceStatus === 'starting' ? 'From ' : ''}{formatOfferPrice(offer.originalAmount, offer.originalCurrency)}</strong>
+                          <span>{offer.providerName} · {offer.ticketType} · {offer.applicability === 'confirmed' ? 'Date and party confirmed' : 'Date and party unknown'}</span>
+                          <span>Taxes and fees: {offer.taxesAndFees} · Quote time: {formatQuoteTime(offer.quotedAt)}</span>
+                          {offer.providerUrl && <a href={offer.providerUrl} rel="noreferrer" target="_blank">View provider offer</a>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="disclosure-copy">Offers shown are not exhaustive. Quotes may change and are not a checkout guarantee.</p>
+                  <button className="secondary-button" disabled type="button">Add to a plan in the next build step</button>
+                </section>
+              )}
+            </section>
           </section>
         </aside>
 
