@@ -132,9 +132,10 @@ The browser stores versioned JSON under local storage. The implementer may use o
 | Maximum price level | Free, inexpensive, moderate, expensive, or very expensive | Any | Compact dropdown in an outlined Pricing group |
 | Maximum exact ticket price | Per person, in USD equivalent; $0–$1,000 | Off | Number input in the same outlined Pricing group |
 | Price providers | Authorized providers with offers for current results | All available | Checkboxes |
-| Include activities with unknown price information | On or off | On | Checkbox |
-| Open on selected date | On or off | Off | Checkbox |
-| Opening-hours time range | Optional start and end times in the activity's local time; end must follow start | Blank | Two time controls shown when the date filter is enabled |
+| Include activities with unknown price information | On or off | On | Checkbox in the outlined Pricing group |
+| Open on selected date | On or off | Off | Checkbox in an outlined Opening date group |
+| Selected date | Local calendar date | Today when enabled | Date selector in the outlined Opening date group |
+| Opening-hours time range | Optional start and end times in the activity's local time; end must follow start | Blank | Two time controls in the Opening date group, shown when the date filter is enabled |
 | Sort by | Closest, highest rated, lowest price level, or lowest exact ticket price | Closest | Compact dropdown |
 
 The user can save the current location, activity search, radius, date, opening-hours time range, and filters as a named **Saved Search**. Selecting a saved search restores those settings and runs the search again.
@@ -390,7 +391,7 @@ Use a warm vintage-travel visual theme:
 - Label every displayed measurement and currency amount with its unit or currency, and label counts, ratings, percentages, and times with their context.
 - Use plain, friendly wording and avoid excessive vintage decoration around data, forms, and warnings.
 
-The **Explore** tab opens with location and weather controls in the left sidebar and a map beside it. Keep activity search inside the **Filter and Sort** panel; show matching results directly below the map, with numbered pins linking each result to its map marker. Display the seven-day forecast in one row inside a blue-tinted box, with a thermometer icon beside each temperature and no introductory “The week ahead” heading. Keep the measurement switch available without a forecast heading. Use compact dropdown controls throughout Filter and Sort, and group the rating and pricing controls in outlined sections like Search radius and Activity search. Place the **Filter and Sort** button at the top and keep its right-side panel fixed to the viewport while open. Scrolling inside the panel must not move the page behind it. On phones, reduce the Explore title size so it stays on one line and tighten the vertical spacing before the search controls.
+The **Explore** tab opens with location and weather controls in the left sidebar and a map beside it. Keep the **Saved searches** panel directly below **Start with a place** in the sidebar. Keep activity search inside the **Filter and Sort** panel; show matching results directly below the map, with numbered pins linking each result to its map marker. Display the seven-day forecast in one row inside a blue-tinted box, titled **Weather**, with a thermometer icon beside each temperature and no introductory “The week ahead” heading. Keep the measurement switch available in the weather box. Use compact dropdown controls throughout Filter and Sort, and group the rating, pricing, and opening-date controls in outlined sections like Search radius and Activity search. Place the **Filter and Sort** button at the top and keep its right-side panel fixed to the viewport while open. Scrolling inside the panel must not move the page behind it. The map scrolls with the page and is not sticky. On phones, reduce the Explore title size so it stays on one line and tighten the vertical spacing before the search controls.
 
 On desktop, hovering over an activity marker or result shows a short preview. Clicking it opens the full details and save controls. On a phone, tapping an activity opens its details.
 
@@ -862,9 +863,21 @@ In Demo mode, open Filter and Sort and inspect the dropdowns, rating and pricing
 |---|---|---|
 | Compact dropdowns | Filter and Sort dropdowns use compact heights and widths while their options remain readable | Pass: all four dropdowns measured 35 pixels high; the three main filters measured 272 pixels wide and the unit selector 128 pixels; all options remained available |
 | Rating section | Minimum rating is enclosed by an outlined Rating group | Pass: the Rating fieldset had a solid outline and contained the minimum-rating control |
-| Pricing section | Maximum price level and maximum exact ticket price appear together in an outlined Pricing group | Pass: the solid-outline Pricing fieldset contained the price-level selector and exact-price input |
+| Pricing section | Maximum price level, maximum exact ticket price, and unknown-price checkbox appear together in an outlined Pricing group | Pass: all three controls appeared inside the bordered Pricing fieldset, and the unknown-price checkbox toggled off and back on |
 | Activity search label | The duplicate visible “Search” label is absent while the input remains accessibly named | Pass: no standalone visible “Search” label remained and the input's accessible name was “Activity search” |
-| Forecast heading | “LOCAL FORECAST” and “The week ahead” are absent; weekly weather cards and the measurement switch remain available | Pass: both headings were absent, all seven forecast cards remained visible, and the unit switch still toggled measurements |
+| Forecast heading | “Weather” titles the box; “LOCAL FORECAST” and “The week ahead” are absent; weekly weather cards and the measurement switch remain available | Pass: “Weather” appeared above all seven forecast cards, without “LOCAL FORECAST” or “The week ahead”; the measurement switch remained available |
+
+### Case 25: Opening Date, Map Scrolling, and Saved Search Placement
+
+In Demo mode, open Filter and Sort, enable **Open on selected date**, and inspect the date and opening-time controls. Check the weather title, map scrolling, and saved-search position on Explore.
+
+| Check | Expected result | Actual result |
+|---|---|---|
+| Opening date group | Enabling the date filter reveals a date selector inside an outlined Opening date group; optional time controls remain in the group | Pass: enabling the checkbox revealed the date selector and both optional time controls inside a solid-outline Opening date fieldset; the date selector accepted Dec 5, 2026 |
+| Unknown-price option | The checkbox is inside the outlined Pricing group and remains operable | Pass: the checkbox was inside Pricing and toggled off and back on |
+| Weather title | The blue forecast box is titled “Weather” without restoring “The week ahead” | Pass: the box displayed “Weather” above seven daily cards and had no “The week ahead” heading |
+| Map scroll behavior | Scrolling the Explore page moves the map upward with the page instead of keeping it fixed | Pass: the map wrapper computed to static positioning and moved upward by 500 pixels when the page scrolled 500 pixels |
+| Saved searches position | Saved searches appear in the sidebar directly below the Start with a place section | Pass: the sidebar children placed the saved-search panel immediately after the location and weather panel |
 
 ## Out of scope
 

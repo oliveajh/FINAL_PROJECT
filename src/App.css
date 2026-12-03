@@ -446,7 +446,8 @@ button:disabled {
 
 .explore-toolbar h2,
 .section-heading-row h2,
-.saved-section h2 {
+.saved-section h2,
+.weather-panel h2 {
   margin: 0;
   font-family: var(--font-display);
   font-size: clamp(1.35rem, 3vw, 1.8rem);
@@ -648,7 +649,9 @@ button:disabled {
 
 .weather-controls {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
   margin-bottom: 0.25rem;
 }
 
@@ -947,9 +950,7 @@ button:disabled {
   min-width: 0;
 }
 
-.map-sticky {
-  position: sticky;
-  top: 1rem;
+.map-display {
   min-width: 0;
 }
 
@@ -1131,6 +1132,14 @@ button:disabled {
   margin: 0;
 }
 
+.filter-panel .filter-section > label.filter-checkbox {
+  display: flex;
+}
+
+.filter-panel .filter-section .opening-time-range label {
+  margin: 0;
+}
+
 .filter-panel .filter-section .field-note {
   margin: 0;
 }
@@ -1221,7 +1230,7 @@ button:disabled {
 }
 
 .explore-saved-searches {
-  margin-top: 1rem;
+  margin-top: 0;
   padding: 1rem;
   border: 1px solid var(--color-border);
   border-radius: 0.5rem;
@@ -1388,10 +1397,6 @@ button:disabled {
   .map-column {
     position: static;
     grid-row: 1;
-  }
-
-  .map-sticky {
-    position: static;
   }
 
   .demo-map-frame,
@@ -1563,10 +1568,6 @@ button:disabled {
   grid-row: 1;
 }
 
-.app-shell.layout-mode-phone .map-sticky {
-  position: static;
-}
-
 .app-shell.layout-mode-phone .demo-map-frame,
 .app-shell.layout-mode-phone .google-map-frame,
 .app-shell.layout-mode-phone .google-map {
@@ -1612,10 +1613,6 @@ button:disabled {
   .app-shell.layout-mode-computer .map-column {
     position: static;
     grid-row: auto;
-  }
-
-  .app-shell.layout-mode-computer .map-sticky {
-    position: sticky;
   }
 
   .app-shell.layout-mode-computer .demo-map-frame,

@@ -500,10 +500,33 @@ export function ExplorePage({
               {saveMessage && <p className="inline-status" role="status">{saveMessage}</p>}
             </form>
           </section>
+
+          <section
+            aria-labelledby="saved-searches-heading"
+            className="explore-saved-searches"
+          >
+            <div className="section-heading-row">
+              <h2 id="saved-searches-heading">Saved searches</h2>
+              <button className="text-button" onClick={onNavigateToSaved} type="button">All saved items</button>
+            </div>
+            {savedSearches.length === 0 ? (
+              <p>No saved searches yet.</p>
+            ) : (
+              <ul>
+                {savedSearches.map((search) => (
+                  <li key={search.id}>
+                    <button onClick={() => restoreSearch(search)} type="button">
+                      {search.name} <span>{search.locationText}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         </aside>
 
         <section className="map-column" aria-label="Activity map and results">
-          <div className="map-sticky">
+          <div className="map-display">
             <ActivityMap
               center={location}
               demoMode={demoMode}
@@ -762,6 +785,17 @@ export function ExplorePage({
                 value={filters.maximumExactPriceUsdPerPerson ?? ''}
               />
               <p className="field-note">Starting prices and unknown offers follow the unknown-price setting.</p>
+              <label className="filter-checkbox">
+                <input
+                  checked={filters.includeUnknownPriceInformation}
+                  onChange={(event) => setFilters((current) => ({
+                    ...current,
+                    includeUnknownPriceInformation: event.target.checked,
+                  }))}
+                  type="checkbox"
+                />
+                Include activities with unknown price information
+              </label>
             </fieldset>
 
             {providerNames.length > 0 ? (
@@ -796,64 +830,55 @@ export function ExplorePage({
               <p className="field-note">No activity-price providers are currently connected.</p>
             )}
 
-            <label className="filter-checkbox">
-              <input
-                checked={filters.includeUnknownPriceInformation}
-                onChange={(event) => setFilters((current) => ({
-                  ...current,
-                  includeUnknownPriceInformation: event.target.checked,
-                }))}
-                type="checkbox"
-              />
-              Include activities with unknown price information
-            </label>
-
-            <label className="filter-checkbox">
-              <input
-                checked={filters.openOnDate !== null}
-                onChange={(event) => setFilters((current) => ({
-                  ...current,
-                  openOnDate: event.target.checked ? localDateKey(new Date()) : null,
-                }))}
-                type="checkbox"
-              />
-              Open on selected date
-            </label>
-            {filters.openOnDate && (
-              <>
-                <label htmlFor="open-on-date">
-                  Selected date
-                  <input
-                    id="open-on-date"
-                    onChange={(event) => setFilters((current) => ({ ...current, openOnDate: event.target.value }))}
-                    type="date"
-                    value={filters.openOnDate}
-                  />
-                </label>
-                <div className="opening-time-range">
-                  <label htmlFor="open-from-time">
-                    Open from (optional)
+            <fieldset className="filter-section">
+              <legend>Opening date</legend>
+              <label className="filter-checkbox">
+                <input
+                  checked={filters.openOnDate !== null}
+                  onChange={(event) => setFilters((current) => ({
+                    ...current,
+                    openOnDate: event.target.checked ? localDateKey(new Date()) : null,
+                  }))}
+                  type="checkbox"
+                />
+                Open on selected date
+              </label>
+              {filters.openOnDate && (
+                <>
+                  <label htmlFor="open-on-date">
+                    Selected date
                     <input
-                      id="open-from-time"
-                      onChange={(event) => setFilters((current) => ({ ...current, openFromTime: event.target.value }))}
-                      type="time"
-                      value={filters.openFromTime}
+                      id="open-on-date"
+                      onChange={(event) => setFilters((current) => ({ ...current, openOnDate: event.target.value }))}
+                      type="date"
+                      value={filters.openOnDate}
                     />
                   </label>
-                  <label htmlFor="open-until-time">
-                    Open until (optional)
-                    <input
-                      id="open-until-time"
-                      onChange={(event) => setFilters((current) => ({ ...current, openUntilTime: event.target.value }))}
-                      type="time"
-                      value={filters.openUntilTime}
-                    />
-                  </label>
-                </div>
-                <p className="field-note">Times use the activity's local time. If both are set, the place must be open for the entire range.</p>
-                {openingTimeError && <p className="inline-error" role="alert">{openingTimeError}</p>}
-              </>
-            )}
+                  <div className="opening-time-range">
+                    <label htmlFor="open-from-time">
+                      Open from (optional)
+                      <input
+                        id="open-from-time"
+                        onChange={(event) => setFilters((current) => ({ ...current, openFromTime: event.target.value }))}
+                        type="time"
+                        value={filters.openFromTime}
+                      />
+                    </label>
+                    <label htmlFor="open-until-time">
+                      Open until (optional)
+                      <input
+                        id="open-until-time"
+                        onChange={(event) => setFilters((current) => ({ ...current, openUntilTime: event.target.value }))}
+                        type="time"
+                        value={filters.openUntilTime}
+                      />
+                    </label>
+                  </div>
+                  <p className="field-note">Times use the activity's local time. If both are set, the place must be open for the entire range.</p>
+                  {openingTimeError && <p className="inline-error" role="alert">{openingTimeError}</p>}
+                </>
+              )}
+            </fieldset>
 
             <label htmlFor="sort-results">Sort by</label>
             <select
@@ -946,25 +971,6 @@ export function ExplorePage({
         </div>
       )}
 
-      <aside className="explore-saved-searches" aria-label="Saved searches">
-        <div className="section-heading-row">
-          <h2>Saved searches</h2>
-          <button className="text-button" onClick={onNavigateToSaved} type="button">All saved items</button>
-        </div>
-        {savedSearches.length === 0 ? (
-          <p>No saved searches yet.</p>
-        ) : (
-          <ul>
-            {savedSearches.map((search) => (
-              <li key={search.id}>
-                <button onClick={() => restoreSearch(search)} type="button">
-                  {search.name} <span>{search.locationText}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </aside>
     </div>
   )
 }
