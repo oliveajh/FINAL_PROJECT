@@ -4,7 +4,7 @@ Near Me is a local-first trip-planning web app for discovering nearby activities
 
 ## Explore and Saved build
 
-Explore supports location resolution, nearby activity search, radius and activity filters, map markers, ratings, weather, and saved searches. Saved supports activity collections, named lists, and list management. Demo mode uses bundled data only and makes no network requests.
+Explore supports location resolution, nearby activity search, radius and activity filters, custom activity categories, date and opening-hours filtering, map markers, ratings, weather, and saved searches. A bottom-right control switches between phone and computer layouts, and the Sort by control stays compact. Saved supports activity collections, named lists, and list management. Demo mode uses bundled data only and makes no network requests.
 
 Live Google Maps and Places features require a Google Maps JavaScript API key restricted to the app's approved origins and APIs. Copy `.env.example` to `.env.local` and add the restricted key locally; never commit the key. Open-Meteo forecasts are requested only for live searches. No authorized activity-price provider is configured, so live results do not show fabricated supplier offers. Demo offers are clearly labeled sample data.
 

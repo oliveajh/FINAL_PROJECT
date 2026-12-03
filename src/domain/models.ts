@@ -82,6 +82,7 @@ export interface SavedSearch {
   locationText: string
   coordinates: Coordinates
   activitySearchText?: string
+  otherCategoryText?: string
   radius: number
   distanceUnit: DistanceUnit
   categoryIds: string[]
@@ -91,6 +92,8 @@ export interface SavedSearch {
   providerIds: string[]
   includeUnknownPriceInformation: boolean
   openOnDate?: string
+  openFromTime?: string
+  openUntilTime?: string
   sortBy: 'closest' | 'highest-rated' | 'lowest-price-level' | 'lowest-exact-price'
 }
 

@@ -10,6 +10,7 @@ import type {
 import {
   filterAndSortPlaces,
   isValidRadius,
+  isValidTimeRange,
   metersToKilometers,
   metersToMiles,
   radiusToMeters,
@@ -47,18 +48,22 @@ const categories = [
   { id: 'tourist_attraction', label: 'Attractions' },
   { id: 'amusement_center', label: 'Indoor activities' },
   { id: 'botanical_garden', label: 'Gardens' },
+  { id: 'other', label: 'Other' },
 ]
 
 const defaultFilters: SearchFilters = {
   radius: 10,
   distanceUnit: 'miles',
   categoryIds: [],
+  otherCategoryText: '',
   minimumRating: null,
   maximumPriceLevel: null,
   maximumExactPriceUsdPerPerson: null,
   providerIds: [],
   includeUnknownPriceInformation: true,
   openOnDate: null,
+  openFromTime: '',
+  openUntilTime: '',
   sortBy: 'closest',
 }
 
@@ -115,6 +120,14 @@ export function ExplorePage({
   const selectedPlace = filteredPlaces.find((place) => place.providerPlaceId === selectedPlaceId) ?? null
   const providerNames = [...new Set(places.flatMap((place) => place.providerOffers.map((offer) => offer.providerName)))]
   const radiusMeters = radiusToMeters(filters.radius, filters.distanceUnit)
+  const otherCategoryError =
+    filters.categoryIds.includes('other') && !filters.otherCategoryText.trim()
+      ? 'Enter an activity type for Other.'
+      : null
+  const openingTimeError =
+    filters.openOnDate && !isValidTimeRange(filters.openFromTime, filters.openUntilTime)
+      ? 'Enter both times and choose an end time after the start time.'
+      : null
 
   const fetchWeather = useCallback(async (target: SearchLocation) => {
     setWeatherLoading(true)
@@ -153,6 +166,14 @@ export function ExplorePage({
       setSearchError('Choose a location before searching for activities.')
       return
     }
+    if (activeFilters.categoryIds.includes('other') && !activeFilters.otherCategoryText.trim()) {
+      setSearchError('Enter an activity type for Other before searching.')
+      return
+    }
+    if (activeFilters.openOnDate && !isValidTimeRange(activeFilters.openFromTime, activeFilters.openUntilTime)) {
+      setSearchError('Enter both opening-hours filter times and choose an end time after the start time.')
+      return
+    }
     if (!isValidRadius(activeFilters.radius, activeFilters.distanceUnit)) {
       setRadiusError(`Enter a radius from 0.1 to ${activeFilters.distanceUnit === 'miles' ? '3,000 miles' : '4,828.032 kilometers'}.`)
       return
@@ -178,10 +199,16 @@ export function ExplorePage({
         if (!isGoogleMapsConfigured) {
           throw new Error('Google Maps needs a restricted API key. Turn on Demo mode to explore without credentials.')
         }
+        const searchText = [
+          activeActivityQuery,
+          activeFilters.categoryIds.includes('other')
+            ? activeFilters.otherCategoryText.trim()
+            : '',
+        ].filter(Boolean).join(' ')
         const response = await searchGooglePlaces({
           center: activeLocation,
           radiusMeters: radiusToMeters(activeFilters.radius, activeFilters.distanceUnit),
-          activityQuery: activeActivityQuery || undefined,
+          activityQuery: searchText || undefined,
           categoryIds: activeFilters.categoryIds,
           openOnDate: activeFilters.openOnDate ?? undefined,
         })
@@ -284,12 +311,24 @@ export function ExplorePage({
       setSaveMessage('Add a name for this saved search.')
       return
     }
+    if (filters.categoryIds.includes('other') && !filters.otherCategoryText.trim()) {
+      setSaveMessage('Enter an activity type for Other before saving this search.')
+      return
+    }
+    if (filters.openOnDate && !isValidTimeRange(filters.openFromTime, filters.openUntilTime)) {
+      setSaveMessage('Enter both opening-hours filter times and choose an end time after the start time.')
+      return
+    }
     const saved: SavedSearch = {
       id: crypto.randomUUID(),
       name,
       locationText: location.label,
       coordinates: { latitude: location.latitude, longitude: location.longitude },
       activitySearchText: activityQuery.trim() || undefined,
+      otherCategoryText:
+        filters.categoryIds.includes('other') && filters.otherCategoryText.trim()
+          ? filters.otherCategoryText.trim()
+          : undefined,
       radius: filters.radius,
       distanceUnit: filters.distanceUnit,
       categoryIds: filters.categoryIds,
@@ -299,6 +338,10 @@ export function ExplorePage({
       providerIds: filters.providerIds,
       includeUnknownPriceInformation: filters.includeUnknownPriceInformation,
       openOnDate: filters.openOnDate ?? undefined,
+      openFromTime:
+        filters.openOnDate && filters.openFromTime ? filters.openFromTime : undefined,
+      openUntilTime:
+        filters.openOnDate && filters.openUntilTime ? filters.openUntilTime : undefined,
       sortBy: filters.sortBy,
     }
     onUpdate({ savedSearches: [...savedSearches, saved] })
@@ -445,7 +488,13 @@ export function ExplorePage({
             />
             <button
               className="primary-button search-activities-button"
-              disabled={isSearching || !location || Boolean(radiusError)}
+              disabled={
+                isSearching ||
+                !location ||
+                Boolean(radiusError) ||
+                Boolean(otherCategoryError) ||
+                Boolean(openingTimeError)
+              }
               onClick={() => void runSearch()}
               type="button"
             >
@@ -468,7 +517,17 @@ export function ExplorePage({
                   placeholder="Name this search"
                   value={searchName}
                 />
-                <button className="secondary-button" disabled={!location} type="submit">Save search</button>
+                <button
+                  className="secondary-button"
+                  disabled={
+                    !location ||
+                    Boolean(otherCategoryError) ||
+                    Boolean(openingTimeError)
+                  }
+                  type="submit"
+                >
+                  Save search
+                </button>
               </div>
               {saveMessage && <p className="inline-status" role="status">{saveMessage}</p>}
             </form>
@@ -679,6 +738,26 @@ export function ExplorePage({
                 </label>
               ))}
             </fieldset>
+            {filters.categoryIds.includes('other') && (
+              <label htmlFor="other-category">
+                Describe another activity
+                <input
+                  id="other-category"
+                  onChange={(event) => {
+                    setFilters((current) => ({
+                      ...current,
+                      otherCategoryText: event.target.value,
+                    }))
+                    setPlaces((current) =>
+                      current.map((place) => ({ ...place, matchesCustomCategory: false })),
+                    )
+                  }}
+                  placeholder="e.g. bird watching"
+                  value={filters.otherCategoryText}
+                />
+              </label>
+            )}
+            {otherCategoryError && <p className="inline-error" role="alert">{otherCategoryError}</p>}
 
             <label htmlFor="minimum-rating">Minimum rating</label>
             <select
@@ -779,15 +858,39 @@ export function ExplorePage({
               Open on selected date
             </label>
             {filters.openOnDate && (
-              <label htmlFor="open-on-date">
-                Selected date
-                <input
-                  id="open-on-date"
-                  onChange={(event) => setFilters((current) => ({ ...current, openOnDate: event.target.value }))}
-                  type="date"
-                  value={filters.openOnDate}
-                />
-              </label>
+              <>
+                <label htmlFor="open-on-date">
+                  Selected date
+                  <input
+                    id="open-on-date"
+                    onChange={(event) => setFilters((current) => ({ ...current, openOnDate: event.target.value }))}
+                    type="date"
+                    value={filters.openOnDate}
+                  />
+                </label>
+                <div className="opening-time-range">
+                  <label htmlFor="open-from-time">
+                    Open from (optional)
+                    <input
+                      id="open-from-time"
+                      onChange={(event) => setFilters((current) => ({ ...current, openFromTime: event.target.value }))}
+                      type="time"
+                      value={filters.openFromTime}
+                    />
+                  </label>
+                  <label htmlFor="open-until-time">
+                    Open until (optional)
+                    <input
+                      id="open-until-time"
+                      onChange={(event) => setFilters((current) => ({ ...current, openUntilTime: event.target.value }))}
+                      type="time"
+                      value={filters.openUntilTime}
+                    />
+                  </label>
+                </div>
+                <p className="field-note">Times use the activity's local time. If both are set, the place must be open for the entire range.</p>
+                {openingTimeError && <p className="inline-error" role="alert">{openingTimeError}</p>}
+              </>
             )}
 
             <label htmlFor="sort-results">Sort by</label>
@@ -896,12 +999,15 @@ function filtersFromSavedSearch(search: SavedSearch): SearchFilters {
     radius: search.radius,
     distanceUnit: search.distanceUnit,
     categoryIds: search.categoryIds,
+    otherCategoryText: search.otherCategoryText ?? '',
     minimumRating: search.minimumRating ?? null,
     maximumPriceLevel: search.maximumPriceLevel ?? null,
     maximumExactPriceUsdPerPerson: search.maximumExactPriceUsdPerPerson ?? null,
     providerIds: search.providerIds,
     includeUnknownPriceInformation: search.includeUnknownPriceInformation,
     openOnDate: search.openOnDate ?? null,
+    openFromTime: search.openFromTime ?? '',
+    openUntilTime: search.openUntilTime ?? '',
     sortBy: search.sortBy,
   }
 }
@@ -928,10 +1034,19 @@ function priceLevelLabel(level: 0 | 1 | 2 | 3 | 4 | undefined): string {
 function filterSummary(filters: SearchFilters): string {
   const active = [
     filters.categoryIds.length > 0 ? 'selected categories' : null,
+    filters.categoryIds.includes('other') && filters.otherCategoryText.trim()
+      ? `other activity: ${filters.otherCategoryText.trim()}`
+      : null,
     filters.minimumRating === null ? null : `rating of at least ${filters.minimumRating} out of 5 stars`,
     filters.maximumPriceLevel === null ? null : `price level at or below ${filters.maximumPriceLevel}`,
     filters.maximumExactPriceUsdPerPerson === null ? null : `exact price at or below $${filters.maximumExactPriceUsdPerPerson} USD per person`,
-    filters.openOnDate ? `open on ${filters.openOnDate}` : null,
+    filters.openOnDate
+      ? `open on ${filters.openOnDate}${
+          filters.openFromTime && filters.openUntilTime
+            ? ` from ${filters.openFromTime} to ${filters.openUntilTime}`
+            : ''
+        }`
+      : null,
   ].filter((item): item is string => item !== null)
   return active.length > 0 ? active.join(', ') : 'no extra filters'
 }

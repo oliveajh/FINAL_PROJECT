@@ -128,16 +128,17 @@ The browser stores versioned JSON under local storage. The implementer may use o
 | Search radius | 0.1–3,000 miles or 0.1–4,828.032 km | 10 miles | Number box with the selected unit shown |
 | Radius preset | 5, 10, 15, 20, or 25 miles | 10 miles | Buttons in Filter and Sort panel |
 | Distance unit | Kilometers or miles | Miles | Dropdown |
-| Activity categories | Categories returned by the places service | All | Checkboxes |
+| Activity categories | Categories returned by the places service, plus a custom text category | All | Checkboxes; selecting Other reveals a text field |
 | Minimum rating | 0–5 stars | No minimum | Slider or dropdown |
 | Maximum price level | Free, inexpensive, moderate, expensive, or very expensive | Any | Dropdown |
 | Maximum exact ticket price | Per person, in USD equivalent; $0–$1,000 | Off | Slider with displayed value |
 | Price providers | Authorized providers with offers for current results | All available | Checkboxes |
 | Include activities with unknown price information | On or off | On | Checkbox |
 | Open on selected date | On or off | Off | Checkbox |
-| Sort by | Closest, highest rated, lowest price level, or lowest exact ticket price | Closest | Dropdown |
+| Opening-hours time range | Optional start and end times in the activity's local time; end must follow start | Blank | Two time controls shown when the date filter is enabled |
+| Sort by | Closest, highest rated, lowest price level, or lowest exact ticket price | Closest | Compact dropdown |
 
-The user can save the current location, activity search, radius, date, and filters as a named **Saved Search**. Selecting a saved search restores those settings and runs the search again.
+The user can save the current location, activity search, radius, date, custom category, opening-hours time range, and filters as a named **Saved Search**. Selecting a saved search restores those settings and runs the search again.
 
 ### Activity Details and Saved Lists
 
@@ -384,6 +385,7 @@ Use a warm vintage-travel visual theme:
 - Primary navigation and major actions use a tag, stamp, or old-fashioned luggage-label shape.
 - Decorative luggage tags may appear beside buttons or in page headers, but text must remain a normal readable label.
 - Use a compact, readable map control style and consistent iconography across desktop and phone layouts.
+- Keep a fixed phone/computer layout switcher in the bottom-right corner. Show both device icons, emphasize the active mode, and let users switch independently of the current viewport.
 - Use clear success, warning, error, and unknown-state colors that remain understandable without relying on color alone.
 - All text must meet readable contrast standards; focus states must have a visible outline.
 - Label every displayed measurement and currency amount with its unit or currency, and label counts, ratings, percentages, and times with their context.
@@ -434,6 +436,7 @@ On a phone, stack the map, sidebar, filters, and calendar controls so users can 
 - Unknown price-level data and starting, unavailable, missing, or date/party applicability-unknown provider offers follow the unknown-price setting. The exact ticket-price limit filters provider offers, not user-entered estimates.
 - When sorting by rating, price level, or exact ticket price, place unknown values after known values.
 - When “Open on selected date” is enabled, show only places the provider confirms are open on that date; do not infer that a place is open when hours are unknown or variable.
+- When both opening-hours times are set, show only places confirmed open for the entire same-day range in the activity's local time. Require both times, and require the end time to follow the start time.
 - Opening hours are informational and do not silently remove an activity unless the user enables “Open on selected date.”
 
 ### Weather
@@ -814,6 +817,18 @@ Create Plan A and Plan B with different dates, activities, and route orders. Swi
 | Switch in Plan | The calendar and plan summary reflect Plan B | Fill in after implementation |
 | Open Trip and switch plans | Trip opens on Plan B and shows its itinerary. Selecting Plan A refreshes the map, trip dates, itinerary, and route order for Plan A | Fill in after implementation |
 | Return to Plan | Plan A remains selected. Switching back to Plan B shows its original dates, activities, and route order | Fill in after implementation |
+
+### Case 21: Explore Filter Controls and Layout Switcher
+
+In Demo mode, search Provo, Utah, select Other and enter "museum", then enable the selected-date filter. Use a museum open from 09:00 to 18:00 local time. Save and restore the search. Check the phone/computer switch at a desktop viewport and a phone viewport.
+
+| Check | Expected result | Actual result |
+|---|---|---|
+| Custom category | Museum of Art appears for the "museum" category; changing the text updates local demo matches; an empty Other category cannot be searched or saved | Pass: museum matched, changing to "hiking" removed it, changing back restored it; empty category disables search and save and displays an error |
+| Opening-hours range | A 09:00–17:00 range includes the museum; a 09:00–19:00 range excludes it; incomplete or reversed times block search and saving | Pass: 09:00–17:00 included it, 09:00–19:00 excluded it, and incomplete/reversed times disabled both actions |
+| Saved search | Restoring the saved search restores Other text and opening-hours settings | Pass: "museum", 09:00 start, and 17:00 end restored |
+| Phone/computer modes | The bottom-right control switches modes and indicates the active layout; phone mode fits a phone-width viewport without horizontal overflow | Pass: switcher changed modes; at a 375-pixel viewport, phone layout and document were both 375 pixels wide |
+| Sort control | Sort by remains readable and compact within Filter and Sort | Pass: control width measured at 272 pixels (17 rem) |
 
 ## Out of scope
 

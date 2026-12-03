@@ -120,7 +120,7 @@
 }
 
 .page-container {
-  padding-block: clamp(3rem, 8vw, 6.5rem) 4rem;
+  padding-block: clamp(3rem, 8vw, 6.5rem) 5rem;
 }
 
 .page-introduction {
@@ -254,6 +254,48 @@
   background: #fff8ef;
   color: #674023;
   font-size: 0.88rem;
+}
+
+.layout-switcher {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 5;
+  display: inline-flex;
+  min-height: 3rem;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 2rem;
+  background: var(--color-card);
+  box-shadow: 0 0.35rem 1.2rem rgb(36 41 36 / 16%);
+  color: var(--color-ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.layout-switcher svg {
+  width: 3.3rem;
+  height: 2rem;
+  overflow: visible;
+  fill: none;
+  stroke: var(--color-muted);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.layout-switcher-computer .computer-device-icon,
+.layout-switcher-phone .phone-device-icon {
+  stroke: var(--color-terracotta);
+  stroke-width: 2.6;
+}
+
+.layout-switcher:hover {
+  border-color: var(--color-terracotta);
 }
 
 @media (max-width: 640px) {
@@ -442,6 +484,7 @@ button:disabled {
 .save-search-form label,
 .filter-panel > label,
 .filter-panel fieldset > label,
+.opening-time-range label,
 .save-place-dialog form > label {
   display: block;
   margin: 0.8rem 0 0.35rem;
@@ -957,6 +1000,19 @@ button:disabled {
   box-shadow: 0 1rem 3rem rgb(36 41 36 / 18%);
 }
 
+.opening-time-range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+#sort-results {
+  width: min(100%, 17rem);
+  min-height: 2.4rem;
+  padding: 0.45rem 0.6rem;
+  font-size: 0.86rem;
+}
+
 .filter-panel fieldset,
 .save-place-dialog fieldset {
   display: grid;
@@ -1290,5 +1346,198 @@ button:disabled {
     max-height: 88vh;
     padding: 1rem;
     border-radius: 0.8rem 0.8rem 0 0;
+  }
+}
+
+.app-shell.layout-mode-phone {
+  max-width: 30rem;
+  min-height: 100vh;
+  margin-inline: auto;
+  border-inline: 1px solid var(--color-border);
+}
+
+.app-shell.layout-mode-phone .site-header,
+.app-shell.layout-mode-phone .main-navigation,
+.app-shell.layout-mode-phone .page-container {
+  width: min(100% - 2rem, 76rem);
+}
+
+.app-shell.layout-mode-phone .site-header {
+  min-height: 5rem;
+}
+
+.app-shell.layout-mode-phone .brand-tagline {
+  display: none;
+}
+
+.app-shell.layout-mode-phone .local-first-badge {
+  max-width: 5.8rem;
+  font-size: 0.68rem;
+  line-height: 1.35;
+}
+
+.app-shell.layout-mode-phone .main-navigation {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  justify-content: space-between;
+  gap: 0;
+  padding-top: 0.5rem;
+  background: var(--color-paper);
+}
+
+.app-shell.layout-mode-phone .navigation-button {
+  flex: 1;
+  padding: 0.75rem 0.25rem 0.85rem;
+  font-size: 0.82rem;
+}
+
+.app-shell.layout-mode-phone .navigation-button[aria-current='page']::after {
+  right: 0.35rem;
+  left: 0.35rem;
+}
+
+.app-shell.layout-mode-phone .page-container {
+  padding-top: 3rem;
+  padding-bottom: 5rem;
+}
+
+.app-shell.layout-mode-phone .foundation-details {
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  margin-top: 1.75rem;
+}
+
+.app-shell.layout-mode-phone .foundation-details > div {
+  grid-template-columns: 7rem 1fr;
+  align-items: baseline;
+}
+
+.app-shell.layout-mode-phone .build-note {
+  text-align: left;
+}
+
+.app-shell.layout-mode-phone .header-actions {
+  gap: 0.5rem;
+}
+
+.app-shell.layout-mode-phone .demo-toggle {
+  min-height: 2.5rem;
+  padding-inline: 0.55rem;
+  font-size: 0.72rem;
+}
+
+.app-shell.layout-mode-phone .explore-layout {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.app-shell.layout-mode-phone .map-column {
+  position: static;
+  grid-row: 1;
+}
+
+.app-shell.layout-mode-phone .demo-map-frame,
+.app-shell.layout-mode-phone .google-map-frame,
+.app-shell.layout-mode-phone .google-map {
+  height: 50vh;
+  min-height: 18rem;
+}
+
+.app-shell.layout-mode-phone .explore-toolbar {
+  align-items: flex-start;
+}
+
+.app-shell.layout-mode-phone .location-input-row {
+  align-items: stretch;
+}
+
+.app-shell.layout-mode-phone .saved-search-card {
+  align-items: flex-start;
+  flex-direction: column;
+}
+
+.app-shell.layout-mode-phone .saved-card-actions {
+  justify-content: flex-start;
+}
+
+.app-shell.layout-mode-phone .filter-panel {
+  inset: auto 0 0;
+  width: 100%;
+  max-height: 88vh;
+  padding: 1rem;
+  border-radius: 0.8rem 0.8rem 0 0;
+}
+
+@media (max-width: 980px) {
+  .app-shell.layout-mode-computer {
+    min-width: 980px;
+  }
+
+  .app-shell.layout-mode-computer .explore-layout {
+    grid-template-columns: minmax(20rem, 27rem) minmax(0, 1fr);
+    gap: 1.75rem;
+  }
+
+  .app-shell.layout-mode-computer .map-column {
+    position: sticky;
+    grid-row: auto;
+  }
+
+  .app-shell.layout-mode-computer .demo-map-frame,
+  .app-shell.layout-mode-computer .google-map-frame,
+  .app-shell.layout-mode-computer .google-map {
+    height: min(68vh, 42rem);
+    min-height: 28rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .app-shell.layout-mode-computer .site-header,
+  .app-shell.layout-mode-computer .main-navigation,
+  .app-shell.layout-mode-computer .page-container {
+    width: min(100% - 3rem, 76rem);
+  }
+
+  .app-shell.layout-mode-computer .site-header {
+    min-height: 6rem;
+  }
+
+  .app-shell.layout-mode-computer .brand-tagline {
+    display: initial;
+  }
+
+  .app-shell.layout-mode-computer .local-first-badge {
+    max-width: none;
+    font-size: 0.8rem;
+  }
+
+  .app-shell.layout-mode-computer .main-navigation {
+    position: static;
+    justify-content: flex-start;
+    gap: 0.35rem;
+    padding-top: 1rem;
+  }
+
+  .app-shell.layout-mode-computer .navigation-button {
+    flex: 0 0 auto;
+    padding: 0.8rem 1rem 0.95rem;
+    font-size: 0.9rem;
+  }
+
+  .app-shell.layout-mode-computer .page-container {
+    padding-top: clamp(3rem, 8vw, 6.5rem);
+    padding-bottom: 5rem;
+  }
+
+  .app-shell.layout-mode-computer .filter-panel {
+    inset: auto;
+    top: 7rem;
+    right: 1.5rem;
+    width: 25rem;
+    max-width: calc(100vw - 3rem);
+    max-height: calc(100vh - 8rem);
+    padding: 1.25rem;
+    border-radius: 0.55rem;
   }
 }

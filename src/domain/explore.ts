@@ -5,12 +5,15 @@ export interface SearchFilters {
   radius: number
   distanceUnit: DistanceUnit
   categoryIds: string[]
+  otherCategoryText: string
   minimumRating: number | null
   maximumPriceLevel: 0 | 1 | 2 | 3 | 4 | null
   maximumExactPriceUsdPerPerson: number | null
   providerIds: string[]
   includeUnknownPriceInformation: boolean
   openOnDate: string | null
+  openFromTime: string
+  openUntilTime: string
   sortBy: SavedSearch['sortBy']
 }
 
@@ -87,7 +90,7 @@ export function filterAndSortPlaces(
       distanceMeters: haversineMeters(center, place.coordinates),
     }))
     .filter((place) => place.distanceMeters <= radiusMeters)
-    .filter((place) => filters.categoryIds.length === 0 || filters.categoryIds.includes(place.categoryId))
+    .filter((place) => matchesSelectedCategories(place, filters))
     .filter((place) => {
       if (filters.minimumRating === null) {
         return true
@@ -103,8 +106,30 @@ export function filterAndSortPlaces(
       return filters.includeUnknownPriceInformation
     })
     .filter((place) => hasAcceptableExactPrice(place, filters))
-    .filter((place) => isOpenOnSelectedDate(place, filters.openOnDate))
+    .filter((place) => isOpenOnSelectedDate(
+      place,
+      filters.openOnDate,
+      filters.openFromTime,
+      filters.openUntilTime,
+    ))
     .sort((left, right) => comparePlaces(left, right, filters.sortBy))
+}
+
+function matchesSelectedCategories(place: PlaceSearchResult, filters: SearchFilters): boolean {
+  if (filters.categoryIds.length === 0) {
+    return true
+  }
+
+  return filters.categoryIds.some((categoryId) => {
+    if (categoryId !== 'other') {
+      return place.categoryId === categoryId
+    }
+
+    const query = filters.otherCategoryText.trim().toLocaleLowerCase()
+    return query.length > 0 &&
+      (place.matchesCustomCategory === true ||
+        `${place.name} ${place.category} ${place.address}`.toLocaleLowerCase().includes(query))
+  })
 }
 
 function hasAcceptableExactPrice(place: PlaceSearchResult, filters: SearchFilters): boolean {
@@ -136,7 +161,12 @@ function hasAcceptableExactPrice(place: PlaceSearchResult, filters: SearchFilter
   return hasUnknownPrice && filters.includeUnknownPriceInformation
 }
 
-function isOpenOnSelectedDate(place: PlaceSearchResult, date: string | null): boolean {
+function isOpenOnSelectedDate(
+  place: PlaceSearchResult,
+  date: string | null,
+  startTime: string,
+  endTime: string,
+): boolean {
   if (date === null) {
     return true
   }
@@ -146,7 +176,40 @@ function isOpenOnSelectedDate(place: PlaceSearchResult, date: string | null): bo
   }
 
   const hours = place.openingHoursByDate?.[date]
-  return hours !== undefined && hours.length > 0
+  if (hours === undefined || hours.length === 0) {
+    return false
+  }
+
+  if (!startTime && !endTime) {
+    return true
+  }
+
+  const start = timeToMinutes(startTime)
+  const end = timeToMinutes(endTime)
+  if (start === null || end === null || start >= end) {
+    return false
+  }
+
+  return hours.some((interval) => {
+    const opens = timeToMinutes(interval.opensAt)
+    const closes = timeToMinutes(interval.closesAt)
+    return opens !== null && closes !== null && opens <= start && closes >= end
+  })
+}
+
+export function isValidTimeRange(startTime: string, endTime: string): boolean {
+  if (!startTime && !endTime) {
+    return true
+  }
+
+  const start = timeToMinutes(startTime)
+  const end = timeToMinutes(endTime)
+  return start !== null && end !== null && start < end
+}
+
+function timeToMinutes(value: string): number | null {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value)
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null
 }
 
 function comparePlaces(

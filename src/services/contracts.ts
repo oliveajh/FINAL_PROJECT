@@ -17,6 +17,7 @@ export interface PlaceSearchResult {
   coordinates: Coordinates
   rating?: { value: number; source: string }
   priceLevel?: 0 | 1 | 2 | 3 | 4
+  matchesCustomCategory?: boolean
   openingHoursByDate?: Record<string, Array<{ opensAt: string; closesAt: string }>>
   openingHoursStatusByDate?: Record<string, OpeningHoursStatus>
   providerOffers: ProviderOffer[]

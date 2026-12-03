@@ -14,6 +14,8 @@ type DemoWorkspace = ReturnType<typeof createDemoWorkspace> & {
   measurementSystem: 'us' | 'metric'
 }
 
+type LayoutMode = 'computer' | 'phone'
+
 const pageContent: Record<AppTab, { eyebrow: string; title: string; description: string }> = {
   Explore: {
     eyebrow: 'DISCOVER',
@@ -49,6 +51,9 @@ function App() {
     ...createDemoWorkspace(),
     measurementSystem: 'us',
   }))
+  const [layoutMode, setLayoutMode] = useState<LayoutMode>(() =>
+    window.matchMedia('(max-width: 640px)').matches ? 'phone' : 'computer',
+  )
   const [pendingSavedSearch, setPendingSavedSearch] = useState<SavedSearch | null>(null)
   const currentPage = pageContent[appState.selectedTab]
   const workspace = appState.demoMode ? demoWorkspace : appState
@@ -149,7 +154,7 @@ function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell layout-mode-${layoutMode}`}>
       <header className="site-header">
         <button
           aria-label="Near Me home"
@@ -208,6 +213,22 @@ function App() {
         </section>
         {renderActivePage()}
       </main>
+      <button
+        aria-label={`Switch layout, currently ${layoutMode}`}
+        aria-pressed={layoutMode === 'phone'}
+        className={`layout-switcher layout-switcher-${layoutMode}`}
+        onClick={() => setLayoutMode((current) => current === 'computer' ? 'phone' : 'computer')}
+        title={`Switch to ${layoutMode === 'computer' ? 'phone' : 'computer'} layout`}
+        type="button"
+      >
+        <svg aria-hidden="true" viewBox="0 0 58 34">
+          <rect className="computer-device-icon" height="22" rx="2" width="37" x="2" y="2" />
+          <path className="computer-device-icon" d="M13 30h15M20.5 24v6M9 30h23" />
+          <rect className="phone-device-icon" height="28" rx="3" width="15" x="40" y="2" />
+          <path className="phone-device-icon" d="M45 6h5M46 26h3" />
+        </svg>
+        <span>{layoutMode === 'computer' ? 'Computer' : 'Phone'}</span>
+      </button>
     </div>
   )
 }
