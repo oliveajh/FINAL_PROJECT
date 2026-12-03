@@ -27,6 +27,7 @@ export function createInitialAppState(): AppState {
     timeFormat: 'device',
     calendarAuthorizationState: 'unauthorized',
     demoMode: false,
+    measurementSystem: 'us',
     savedSearches: [],
     savedActivities: [],
     lists: [],
@@ -124,6 +125,9 @@ function isAppState(
     ['device', '12-hour', '24-hour'].includes(String(value.timeFormat)) &&
     ['unauthorized', 'authorized'].includes(String(value.calendarAuthorizationState)) &&
     typeof value.demoMode === 'boolean' &&
+    (value.measurementSystem === undefined ||
+      value.measurementSystem === 'us' ||
+      value.measurementSystem === 'metric') &&
     isRecordArray(value.savedSearches) &&
     isRecordArray(value.savedActivities) &&
     isRecordArray(value.lists) &&

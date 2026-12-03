@@ -550,19 +550,19 @@ Inputs:
 
 | Output | Expected result | Actual result |
 |---|---:|---|
-| Radius sent to the places search | 16,093.44 meters | Fill in after implementation |
-| Activity A | Shown | Fill in after implementation |
-| Activity B | Shown | Fill in after implementation |
-| Activity C | Hidden | Fill in after implementation |
+| Radius sent to the places search | 16,093.44 meters | The conversion used for live searches calculates 16,093.44 meters; a live request was not run because no Google Maps key is configured |
+| Activity A | Shown | Pass: the 5-mile demo activity appears |
+| Activity B | Shown | Pass: the 9.9-mile demo activity appears |
+| Activity C | Hidden | Pass: the 10.1-mile demo activity is hidden at a 10-mile radius |
 
 In Filter and Sort, type a radius directly into the number box. Use controlled provider responses for the large-radius checks.
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Type 3,000 miles, then switch to kilometers | The value is accepted and shown as 4,828.032 km after switching. The map covers the same area | Fill in after implementation |
-| Type 3,000.1 miles or 4,828.033 km | The number box reports the limit in the selected unit. The last valid radius is preserved and the invalid entry sends no search request | Fill in after implementation |
-| Submit 3,000 miles with places in multiple provider query areas | Each Nearby Search request stays at or below 50,000 meters. In-radius results from different areas are shown once per provider place ID, and results outside the selected radius are excluded | Fill in after implementation |
-| Simulate a request limit that leaves part of the selected area unsearched | The full selected radius remains on the map and the results are labeled as partial coverage | Fill in after implementation |
+| Type 3,000 miles, then switch to kilometers | The value is accepted and shown as 4,828.032 km after switching. The map covers the same area | Pass: the radius and map label show 4,828.032 km; live map coverage was not tested |
+| Type 3,000.1 miles or 4,828.033 km | The number box reports the limit in the selected unit. The last valid radius is preserved and the invalid entry sends no search request | Pass: 4,828.033 km shows the 4,828.032 km limit, preserves the last valid map radius, and disables search |
+| Submit 3,000 miles with places in multiple provider query areas | Each Nearby Search request stays at or below 50,000 meters. In-radius results from different areas are shown once per provider place ID, and results outside the selected radius are excluded | Pending: requires a configured Google Maps key and controlled live-provider responses |
+| Simulate a request limit that leaves part of the selected area unsearched | The full selected radius remains on the map and the results are labeled as partial coverage | Pending: partial provider coverage was not simulated |
 
 ### Case 2: Weather Plans Stay Separate
 
@@ -665,12 +665,12 @@ Inputs:
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Opening-hours status | The place is shown as possibly closed during the scheduled activity | Fill in after implementation |
-| Variable hours | The place is labeled `Hours vary` | Fill in after implementation |
-| Missing hours | The place is labeled `Hours unknown`, not incorrectly marked closed | Fill in after implementation |
-| Reservation label | Reservation required is shown | Fill in after implementation |
-| Demo map and plans | Sample locations and Plan A/Plan B are available | Fill in after implementation |
-| Demo Calendar action | No real Google Calendar event is created | Fill in after implementation |
+| Opening-hours status | The place is shown as possibly closed during the scheduled activity | Pending: scheduled-activity display is part of the Plan build step |
+| Variable hours | The place is labeled `Hours vary` | Pass: demo data represents variable hours and the open-date filter excludes unconfirmed hours; Plan display remains pending |
+| Missing hours | The place is labeled `Hours unknown`, not incorrectly marked closed | Pass: demo data represents unknown hours and the open-date filter excludes them; Plan display remains pending |
+| Reservation label | Reservation required is shown | Pass: shown in the Provo Activity Center demo details |
+| Demo map and plans | Sample locations and Plan A/Plan B are available | Partial: the Explore demo map and bundled sample plans exist; Plan UI is pending |
+| Demo Calendar action | No real Google Calendar event is created | Pending: Calendar integration is part of a later build step |
 
 ### Case 9: Saved Activities Available While Planning
 
@@ -678,10 +678,10 @@ Open the Plan tab on desktop and on a phone.
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Main navigation | On each of Explore, Saved, Plan, and Trip, the bar shows all four destinations and identifies the current tab. On a phone, all destinations are reachable without horizontal scrolling | Fill in after implementation |
-| Desktop Plan view | Saved activities remain visible beside the calendar | Fill in after implementation |
-| Phone Plan view | A labeled control opens the saved-activities drawer without leaving Plan | Fill in after implementation |
-| Plan comparison | Opens within Plan and does not add another main tab | Fill in after implementation |
+| Main navigation | On each of Explore, Saved, Plan, and Trip, the bar shows all four destinations and identifies the current tab. On a phone, all destinations are reachable without horizontal scrolling | Pass: all four destinations are visible and reachable at a 375-pixel viewport without horizontal overflow |
+| Desktop Plan view | Saved activities remain visible beside the calendar | Pending: Plan build step |
+| Phone Plan view | A labeled control opens the saved-activities drawer without leaving Plan | Pending: Plan build step |
+| Plan comparison | Opens within Plan and does not add another main tab | Pending: Plan build step |
 
 ### Case 10: Removed Activities and Google Calendar Events
 
@@ -789,10 +789,10 @@ Use a weather provider response that covers January 1 through January 5 and sche
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Forecast coverage | Available date range is shown; January 6 is `Weather unknown`, with no extrapolated forecast or fit label | Fill in after implementation |
-| Default weather units | Temperature is Fahrenheit, wind is miles per hour, and precipitation is inches | Fill in after implementation |
-| Alternate units | Metric display is available and all displayed values retain unit labels | Fill in after implementation |
-| Distance display | Miles are the default, with the selected unit labeled | Fill in after implementation |
+| Forecast coverage | Available date range is shown; January 6 is `Weather unknown`, with no extrapolated forecast or fit label | Partial: demo forecast coverage is displayed; scheduled dates beyond coverage are pending the Plan build step |
+| Default weather units | Temperature is Fahrenheit, wind is miles per hour, and precipitation is inches | Pass: demo forecast displays Fahrenheit, miles per hour, and inches |
+| Alternate units | Metric display is available and all displayed values retain unit labels | Pass: metric temperature, wind, and precipitation conversions display unit labels |
+| Distance display | Miles are the default, with the selected unit labeled | Pass: mile and kilometer displays include their selected units |
 
 ### Case 19: Local Backup and OAuth Token Safety
 

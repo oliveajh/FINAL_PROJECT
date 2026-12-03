@@ -2,11 +2,13 @@
 
 Near Me is a local-first trip-planning web app for discovering nearby activities, saving places, and organizing trip days.
 
-## Foundation build
+## Explore and Saved build
 
-This build establishes the React + Vite + TypeScript application shell, the Explore / Saved / Plan / Trip navigation, typed domain and provider contracts, and versioned browser storage. External APIs, maps, calendar integrations, and trip-planning workflows are intentionally not connected yet.
+Explore supports location resolution, nearby activity search, radius and activity filters, map markers, ratings, weather, and saved searches. Saved supports activity collections, named lists, and list management. Demo mode uses bundled data only and makes no network requests.
 
-The app does not require credentials or make external service requests in this foundation stage. User data is stored in the browser's `localStorage`; it is not synchronized between devices.
+Live Google Maps and Places features require a Google Maps JavaScript API key restricted to the app's approved origins and APIs. Copy `.env.example` to `.env.local` and add the restricted key locally; never commit the key. Open-Meteo forecasts are requested only for live searches. No authorized activity-price provider is configured, so live results do not show fabricated supplier offers. Demo offers are clearly labeled sample data.
+
+User searches, saved activities, and lists are stored in the browser's `localStorage`; they are not synchronized between devices. Demo workspace changes are temporary and separate from user data.
 
 ## Development
 

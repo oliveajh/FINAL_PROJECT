@@ -1,5 +1,6 @@
 import type {
   Coordinates,
+  OpeningHoursStatus,
   Plan,
   ProviderOffer,
   RouteResult,
@@ -11,10 +12,23 @@ export interface PlaceSearchResult {
   providerPlaceId: string
   name: string
   category: string
+  categoryId: string
   address: string
   coordinates: Coordinates
   rating?: { value: number; source: string }
   priceLevel?: 0 | 1 | 2 | 3 | 4
+  openingHoursByDate?: Record<string, Array<{ opensAt: string; closesAt: string }>>
+  openingHoursStatusByDate?: Record<string, OpeningHoursStatus>
+  providerOffers: ProviderOffer[]
+  setting?: 'indoor' | 'outdoor' | 'flexible'
+  reservationRequirement?: string
+  reservationUrl?: string
+}
+
+export interface PlaceSearchResponse {
+  places: PlaceSearchResult[]
+  coveragePartial: boolean
+  failedQueryCount: number
 }
 
 export interface PlaceSearchRequest {
@@ -26,7 +40,7 @@ export interface PlaceSearchRequest {
 }
 
 export interface PlacesProvider {
-  search(request: PlaceSearchRequest): Promise<PlaceSearchResult[]>
+  search(request: PlaceSearchRequest): Promise<PlaceSearchResponse>
 }
 
 export interface ForecastRequest {

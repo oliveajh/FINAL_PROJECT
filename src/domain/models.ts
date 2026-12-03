@@ -8,6 +8,7 @@ export type ActivitySetting = 'indoor' | 'outdoor' | 'flexible'
 export type PriceStatus = 'exact' | 'starting' | 'unavailable'
 export type FeeStatus = 'included' | 'excluded' | 'unknown'
 export type ApplicabilityStatus = 'confirmed' | 'unknown'
+export type OpeningHoursStatus = 'variable' | 'unknown'
 export type TimeFormatPreference = 'device' | '12-hour' | '24-hour'
 export type CalendarAuthorizationState = 'unauthorized' | 'authorized'
 export type CalendarSyncStatus =
@@ -19,6 +20,10 @@ export type CalendarSyncStatus =
 export interface Coordinates {
   latitude: number
   longitude: number
+}
+
+export interface SearchLocation extends Coordinates {
+  label: string
 }
 
 export interface WeatherDay {
@@ -37,9 +42,18 @@ export interface WeatherHour {
   precipitationInches?: number
 }
 
+export interface CurrentWeather {
+  time: string
+  temperatureF?: number
+  precipitationInches?: number
+  windSpeedMph?: number
+  weatherCode?: number
+}
+
 export interface WeatherForecast {
   availableStartDate: string
   availableEndDate: string
+  current?: CurrentWeather
   daily: WeatherDay[]
   hourly: WeatherHour[]
 }
@@ -98,6 +112,10 @@ export interface SavedActivity {
   }
   priceLevel?: 0 | 1 | 2 | 3 | 4
   openingHoursByDate?: Record<string, OpeningInterval[]>
+  openingHoursStatusByDate?: Record<string, OpeningHoursStatus>
+  providerOffers?: ProviderOffer[]
+  reservationRequirement?: string
+  reservationUrl?: string
   userCostEstimateUsd?: number
   durationMinutes?: number
   setting?: ActivitySetting
@@ -160,6 +178,7 @@ export interface ScheduledActivity {
   reservationRequirement?: string
   reservationUrl?: string
   openingHoursByDate?: Record<string, OpeningInterval[]>
+  openingHoursStatusByDate?: Record<string, OpeningHoursStatus>
 }
 
 export interface Plan {
@@ -186,6 +205,7 @@ export interface AppState {
   timeFormat: TimeFormatPreference
   calendarAuthorizationState: CalendarAuthorizationState
   demoMode: boolean
+  measurementSystem?: 'us' | 'metric'
   savedSearches: SavedSearch[]
   savedActivities: SavedActivity[]
   lists: SavedList[]
