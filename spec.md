@@ -128,7 +128,7 @@ The browser stores versioned JSON under local storage. The implementer may use o
 | Search radius | 0.1–3,000 miles or 0.1–4,828.032 km | 10 miles | Number box with the selected unit shown |
 | Radius preset | 5, 10, 15, 20, or 25 miles | 10 miles | Buttons in Filter and Sort panel |
 | Distance unit | Kilometers or miles | Miles | Dropdown |
-| Activity categories | Categories returned by the places service, plus a custom text category | All | Checkboxes; selecting Other reveals a text field |
+| Activity search | Text describing an activity, such as “hiking trails” or “museums” | Blank | Search field in Filter and Sort; blank searches nearby places |
 | Minimum rating | 0–5 stars | No minimum | Slider or dropdown |
 | Maximum price level | Free, inexpensive, moderate, expensive, or very expensive | Any | Dropdown |
 | Maximum exact ticket price | Per person, in USD equivalent; $0–$1,000 | Off | Slider with displayed value |
@@ -138,7 +138,7 @@ The browser stores versioned JSON under local storage. The implementer may use o
 | Opening-hours time range | Optional start and end times in the activity's local time; end must follow start | Blank | Two time controls shown when the date filter is enabled |
 | Sort by | Closest, highest rated, lowest price level, or lowest exact ticket price | Closest | Compact dropdown |
 
-The user can save the current location, activity search, radius, date, custom category, opening-hours time range, and filters as a named **Saved Search**. Selecting a saved search restores those settings and runs the search again.
+The user can save the current location, activity search, radius, date, opening-hours time range, and filters as a named **Saved Search**. Selecting a saved search restores those settings and runs the search again.
 
 ### Activity Details and Saved Lists
 
@@ -303,10 +303,10 @@ Plans may be compared in a side-by-side table or cards. The table must show name
 
 ### Explore Page
 
-- A map showing the searched location, radius circle, and activity markers.
-- A location information card with the selected location, current conditions, and a seven-day weather summary. Selecting a day expands its hourly forecast. Show the available forecast date range; dates beyond it are `Weather unknown`.
-- A left sidebar with location search, weather, saved searches, and activity results.
-- A **Filter and Sort** button at the top. It opens a right-side panel with radius presets and custom radius, activity categories, rating, price, open-on-date, and sorting controls.
+- A map showing the searched location, radius circle, and numbered activity markers that correspond to the results below the map.
+- A blue-tinted forecast box with all seven daily summaries in one row, a thermometer icon beside each temperature, and an expandable hourly forecast when a day is selected. Show the available forecast date range; dates beyond it are `Weather unknown`.
+- A left sidebar with location search and weather. Keep saved-search controls available without a separate activity-search field.
+- A **Filter and Sort** button at the top. It opens a right-side panel with radius presets and custom radius, one activity search field, rating, price, open-on-date, and sorting controls. Submitting a search or changing filters updates the map markers and results list below the map.
 - Activity details on hover or click, including name, category, address, distance, ratings with their sources, price information, and available opening hours.
 - Activity price offers from authorized providers, grouped only when they refer to the same activity. Label provider, ticket type, quote status, date/party applicability, original currency, USD equivalent, quote time, and tax/fee status. Make clear that offers are not exhaustive and quotes may change.
 - A save button on each activity, with an option to save it to a named list.
@@ -391,7 +391,7 @@ Use a warm vintage-travel visual theme:
 - Label every displayed measurement and currency amount with its unit or currency, and label counts, ratings, percentages, and times with their context.
 - Use plain, friendly wording and avoid excessive vintage decoration around data, forms, and warnings.
 
-The **Explore** tab opens with a location search box on the left and a map beside it. Group location, weather, activity search, and activity results in one sidebar card, in that order. Place the **Filter and Sort** button at the top and keep its right-side panel fixed to the viewport while open. Scrolling inside the panel must not move the page behind it. On phones, reduce the Explore title size so it stays on one line and tighten the vertical spacing before the search controls.
+The **Explore** tab opens with location and weather controls in the left sidebar and a map beside it. Keep activity search inside the **Filter and Sort** panel; show matching results directly below the map, with numbered pins linking each result to its map marker. Display the seven-day forecast in one row inside a blue-tinted box, with a thermometer icon beside each temperature. Place the **Filter and Sort** button at the top and keep its right-side panel fixed to the viewport while open. Scrolling inside the panel must not move the page behind it. On phones, reduce the Explore title size so it stays on one line and tighten the vertical spacing before the search controls.
 
 On desktop, hovering over an activity marker or result shows a short preview. Clicking it opens the full details and save controls. On a phone, tapping an activity opens its details.
 
@@ -424,6 +424,8 @@ On a phone, stack the map, sidebar, filters, and calendar controls so users can 
 
 - Request only the fields needed for the required display and route inputs.
 - Places that lack a valid latitude and longitude are not shown on the map or included in routes.
+- Submit nonempty activity search text to the places provider and use its text-search matches as the results; do not require a literal match in the returned place name, type, or address. In Demo mode, filter bundled places by name, type, or address. An empty query searches nearby places without a category restriction.
+- Number each result and its matching map pin in the same sorted order. Selecting a result or pin selects the same activity.
 - Price levels use this display mapping:
   - `0`: Free
   - `1`: Inexpensive
@@ -584,8 +586,8 @@ Use a saved forecast with an 80% precipitation probability during a scheduled ac
 | Sunny/outdoor plan at 20% precipitation | Outdoor activity is marked weather fit | Fill in after implementation |
 | Rainy/indoor plan at 20% precipitation | Forecast appears without a fit label | Fill in after implementation |
 | Either plan at 35% or 40% precipitation | Forecast appears without a fit label | Fill in after implementation |
-| Default weather display | Seven-day summary is shown | Fill in after implementation |
-| Selecting a forecast day | That day's hourly forecast expands | Fill in after implementation |
+| Default weather display | Seven-day summary is shown | Pass: all seven daily forecasts appear in a single row in the blue-tinted forecast box, with labeled °F temperatures and thermometer icons |
+| Selecting a forecast day | That day's hourly forecast expands | Pass: selecting a day opens its hourly forecast and selecting it again collapses it |
 
 ### Case 3: Route Optimization
 
@@ -820,26 +822,38 @@ Create Plan A and Plan B with different dates, activities, and route orders. Swi
 
 ### Case 21: Explore Filter Controls and Layout Switcher
 
-In Demo mode, search Provo, Utah, select Other and enter "museum", then enable the selected-date filter. Use a museum open from 09:00 to 18:00 local time. Save and restore the search. Check the phone/computer switch at a desktop viewport and a phone viewport.
+In Demo mode, search Provo, Utah, open Filter and Sort, and search for "museum". Enable the selected-date filter and use a museum open from 09:00 to 18:00 local time. Save and restore the search. Check the phone/computer switch at a desktop viewport and a phone viewport.
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Custom category | Museum of Art appears for the "museum" category; changing the text updates local demo matches; an empty Other category cannot be searched or saved | Pass: museum matched, changing to "hiking" removed it, changing back restored it; empty category disables search and save and displays an error |
+| Activity search | Museum of Art appears for "museum"; changing the search text updates local demo matches; an empty search is allowed and shows nearby places | Pass: "museum" showed Museum of Art, changing to "hiking" removed it, and clearing the search showed nearby places |
 | Opening-hours range | A 09:00–17:00 range includes the museum; a 09:00–19:00 range excludes it; incomplete or reversed times block search and saving | Pass: 09:00–17:00 included it, 09:00–19:00 excluded it, and incomplete/reversed times disabled both actions |
-| Saved search | Restoring the saved search restores Other text and opening-hours settings | Pass: "museum", 09:00 start, and 17:00 end restored |
+| Saved search | Restoring the saved search restores activity search text and opening-hours settings | Pass: "museum", 09:00 start, and 17:00 end restored |
 | Phone/computer modes | The bottom-right control switches modes and indicates the active layout; phone mode fits a phone-width viewport without horizontal overflow | Pass: switcher changed modes; at a 375-pixel viewport, phone layout and document were both 375 pixels wide |
 | Sort control | Sort by remains readable and compact within Filter and Sort | Pass: control width measured at 272 pixels (17 rem) |
 
 ### Case 22: Explore Layout and Fixed Filters
 
-Open Filter and Sort, scroll through its controls, and then close it. Check the Explore sidebar card order and the heading and layout switcher in phone mode.
+Open Filter and Sort, scroll through its controls, and then close it. Check Explore content placement, the heading, and the layout switcher in phone mode.
 
 | Check | Expected result | Actual result |
 |---|---|---|
 | Fixed Filter and Sort | The panel stays anchored to the viewport; scrolling its controls does not scroll the page behind it | Pass: panel remains fixed, scrolls internally, and keeps the page stationary; closing it restores page scrolling |
-| Explore sidebar card | Location, weather, activity search, and activity results appear in that order inside one card | Pass: forecast and results appear inside the same card in the requested order |
+| Explore content placement | Location and weather remain in the sidebar; activity results are shown below the map | Pass: location and forecast stay in the sidebar; activity results moved below the map |
 | Explore heading on phone | “Find somewhere worth going.” stays on one line with a smaller phone-mode font and tighter top spacing | Pass: one line at 320-pixel and 375-pixel viewports; no horizontal overflow |
 | Layout switcher icon | Only the icon for the alternate layout is shown, and its label names the layout it will switch to | Pass: computer mode shows only the phone icon and label; phone mode shows only the computer icon and label |
+
+### Case 23: Weekly Forecast and Map-Linked Activity Search
+
+In Demo mode, search Provo, Utah, then search for "museum" in Filter and Sort. Check the forecast and compare result numbering with the map pins. Select the result and its corresponding pin. Clear the activity search and search for nearby places again.
+
+| Check | Expected result | Actual result |
+|---|---|---|
+| Weekly forecast | All seven days appear in one row in a blue-tinted box; each daily temperature has a thermometer icon | Pass: seven forecast cards and thermometer icons appeared in one row in a blue-tinted box; no horizontal overflow at phone widths of 320 pixels and 375 pixels |
+| Search placement | Activity search and its Search activities action are in Filter and Sort, with no separate activity search input beside the location controls | Pass: activity search and its action are in the filter panel; the separate activity input is absent |
+| Results placement | Search results appear below the map and are filtered by the activity search and other selected filters | Pass: the museum result appeared below the map; activity search and opening-hours filters changed the results |
+| Map markers | Each visible result has a numbered pin; map pins and result numbers match, and selecting either selects the same activity | Pass: the one-result museum search showed matching pin and list numbers; clearing the query showed four matching numbered pins and results, with selection synchronized in both directions |
+| Clear activity search | An empty activity search shows nearby places without an activity-category restriction | Pass: clearing the activity search showed four nearby places |
 
 ## Out of scope
 

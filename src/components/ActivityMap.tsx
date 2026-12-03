@@ -55,6 +55,7 @@ function GoogleMapCanvas({
   center,
   radiusMeters,
   places,
+  selectedPlaceId,
   onSelectPlace,
 }: ActivityMapProps & { center: SearchLocation }) {
   const elementRef = useRef<HTMLDivElement>(null)
@@ -122,19 +123,26 @@ function GoogleMapCanvas({
     })
     map.setZoom(zoomForRadius(radiusMeters))
 
-    markersRef.current = places.map((place) => {
+    markersRef.current = places.map((place, index) => {
       const marker = new google.maps.Marker({
         map,
         position: {
           lat: place.coordinates.latitude,
           lng: place.coordinates.longitude,
         },
-        title: place.name,
+        title: `${index + 1}. ${place.name}`,
+        icon: activityPinIcon(selectedPlaceId === place.providerPlaceId),
+        label: {
+          text: String(index + 1),
+          color: '#28333d',
+          fontWeight: '700',
+          fontSize: '11px',
+        },
       })
       marker.addListener('click', () => onSelectPlace(place.providerPlaceId))
       return marker
     })
-  }, [center, mapReady, onSelectPlace, places, radiusMeters])
+  }, [center, mapReady, onSelectPlace, places, radiusMeters, selectedPlaceId])
 
   return (
     <div className="google-map-frame">
@@ -191,7 +199,7 @@ function DemoMap({
           Illustrative demo map · search area {radiusInSelectedUnit.toFixed(1)} {unitLabel}
         </text>
       </svg>
-      {places.map((place) => {
+      {places.map((place, index) => {
         const latitudeDelta = place.coordinates.latitude - center.latitude
         const longitudeDelta = place.coordinates.longitude - center.longitude
         const x = 320 + longitudeDelta * longitudeScale * scale
@@ -209,13 +217,29 @@ function DemoMap({
             style={{ left, top }}
             type="button"
           >
-            <span aria-hidden="true">•</span>
+            <span aria-hidden="true">{index + 1}</span>
           </button>
         )
       })}
       <span className="demo-map-center-label">{center.label}</span>
     </div>
   )
+}
+
+function activityPinIcon(isSelected: boolean): google.maps.Icon {
+  const fill = isSelected ? '#28333d' : '#be6243'
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg" width="36" height="44" viewBox="0 0 36 44">
+      <path d="M18 1C8.6 1 1 8.6 1 18c0 12 17 25 17 25s17-13 17-25C35 8.6 27.4 1 18 1Z" fill="${fill}" stroke="#fff" stroke-width="2"/>
+      <circle cx="18" cy="17" r="11" fill="#fff"/>
+    </svg>
+  `
+  return {
+    url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`,
+    scaledSize: new google.maps.Size(36, 44),
+    anchor: new google.maps.Point(18, 43),
+    labelOrigin: new google.maps.Point(18, 17),
+  }
 }
 
 function zoomForRadius(radiusMeters: number): number {

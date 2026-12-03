@@ -26,6 +26,7 @@ export function WeatherPanel({
   const temperatureUnit = measurementSystem === 'us' ? '°F' : '°C'
   const windUnit = measurementSystem === 'us' ? 'mph' : 'km/h'
   const precipitationUnit = measurementSystem === 'us' ? 'in' : 'mm'
+  const expandedDay = forecast?.daily.find((day) => day.date === expandedDate)
 
   return (
     <section className="weather-panel" aria-labelledby="weather-heading">
@@ -57,6 +58,7 @@ export function WeatherPanel({
         <>
           <div className="current-weather">
             <strong>
+              <TemperatureIcon />
               {forecast.current?.temperatureF === undefined
                 ? 'Conditions unavailable'
                 : `${formatTemperature(forecast.current.temperatureF, measurementSystem)} ${temperatureUnit}`}
@@ -92,24 +94,16 @@ export function WeatherPanel({
                   type="button"
                 >
                   <span className="weather-day-name">{formatWeekday(day.date)}</span>
-                  <strong>
+                  <strong className="weather-day-temperature">
+                    <TemperatureIcon />
                     {day.highTemperatureF === undefined
-                      ? 'Unknown'
+                      ? '—'
                       : `${formatTemperature(day.highTemperatureF, measurementSystem)} ${temperatureUnit}`}
                   </strong>
-                  <span>
-                    {day.precipitationProbabilityPct === undefined
-                      ? 'Rain chance unknown'
-                      : `${day.precipitationProbabilityPct}% rain chance`}
+                  <span aria-hidden="true" className="weather-day-rain">
+                    <RainIcon />
+                    {day.precipitationProbabilityPct === undefined ? '—' : `${day.precipitationProbabilityPct}%`}
                   </span>
-                  {day.windSpeedMph !== undefined && (
-                    <span>Wind {formatWind(day.windSpeedMph, measurementSystem)} {windUnit}</span>
-                  )}
-                  {day.precipitationInches !== undefined && (
-                    <span>
-                      Precipitation {formatPrecipitation(day.precipitationInches, measurementSystem)} {precipitationUnit}
-                    </span>
-                  )}
                 </button>
               )
             })}
@@ -118,6 +112,17 @@ export function WeatherPanel({
           {expandedDate && (
             <div className="hourly-forecast" aria-live="polite">
               <h3>Hourly forecast for {formatDate(expandedDate)}</h3>
+              {expandedDay && (
+                <p className="daily-weather-details">
+                  {expandedDay.windSpeedMph === undefined
+                    ? 'Wind unavailable'
+                    : `Wind ${formatWind(expandedDay.windSpeedMph, measurementSystem)} ${windUnit}`}
+                  {' · '}
+                  {expandedDay.precipitationInches === undefined
+                    ? 'Precipitation unavailable'
+                    : `Precipitation ${formatPrecipitation(expandedDay.precipitationInches, measurementSystem)} ${precipitationUnit}`}
+                </p>
+              )}
               {forecast.hourly.filter((hour) => hour.time.slice(0, 10) === expandedDate).length === 0 ? (
                 <p>Hourly forecast unavailable.</p>
               ) : (
@@ -149,6 +154,23 @@ export function WeatherPanel({
   )
 }
 
+function TemperatureIcon() {
+  return (
+    <svg aria-hidden="true" className="temperature-icon" viewBox="0 0 16 16">
+      <path d="M6 9.5V3a2 2 0 1 1 4 0v6.5a4 4 0 1 1-4 0Z" />
+      <path d="M8 5v6" />
+    </svg>
+  )
+}
+
+function RainIcon() {
+  return (
+    <svg aria-hidden="true" className="rain-icon" viewBox="0 0 12 14">
+      <path d="M6 1C4.8 3.2 2 6.1 2 8.5a4 4 0 0 0 8 0C10 6.1 7.2 3.2 6 1Z" />
+    </svg>
+  )
+}
+
 function formatTemperature(valueF: number, system: 'us' | 'metric'): string {
   return String(Math.round(system === 'us' ? valueF : ((valueF - 32) * 5) / 9))
 }
@@ -168,7 +190,7 @@ function formatDate(value: string): string {
 
 function formatWeekday(value: string): string {
   const date = new Date(`${value}T12:00:00`)
-  return new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'numeric', day: 'numeric' }).format(date)
+  return new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(date)
 }
 
 function formatHour(value: string): string {

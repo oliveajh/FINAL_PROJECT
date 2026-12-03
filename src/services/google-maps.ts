@@ -178,7 +178,6 @@ async function searchAtCenter(
   request: PlaceSearchRequest,
 ): Promise<PlaceSearchResult[]> {
   const radius = Math.min(request.radiusMeters, maximumNearbyRadiusMeters)
-  const placeTypes = request.categoryIds.filter((categoryId) => categoryId !== 'other')
   const locationRestriction = {
     center: { lat: center.latitude, lng: center.longitude },
     radius,
@@ -189,14 +188,12 @@ async function searchAtCenter(
         fields: placeFields,
         locationBias: locationRestriction,
         maxResultCount: maximumResultsPerQuery,
-        includedType: placeTypes[0],
       })
     : await placesLibrary.Place.searchNearby({
         fields: placeFields,
         locationRestriction,
         maxResultCount: maximumResultsPerQuery,
         rankPreference: 'DISTANCE',
-        includedTypes: placeTypes.length > 0 ? placeTypes : undefined,
       })
 
   return response.places.flatMap((place): PlaceSearchResult[] => {
@@ -222,7 +219,6 @@ async function searchAtCenter(
           ? undefined
           : { value: place.rating, source: 'Google' },
       priceLevel: priceLevelNumber(place.priceLevel),
-      matchesCustomCategory: request.categoryIds.includes('other'),
       openingHoursByDate: openingHoursForDate(place.regularOpeningHours, request.openOnDate),
       providerOffers: [],
     }]

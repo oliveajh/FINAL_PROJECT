@@ -4,8 +4,7 @@ import type { PlaceSearchResult } from '../services/contracts'
 export interface SearchFilters {
   radius: number
   distanceUnit: DistanceUnit
-  categoryIds: string[]
-  otherCategoryText: string
+  activitySearchText: string
   minimumRating: number | null
   maximumPriceLevel: 0 | 1 | 2 | 3 | 4 | null
   maximumExactPriceUsdPerPerson: number | null
@@ -90,7 +89,7 @@ export function filterAndSortPlaces(
       distanceMeters: haversineMeters(center, place.coordinates),
     }))
     .filter((place) => place.distanceMeters <= radiusMeters)
-    .filter((place) => matchesSelectedCategories(place, filters))
+    .filter((place) => matchesActivitySearch(place, filters.activitySearchText))
     .filter((place) => {
       if (filters.minimumRating === null) {
         return true
@@ -115,21 +114,13 @@ export function filterAndSortPlaces(
     .sort((left, right) => comparePlaces(left, right, filters.sortBy))
 }
 
-function matchesSelectedCategories(place: PlaceSearchResult, filters: SearchFilters): boolean {
-  if (filters.categoryIds.length === 0) {
+function matchesActivitySearch(place: PlaceSearchResult, searchText: string): boolean {
+  const query = searchText.trim().toLocaleLowerCase()
+  if (!query) {
     return true
   }
 
-  return filters.categoryIds.some((categoryId) => {
-    if (categoryId !== 'other') {
-      return place.categoryId === categoryId
-    }
-
-    const query = filters.otherCategoryText.trim().toLocaleLowerCase()
-    return query.length > 0 &&
-      (place.matchesCustomCategory === true ||
-        `${place.name} ${place.category} ${place.address}`.toLocaleLowerCase().includes(query))
-  })
+  return `${place.name} ${place.category} ${place.address}`.toLocaleLowerCase().includes(query)
 }
 
 function hasAcceptableExactPrice(place: PlaceSearchResult, filters: SearchFilters): boolean {

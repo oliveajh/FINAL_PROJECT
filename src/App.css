@@ -132,7 +132,7 @@
 .foundation-label,
 .detail-label {
   color: var(--color-terracotta-dark);
-  font-size: 0.68rem;
+  font-size: 0.56rem;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -516,11 +516,6 @@ button:disabled {
   flex: 1;
 }
 
-.search-activities-button {
-  width: 100%;
-  margin-top: 0.8rem;
-}
-
 .selected-location,
 .field-note,
 .empty-copy,
@@ -641,6 +636,8 @@ button:disabled {
 
 .weather-panel {
   overflow: hidden;
+  border-color: #c8dce8;
+  background: #eaf4f8;
 }
 
 .weather-panel .section-heading-row {
@@ -674,47 +671,96 @@ button:disabled {
 }
 
 .current-weather strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
   color: var(--color-ink);
   font-size: 1rem;
 }
 
 .weather-week {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.45rem;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.06rem;
 }
 
 .weather-day {
   display: grid;
-  gap: 0.25rem;
-  min-height: 5.2rem;
-  padding: 0.65rem;
-  border: 1px solid var(--color-border);
+  justify-items: center;
+  gap: 0.2rem;
+  min-width: 0;
+  min-height: 4.7rem;
+  padding: 0.45rem 0;
+  border: 1px solid #c8dce8;
   border-radius: 0.35rem;
-  background: #fffdf6;
+  background: #f7fbfd;
   color: var(--color-muted);
   cursor: pointer;
-  text-align: left;
+  text-align: center;
 }
 
-.weather-day strong {
+.weather-day-temperature {
+  display: grid;
+  justify-items: center;
+  gap: 0.02rem;
+  white-space: nowrap;
   color: var(--color-ink);
-  font-size: 1rem;
+  font-size: 0.5rem;
 }
 
 .weather-day span {
-  font-size: 0.69rem;
+  font-size: 0.53rem;
   line-height: 1.35;
 }
 
+.weather-day-rain {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.08rem;
+  white-space: nowrap;
+}
+
+.rain-icon {
+  width: 0.45rem;
+  height: 0.55rem;
+  flex: 0 0 auto;
+  fill: currentColor;
+}
+
 .weather-day-name {
+  overflow: hidden;
+  max-width: 100%;
   color: var(--color-terracotta-dark);
+  font-size: 0.63rem;
   font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .weather-day.is-selected {
-  border-color: var(--color-terracotta);
-  box-shadow: inset 0 0 0 1px var(--color-terracotta);
+  border-color: #5d8da8;
+  box-shadow: inset 0 0 0 1px #5d8da8;
+}
+
+.temperature-icon {
+  width: 0.85rem;
+  height: 0.85rem;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.weather-day-temperature .temperature-icon {
+  width: 0.55rem;
+  height: 0.55rem;
+}
+
+.daily-weather-details {
+  color: var(--color-muted);
+  font-size: 0.75rem;
 }
 
 .hourly-forecast {
@@ -784,15 +830,41 @@ button:disabled {
   text-align: left;
 }
 
-.activity-result-main > strong {
+.activity-result-main > span:not(.result-category):not(.activity-result-title) {
+  overflow-wrap: anywhere;
+  color: var(--color-muted);
+  font-size: 0.73rem;
+}
+
+.activity-result-title {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.activity-result-title > strong {
   font-family: var(--font-display);
   font-size: 1.05rem;
 }
 
-.activity-result-main > span:not(.result-category) {
-  overflow-wrap: anywhere;
-  color: var(--color-muted);
-  font-size: 0.73rem;
+.activity-result-marker {
+  display: grid;
+  width: 1.55rem;
+  height: 1.55rem;
+  flex: 0 0 1.55rem;
+  place-items: center;
+  transform: rotate(-45deg);
+  border: 2px solid #fff;
+  border-radius: 50% 50% 50% 0;
+  background: var(--color-terracotta);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 22%);
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 800;
+}
+
+.activity-result-marker > span {
+  transform: rotate(45deg);
 }
 
 .result-category {
@@ -862,9 +934,19 @@ button:disabled {
 }
 
 .map-column {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.map-sticky {
   position: sticky;
   top: 1rem;
   min-width: 0;
+}
+
+.map-column > .activity-results {
+  margin: 0;
 }
 
 .google-map-frame,
@@ -951,19 +1033,25 @@ button:disabled {
 
 .demo-map-marker {
   position: absolute;
+  z-index: 2;
   display: grid;
   width: 2rem;
   height: 2rem;
   place-items: center;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -75%) rotate(-45deg);
   border: 2px solid white;
-  border-radius: 50%;
+  border-radius: 50% 50% 50% 0;
   background: var(--color-terracotta);
   box-shadow: 0 1px 5px rgb(0 0 0 / 28%);
   color: white;
   cursor: pointer;
-  font-size: 1.5rem;
+  font-size: 0.7rem;
+  font-weight: 800;
   line-height: 1;
+}
+
+.demo-map-marker span {
+  transform: rotate(45deg);
 }
 
 .demo-map-marker.is-selected {
@@ -972,6 +1060,7 @@ button:disabled {
 
 .demo-map-center-label {
   position: absolute;
+  z-index: 1;
   top: calc(50% + 0.8rem);
   left: 50%;
   padding: 0.2rem 0.35rem;
@@ -980,6 +1069,7 @@ button:disabled {
   background: var(--color-card);
   color: var(--color-ink);
   font-size: 0.65rem;
+  pointer-events: none;
   white-space: nowrap;
 }
 
@@ -1287,6 +1377,10 @@ button:disabled {
     grid-row: 1;
   }
 
+  .map-sticky {
+    position: static;
+  }
+
   .demo-map-frame,
   .google-map-frame,
   .google-map {
@@ -1456,6 +1550,10 @@ button:disabled {
   grid-row: 1;
 }
 
+.app-shell.layout-mode-phone .map-sticky {
+  position: static;
+}
+
 .app-shell.layout-mode-phone .demo-map-frame,
 .app-shell.layout-mode-phone .google-map-frame,
 .app-shell.layout-mode-phone .google-map {
@@ -1499,8 +1597,12 @@ button:disabled {
   }
 
   .app-shell.layout-mode-computer .map-column {
-    position: sticky;
+    position: static;
     grid-row: auto;
+  }
+
+  .app-shell.layout-mode-computer .map-sticky {
+    position: sticky;
   }
 
   .app-shell.layout-mode-computer .demo-map-frame,
@@ -1594,35 +1696,21 @@ button:disabled {
   gap: 0.85rem;
 }
 
-.explore-search-card > .eyebrow,
-.explore-search-card > .activity-query-label {
+.explore-search-card > .eyebrow {
   margin: 0;
-}
-
-.explore-search-card > .weather-panel,
-.explore-search-card > .activity-results {
-  margin: 0;
-  padding: 1rem 0 0;
-  border: 0;
-  border-top: 1px solid var(--color-border);
-  border-radius: 0;
-  background: transparent;
 }
 
 .explore-search-card > .weather-panel {
-  overflow: visible;
-}
-
-.explore-search-card > .activity-results {
-  padding-bottom: 0;
+  overflow: hidden;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid #c8dce8;
+  border-radius: 0.55rem;
+  background: #eaf4f8;
 }
 
 .explore-search-card > .cache-notice {
   margin: 0;
-}
-
-.explore-search-card > label {
-  margin: 0 0 -0.55rem;
 }
 
 @media (max-width: 640px) {
