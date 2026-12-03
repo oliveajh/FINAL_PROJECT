@@ -702,8 +702,8 @@ export function ExplorePage({
 
             <fieldset>
               <legend>Activity search</legend>
-              <label htmlFor="activity-search">Search</label>
               <input
+                aria-label="Activity search"
                 id="activity-search"
                 onChange={(event) => setFilters((current) => ({
                   ...current,
@@ -715,48 +715,54 @@ export function ExplorePage({
               <p className="field-note">Search activity names and types. Leave blank to show nearby places.</p>
             </fieldset>
 
-            <label htmlFor="minimum-rating">Minimum rating</label>
-            <select
-              id="minimum-rating"
-              onChange={(event) => setFilters((current) => ({
-                ...current,
-                minimumRating: event.target.value ? Number(event.target.value) : null,
-              }))}
-              value={filters.minimumRating ?? ''}
-            >
-              <option value="">Any rating</option>
-              {[3, 3.5, 4, 4.5].map((rating) => (
-                <option key={rating} value={rating}>{rating} out of 5 stars</option>
-              ))}
-            </select>
+            <fieldset className="filter-section">
+              <legend>Rating</legend>
+              <label htmlFor="minimum-rating">Minimum rating</label>
+              <select
+                id="minimum-rating"
+                onChange={(event) => setFilters((current) => ({
+                  ...current,
+                  minimumRating: event.target.value ? Number(event.target.value) : null,
+                }))}
+                value={filters.minimumRating ?? ''}
+              >
+                <option value="">Any rating</option>
+                {[3, 3.5, 4, 4.5].map((rating) => (
+                  <option key={rating} value={rating}>{rating} out of 5 stars</option>
+                ))}
+              </select>
+            </fieldset>
 
-            <label htmlFor="maximum-price-level">Maximum price level</label>
-            <select
-              id="maximum-price-level"
-              onChange={(event) => setFilters((current) => ({
-                ...current,
-                maximumPriceLevel: event.target.value ? Number(event.target.value) as 0 | 1 | 2 | 3 | 4 : null,
-              }))}
-              value={filters.maximumPriceLevel ?? ''}
-            >
-              <option value="">Any price level</option>
-              {[0, 1, 2, 3, 4].map((level) => <option key={level} value={level}>{priceLevelLabel(level as 0 | 1 | 2 | 3 | 4)}</option>)}
-            </select>
+            <fieldset className="filter-section">
+              <legend>Pricing</legend>
+              <label htmlFor="maximum-price-level">Maximum price level</label>
+              <select
+                id="maximum-price-level"
+                onChange={(event) => setFilters((current) => ({
+                  ...current,
+                  maximumPriceLevel: event.target.value ? Number(event.target.value) as 0 | 1 | 2 | 3 | 4 : null,
+                }))}
+                value={filters.maximumPriceLevel ?? ''}
+              >
+                <option value="">Any price level</option>
+                {[0, 1, 2, 3, 4].map((level) => <option key={level} value={level}>{priceLevelLabel(level as 0 | 1 | 2 | 3 | 4)}</option>)}
+              </select>
 
-            <label htmlFor="maximum-exact-price">Maximum exact ticket price per person (USD)</label>
-            <input
-              id="maximum-exact-price"
-              max="1000"
-              min="0"
-              onChange={(event) => setFilters((current) => ({
-                ...current,
-                maximumExactPriceUsdPerPerson: event.target.value === '' ? null : Number(event.target.value),
-              }))}
-              placeholder="No limit"
-              type="number"
-              value={filters.maximumExactPriceUsdPerPerson ?? ''}
-            />
-            <p className="field-note">Starting prices and unknown offers follow the unknown-price setting.</p>
+              <label htmlFor="maximum-exact-price">Maximum exact ticket price per person (USD)</label>
+              <input
+                id="maximum-exact-price"
+                max="1000"
+                min="0"
+                onChange={(event) => setFilters((current) => ({
+                  ...current,
+                  maximumExactPriceUsdPerPerson: event.target.value === '' ? null : Number(event.target.value),
+                }))}
+                placeholder="No limit"
+                type="number"
+                value={filters.maximumExactPriceUsdPerPerson ?? ''}
+              />
+              <p className="field-note">Starting prices and unknown offers follow the unknown-price setting.</p>
+            </fieldset>
 
             {providerNames.length > 0 ? (
               <fieldset>

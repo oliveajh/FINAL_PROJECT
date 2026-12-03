@@ -124,14 +124,13 @@ The browser stores versioned JSON under local storage. The implementer may use o
 | Input | Units and range | Default | Control |
 |---|---|---:|---|
 | Location | Place name, address, or postal code | Blank | Search box with suggestions |
-| Activity search | Optional text, such as “hiking trails” or “museums” | Blank | Search box |
 | Search radius | 0.1–3,000 miles or 0.1–4,828.032 km | 10 miles | Number box with the selected unit shown |
 | Radius preset | 5, 10, 15, 20, or 25 miles | 10 miles | Buttons in Filter and Sort panel |
 | Distance unit | Kilometers or miles | Miles | Dropdown |
-| Activity search | Text describing an activity, such as “hiking trails” or “museums” | Blank | Search field in Filter and Sort; blank searches nearby places |
-| Minimum rating | 0–5 stars | No minimum | Slider or dropdown |
-| Maximum price level | Free, inexpensive, moderate, expensive, or very expensive | Any | Dropdown |
-| Maximum exact ticket price | Per person, in USD equivalent; $0–$1,000 | Off | Slider with displayed value |
+| Activity search | Text describing an activity, such as “hiking trails” or “museums” | Blank | Input in an outlined Filter and Sort group; its placeholder prompts for text without a duplicate visible Search label |
+| Minimum rating | 0–5 stars | No minimum | Compact dropdown in an outlined Rating group |
+| Maximum price level | Free, inexpensive, moderate, expensive, or very expensive | Any | Compact dropdown in an outlined Pricing group |
+| Maximum exact ticket price | Per person, in USD equivalent; $0–$1,000 | Off | Number input in the same outlined Pricing group |
 | Price providers | Authorized providers with offers for current results | All available | Checkboxes |
 | Include activities with unknown price information | On or off | On | Checkbox |
 | Open on selected date | On or off | Off | Checkbox |
@@ -391,7 +390,7 @@ Use a warm vintage-travel visual theme:
 - Label every displayed measurement and currency amount with its unit or currency, and label counts, ratings, percentages, and times with their context.
 - Use plain, friendly wording and avoid excessive vintage decoration around data, forms, and warnings.
 
-The **Explore** tab opens with location and weather controls in the left sidebar and a map beside it. Keep activity search inside the **Filter and Sort** panel; show matching results directly below the map, with numbered pins linking each result to its map marker. Display the seven-day forecast in one row inside a blue-tinted box, with a thermometer icon beside each temperature. Place the **Filter and Sort** button at the top and keep its right-side panel fixed to the viewport while open. Scrolling inside the panel must not move the page behind it. On phones, reduce the Explore title size so it stays on one line and tighten the vertical spacing before the search controls.
+The **Explore** tab opens with location and weather controls in the left sidebar and a map beside it. Keep activity search inside the **Filter and Sort** panel; show matching results directly below the map, with numbered pins linking each result to its map marker. Display the seven-day forecast in one row inside a blue-tinted box, with a thermometer icon beside each temperature and no introductory “The week ahead” heading. Keep the measurement switch available without a forecast heading. Use compact dropdown controls throughout Filter and Sort, and group the rating and pricing controls in outlined sections like Search radius and Activity search. Place the **Filter and Sort** button at the top and keep its right-side panel fixed to the viewport while open. Scrolling inside the panel must not move the page behind it. On phones, reduce the Explore title size so it stays on one line and tighten the vertical spacing before the search controls.
 
 On desktop, hovering over an activity marker or result shows a short preview. Clicking it opens the full details and save controls. On a phone, tapping an activity opens its details.
 
@@ -849,11 +848,23 @@ In Demo mode, search Provo, Utah, then search for "museum" in Filter and Sort. C
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Weekly forecast | All seven days appear in one row in a blue-tinted box; each daily temperature has a thermometer icon | Pass: seven forecast cards and thermometer icons appeared in one row in a blue-tinted box; no horizontal overflow at phone widths of 320 pixels and 375 pixels |
+| Weekly forecast | All seven days appear in one row in a blue-tinted box with thermometer icons and no introductory “The week ahead” heading | Pass: all seven forecast cards appeared in one row with temperature icons; neither “The week ahead” nor “LOCAL FORECAST” appeared, and expanding a day and switching to metric still worked |
 | Search placement | Activity search and its Search activities action are in Filter and Sort, with no separate activity search input beside the location controls | Pass: activity search and its action are in the filter panel; the separate activity input is absent |
 | Results placement | Search results appear below the map and are filtered by the activity search and other selected filters | Pass: the museum result appeared below the map; activity search and opening-hours filters changed the results |
 | Map markers | Each visible result has a numbered pin; map pins and result numbers match, and selecting either selects the same activity | Pass: the one-result museum search showed matching pin and list numbers; clearing the query showed four matching numbered pins and results, with selection synchronized in both directions |
 | Clear activity search | An empty activity search shows nearby places without an activity-category restriction | Pass: clearing the activity search showed four nearby places |
+
+### Case 24: Compact Filter Groups and Forecast Presentation
+
+In Demo mode, open Filter and Sort and inspect the dropdowns, rating and pricing sections, and activity-search field. Check the weekly forecast and switch measurement units.
+
+| Check | Expected result | Actual result |
+|---|---|---|
+| Compact dropdowns | Filter and Sort dropdowns use compact heights and widths while their options remain readable | Pass: all four dropdowns measured 35 pixels high; the three main filters measured 272 pixels wide and the unit selector 128 pixels; all options remained available |
+| Rating section | Minimum rating is enclosed by an outlined Rating group | Pass: the Rating fieldset had a solid outline and contained the minimum-rating control |
+| Pricing section | Maximum price level and maximum exact ticket price appear together in an outlined Pricing group | Pass: the solid-outline Pricing fieldset contained the price-level selector and exact-price input |
+| Activity search label | The duplicate visible “Search” label is absent while the input remains accessibly named | Pass: no standalone visible “Search” label remained and the input's accessible name was “Activity search” |
+| Forecast heading | “LOCAL FORECAST” and “The week ahead” are absent; weekly weather cards and the measurement switch remain available | Pass: both headings were absent, all seven forecast cards remained visible, and the unit switch still toggled measurements |
 
 ## Out of scope
 

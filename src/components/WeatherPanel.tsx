@@ -29,12 +29,8 @@ export function WeatherPanel({
   const expandedDay = forecast?.daily.find((day) => day.date === expandedDate)
 
   return (
-    <section className="weather-panel" aria-labelledby="weather-heading">
-      <div className="section-heading-row">
-        <div>
-          <p className="eyebrow">LOCAL FORECAST</p>
-          <h2 id="weather-heading">The week ahead</h2>
-        </div>
+    <section className="weather-panel" aria-label="Weekly weather forecast">
+      <div className="weather-controls">
         <button
           aria-label={`Switch weather measurements to ${measurementSystem === 'us' ? 'metric' : 'US customary'}`}
           className="text-button"
