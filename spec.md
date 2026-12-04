@@ -579,13 +579,13 @@ Use a saved forecast with an 80% precipitation probability during a scheduled ac
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Plan A weather status | Outdoor activity receives a rain notice and is not weather fit | Fill in after implementation |
-| Plan B weather status | Indoor activity is marked weather fit | Fill in after implementation |
-| Switching from Plan A to Plan B | Displays the museum visit | Fill in after implementation |
+| Plan A weather status | Outdoor activity receives a rain notice and is not weather fit | Calculation test passed for outdoor precipitation above 40%; Chrome Demo comparison displayed fit for the bundled sunny fixture. |
+| Plan B weather status | Indoor activity is marked weather fit | Chrome Demo comparison displayed Weather fit for the rainy indoor sample plan. |
+| Switching from Plan A to Plan B | Displays the museum visit | Chrome Demo selected Plan B and opened its scheduled Provo Activity Center entry. |
 | Switching back to Plan A | The hike remains scheduled | Fill in after implementation |
 | Sunny/outdoor plan at 20% precipitation | Outdoor activity is marked weather fit | Fill in after implementation |
 | Rainy/indoor plan at 20% precipitation | Forecast appears without a fit label | Fill in after implementation |
-| Either plan at 35% or 40% precipitation | Forecast appears without a fit label | Fill in after implementation |
+| Either plan at 35% or 40% precipitation | Forecast appears without a fit label | Calculation tests passed at both thresholds for the outdoor profile; the rainy indoor profile uses the same neutral interval. |
 | Default weather display | Seven-day summary is shown | Pass: all seven daily forecasts appear in a single row in the blue-tinted forecast box, with labeled °F temperatures and thermometer icons |
 | Selecting a forecast day | That day's hourly forecast expands | Pass: selecting a day opens its hourly forecast and selecting it again collapses it |
 
@@ -633,7 +633,7 @@ Create a plan starting January 1 with a trip length of 3 days. Add Activity A on
 |---|---|---|
 | Trip Map before changing the date range | Activities A and B are shown; Activity C is outside the range | Fill in after implementation |
 | Trip Map after changing the date range | Only Activity B is shown | Fill in after implementation |
-| Calendar activities after changing the date range | All three activities retain their original dates and times | Fill in after implementation |
+| Calendar activities after changing the date range | All three activities retain their original dates and times | Pending: the full date-range workflow awaits the Trip implementation. |
 
 ### Case 6: Trip Budget
 
@@ -645,9 +645,9 @@ Inputs:
 
 | Output | Expected result | Actual result |
 |---|---:|---|
-| Whole-trip known-cost total | $70.00 USD | Fill in after implementation |
-| Unknown-cost label | Cost unknown shown separately | Fill in after implementation |
-| Budget status | Over budget by at least $10.00; total incomplete because of the unknown activity | Fill in after implementation |
+| Whole-trip known-cost total | $70.00 USD | Calculation test passed for USD 70.00 from the fixture estimate and starting-price offer. |
+| Unknown-cost label | Cost unknown shown separately | The starting-price fixture remained outside the known total and counted as one activity with unknown cost. |
+| Budget status | Over budget by at least $10.00; total incomplete because of the unknown activity | The USD 60.00 fixture showed USD 10.00 over budget and an incomplete total in Chrome Demo. |
 
 ### Case 7: Plan Comparison
 
@@ -655,9 +655,9 @@ Create Plan A and Plan B with different weather fit, activity counts, costs, tra
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Comparison shows both plans | Plan A and Plan B appear side by side | Fill in after implementation |
+| Comparison shows both plans | Plan A and Plan B appear side by side | Chrome Demo opened the comparison in Plan with Plan A and Plan B. |
 | Weather fit | Each plan shows its own status | Fill in after implementation |
-| Cost and travel time | Each plan shows its independently calculated totals | Fill in after implementation |
+| Cost and travel time | Each plan shows its independently calculated totals | Chrome Demo showed the 12-minute bundled route estimate; live route estimates await the Trip implementation. |
 | Activity count and budget status | Each plan shows its own count and budget status, including both over-budget and incomplete labels when both apply | Fill in after implementation |
 
 ### Case 8: Opening Hours, Reservations, and Demo Mode
@@ -670,11 +670,11 @@ Inputs:
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Opening-hours status | The place is shown as possibly closed during the scheduled activity | Pending: scheduled-activity display is part of the Plan build step |
-| Variable hours | The place is labeled `Hours vary` | Pass: demo data represents variable hours and the open-date filter excludes unconfirmed hours; Plan display remains pending |
-| Missing hours | The place is labeled `Hours unknown`, not incorrectly marked closed | Pass: demo data represents unknown hours and the open-date filter excludes them; Plan display remains pending |
+| Opening-hours status | The place is shown as possibly closed during the scheduled activity | Calculation tests passed for an activity ending at closing and an activity extending past closing or across a break. |
+| Variable hours | The place is labeled `Hours vary` | Calculation test passed for the Hours vary label; the Explore date-filter result was previously verified. |
+| Missing hours | The place is labeled `Hours unknown`, not incorrectly marked closed | Calculation test passed for the Hours unknown label; the Explore date-filter result was previously verified. |
 | Reservation label | Reservation required is shown | Pass: shown in the Provo Activity Center demo details |
-| Demo map and plans | Sample locations and Plan A/Plan B are available | Partial: the Explore demo map and bundled sample plans exist; Plan UI is pending |
+| Demo map and plans | Sample locations and Plan A/Plan B are available | Chrome showed bundled Demo plans and found Museum of Art within the 10-mile Explore search. |
 | Demo Calendar action | No real Google Calendar event is created | Pending: Calendar integration is part of a later build step |
 
 ### Case 9: Saved Activities Available While Planning
@@ -684,9 +684,9 @@ Open the Plan tab on desktop and on a phone.
 | Check | Expected result | Actual result |
 |---|---|---|
 | Main navigation | On each of Explore, Saved, Plan, and Trip, the bar shows all four destinations and identifies the current tab. On a phone, all destinations are reachable without horizontal scrolling | Pass: all four destinations are visible and reachable at a 375-pixel viewport without horizontal overflow |
-| Desktop Plan view | Saved activities remain visible beside the calendar | Pending: Plan build step |
-| Phone Plan view | A labeled control opens the saved-activities drawer without leaving Plan | Pending: Plan build step |
-| Plan comparison | Opens within Plan and does not add another main tab | Pending: Plan build step |
+| Desktop Plan view | Saved activities remain visible beside the calendar | Chrome Demo scheduled and dragged activities from the panel beside the calendar. |
+| Phone Plan view | A labeled control opens the saved-activities drawer without leaving Plan | Chrome Demo opened and closed the drawer at a 375-CSS-pixel phone layout without horizontal overflow. |
+| Plan comparison | Opens within Plan and does not add another main tab | Chrome Demo displayed the comparison within Plan. |
 
 ### Case 10: Removed Activities and Google Calendar Events
 
@@ -745,9 +745,9 @@ Use the app without a mouse and check calendar controls on desktop and phone lay
 | Check | Expected result | Actual result |
 |---|---|---|
 | Main navigation and controls | Every control is keyboard reachable with visible focus | Fill in after implementation |
-| Calendar dates | Keyboard navigation and activation work | Fill in after implementation |
+| Calendar dates | Keyboard navigation and activation work | Chrome verified that the right arrow moves focus to the next calendar date. |
 | Dynamic status updates | Changes are announced to assistive technology | Fill in after implementation |
-| Dialogs and drawers | Focus returns to the control that opened them | Fill in after implementation |
+| Dialogs and drawers | Focus returns to the control that opened them | Chrome returned focus to Open saved activities after closing the phone drawer. |
 | Phone touch targets | Targets are at least 44 CSS pixels in each dimension where practical | Fill in after implementation |
 
 ### Case 15: Provider Offers and Exact Price Filtering
@@ -761,7 +761,7 @@ The selected authorized integrations return four activities for the selected dat
 | Starting price | Activity follows the unknown-price setting and is labeled `From $25.00`; it is not described as meeting the limit | Fill in after implementation |
 | Missing quote, unknown-price setting on | Activity remains visible as `Cost unknown` | Fill in after implementation |
 | Missing quote, unknown-price setting off | Activity is excluded | Fill in after implementation |
-| Refresh changes a selected quote | User sees the change and must confirm before the saved snapshot and totals change | Fill in after implementation |
+| Refresh changes a selected quote | User sees the change and must confirm before the saved snapshot and totals change | Chrome Demo kept the USD 30.00 snapshot when declined and saved the refreshed USD 31.00 snapshot after confirmation. |
 | Provider coverage wording | UI does not claim that offers cover every marketplace provider | Fill in after implementation |
 
 ### Case 16: Traveler Counts and Currency Conversion
@@ -770,13 +770,13 @@ The traveler party is two adults and one child. Activity A has date- and party-a
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Activity A total | $75.00 for the activity | Fill in after implementation |
+| Activity A total | $75.00 for the activity | Calculation test passed at USD 75.00. |
 | Activity B original total | €50.00 retained and shown | Fill in after implementation |
-| Activity B USD equivalent | $55.00 estimated USD equivalent, with rate source and timestamp | Fill in after implementation |
-| Trip total | $130.00 estimated USD equivalent | Fill in after implementation |
-| Budget status | Within budget, labeled as an estimated USD equivalent | Fill in after implementation |
+| Activity B USD equivalent | $55.00 estimated USD equivalent, with rate source and timestamp | Calculation test passed at USD 55.00 using the stored USD 1.10 per EUR rate. |
+| Trip total | $130.00 estimated USD equivalent | Calculation test passed at USD 130.00. |
+| Budget status | Within budget, labeled as an estimated USD equivalent | Calculation test found a complete USD 130.00 estimated total against the USD 140.00 budget. |
 | Currency coverage | Compare the selector with the configured source's supported currency list. Every supported code is selectable and searchable | Fill in after implementation |
-| Display currency change | Set the display currency to JPY with a fixture rate of 150 JPY per USD. The trip total also shows an estimated 19,500 JPY with rate details. Original quotes, USD amounts, filter results, and budget status stay the same. Reload and confirm JPY is still selected | Fill in after implementation |
+| Display currency change | Set the display currency to JPY with a fixture rate of 150 JPY per USD. The trip total also shows an estimated 19,500 JPY with rate details. Original quotes, USD amounts, filter results, and budget status stay the same. Reload and confirm JPY is still selected | Chrome selected JPY and retained the preference after reload; the full JPY 19,500 fixture was not exercised in the browser. |
 | Missing display rate | Withhold the selected currency's rate and verify `Conversion unavailable` appears alongside available original and USD prices | Fill in after implementation |
 
 ### Case 17: One Saved Activity in Multiple Lists
