@@ -1,3 +1,4 @@
+import { quoteDateApplies, quoteUsd, ticketKey } from './quotes.ts'
 import type { DistanceUnit, Coordinates, SavedSearch } from './models'
 import type { PlaceSearchResult } from '../services/contracts'
 
@@ -132,24 +133,15 @@ function hasAcceptableExactPrice(place: PlaceSearchResult, filters: SearchFilter
   const offers = filters.providerIds.length === 0
     ? place.providerOffers
     : place.providerOffers.filter((offer) => filters.providerIds.includes(offer.providerName))
-  const exactPrices = offers
-    .filter((offer) => offer.priceStatus === 'exact' && offer.applicability === 'confirmed')
-    .map((offer) => offer.usdConversion?.amount ??
-      (offer.originalCurrency === 'USD' ? offer.originalAmount : null))
-    .filter((amount): amount is number => amount !== null && amount !== undefined && Number.isFinite(amount))
-
-  if (exactPrices.some((price) => price <= limit)) {
-    return true
-  }
-
-  const hasUnknownPrice = offers.length === 0 ||
-    offers.some((offer) =>
-      offer.priceStatus !== 'exact' ||
-      offer.applicability !== 'confirmed' ||
-      (offer.usdConversion === undefined && offer.originalCurrency !== 'USD'),
-    )
-
-  return hasUnknownPrice && filters.includeUnknownPriceInformation
+  const adultOffers = offers.filter((offer) => ticketKey(offer.ticketType) === 'adult')
+  const prices = adultOffers.map((offer) =>
+    offer.priceStatus === 'exact' && quoteDateApplies(offer, filters.openOnDate ?? undefined) &&
+    !offer.ageRequired && (!offer.applicableTravelerCounts ||
+      Object.entries(offer.applicableTravelerCounts).every(([type, count]) => count === (type === 'adult' ? 1 : 0)) &&
+      offer.applicableTravelerCounts.adult === 1)
+      ? quoteUsd(offer) : undefined)
+  return prices.some((price) => price !== undefined && price <= limit) ||
+    (filters.includeUnknownPriceInformation && (!prices.length || prices.includes(undefined)))
 }
 
 function isOpenOnSelectedDate(

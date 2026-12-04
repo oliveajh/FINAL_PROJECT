@@ -1,4 +1,8 @@
-import { APP_TABS, type AppState, type AppTab } from '../domain/models'
+import { APP_TABS, type AppState, type AppTab } from '../domain/models.ts'
+
+import { isDateKey, isIanaTimeZone } from '../domain/planning.ts'
+import { clock, coordinates, dateTime, inRange, isRecord, nonempty, oneOf, optional, textValue,
+  validAges, validCounts, validOffer, whole } from '../domain/validation.ts'
 
 export const APP_STATE_STORAGE_KEY = 'near-me.app-state'
 export const APP_STATE_SCHEMA_VERSION = 1
@@ -118,7 +122,7 @@ function isAppState(
     value.schemaVersion === APP_STATE_SCHEMA_VERSION &&
     isAppTab(value.selectedTab) &&
     isNullableString(value.selectedPlanId) &&
-    isNullableString(value.selectedCalendarDate) &&
+    (value.selectedCalendarDate === null || isDateKey(value.selectedCalendarDate)) &&
     isStringArray(value.selectedTripDays) &&
     ['driving', 'walking', 'bicycling', 'transit'].includes(String(value.selectedTravelMode)) &&
     isCurrencyCode(value.displayCurrency) &&
@@ -131,16 +135,14 @@ function isAppState(
     isRecordArray(value.savedSearches) &&
     isRecordArray(value.savedActivities) &&
     isRecordArray(value.lists) &&
-    isRecordArray(value.plans)
+    optional(value.calendarView, (view) => oneOf(view, ['seven', 'week', 'month'])) &&
+    validPlanning(value) &&
+    optional(value.demoPlanning, (demo) => isRecord(demo) && validPlanning(demo))
   )
 }
 
 function isAppTab(value: unknown): value is AppTab {
   return typeof value === 'string' && APP_TABS.some((tab) => tab === value)
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function isRecordArray(value: unknown): boolean {
@@ -157,4 +159,50 @@ function isNullableString(value: unknown): value is string | null {
 
 function isCurrencyCode(value: unknown): value is string {
   return typeof value === 'string' && /^[A-Z]{3}$/.test(value)
+}
+
+function validPlanning(value: Record<string, unknown>) {
+  return isNullableString(value.selectedPlanId) &&
+    (value.selectedCalendarDate === null || isDateKey(value.selectedCalendarDate)) &&
+    Array.isArray(value.plans) && value.plans.every(validPlan)
+}
+
+function validPlan(value: unknown) {
+  return isRecord(value) && nonempty(value.id) && nonempty(value.name) && value.name.length <= 40 &&
+    isRecord(value.dateRange) && isDateKey(value.dateRange.startDate) && whole(value.dateRange.lengthDays, 1, 30) &&
+    oneOf(value.weatherProfile, ['any', 'sunny-outdoor', 'rainy-indoor']) && validCounts(value.travelerCounts) &&
+    optional(value.tripBudgetUsd, (budget) => inRange(budget, 0, 100_000)) &&
+    oneOf(value.budgetWarningState, ['none', 'over-budget', 'incomplete', 'over-budget-incomplete']) &&
+    isRecord(value.routeOrderByDate) && Object.entries(value.routeOrderByDate)
+      .every(([date, ids]) => isDateKey(date) && isStringArray(ids)) &&
+    isRecord(value.calendarEvents) && Object.values(value.calendarEvents).every((event) =>
+      isRecord(event) && nonempty(event.eventId) &&
+      oneOf(event.syncStatus, ['current', 'decision-required', 'kept-outside-plan', 'deletion-failed'])) &&
+    Array.isArray(value.scheduledActivities) && value.scheduledActivities.every(validActivity)
+}
+
+function validHours(value: unknown) {
+  return isRecord(value) && Object.values(value).every((intervals) => Array.isArray(intervals) &&
+    intervals.every((interval) => isRecord(interval) && clock(interval.opensAt) &&
+      (clock(interval.closesAt) || interval.closesAt === '24:00')))
+}
+
+function validActivity(value: unknown) {
+  return isRecord(value) && nonempty(value.id) && nonempty(value.name) && value.name.length <= 80 &&
+    nonempty(value.location) && optional(value.coordinates, coordinates) &&
+    isDateKey(value.date) && clock(value.startTime) && textValue(value.timeZone) && isIanaTimeZone(value.timeZone) &&
+    optional(value.timeOccurrence, (occurrence) => whole(occurrence, 0, 1)) &&
+    whole(value.durationMinutes, 15, 1440) && value.durationMinutes % 15 === 0 &&
+    oneOf(value.setting, ['indoor', 'outdoor', 'flexible']) &&
+    validCounts(value.ticketCounts) && optional(value.ticketAges, validAges) &&
+    optional(value.userCostEstimateUsd, (cost) => inRange(cost, 0, Number.MAX_SAFE_INTEGER)) &&
+    optional(value.savedActivityId, nonempty) && optional(value.providerPlaceId, nonempty) &&
+    optional(value.availableOffers, (offers) => Array.isArray(offers) && offers.every(validOffer)) &&
+    optional(value.unmatchedQuoteIds, isStringArray) &&
+    Array.isArray(value.selectedOfferSnapshots) && value.selectedOfferSnapshots.every((offer) =>
+      validOffer(offer) && 'snapshotTakenAt' in offer && dateTime(offer.snapshotTakenAt)) &&
+    optional(value.openingHoursByDate, validHours) && optional(value.regularOpeningHours, validHours) &&
+    optional(value.openingHoursStatusByDate, (statuses) => isRecord(statuses) &&
+      Object.values(statuses).every((status) => oneOf(status, ['variable', 'unknown']))) &&
+    optional(value.reservationUrl, textValue) && optional(value.reservationRequirement, textValue)
 }

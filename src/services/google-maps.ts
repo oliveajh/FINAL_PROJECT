@@ -207,6 +207,8 @@ async function searchAtCenter(
       return []
     }
 
+    const regularOpeningHours = weeklyOpeningHours(place.regularOpeningHours)
+    const date = request.openOnDate
     return [{
       providerPlaceId: id,
       name: place.displayName ?? 'Unnamed place',
@@ -219,45 +221,36 @@ async function searchAtCenter(
           ? undefined
           : { value: place.rating, source: 'Google' },
       priceLevel: priceLevelNumber(place.priceLevel),
-      openingHoursByDate: openingHoursForDate(place.regularOpeningHours, request.openOnDate),
+      regularOpeningHours,
+      openingHoursByDate: date && regularOpeningHours
+        ? { [date]: regularOpeningHours[new Date(date + 'T12:00Z').getUTCDay()] } : undefined,
       providerOffers: [],
     }]
   })
 }
 
-function openingHoursForDate(
+function weeklyOpeningHours(
   openingHours: google.maps.places.OpeningHours | null | undefined,
-  date: string | undefined,
-): PlaceSearchResult['openingHoursByDate'] {
-  if (!date || !openingHours?.periods) {
-    return undefined
+): PlaceSearchResult['regularOpeningHours'] {
+  if (!openingHours?.periods?.length) return undefined
+
+  const days: NonNullable<PlaceSearchResult['regularOpeningHours']> = {}
+  for (let day = 0; day < 7; day += 1) days[day] = []
+  for (const { open, close } of openingHours.periods) {
+    if (!close) {
+      if (open.day !== 0 || open.hour !== 0 || open.minute !== 0) return undefined
+      for (const day of Object.keys(days)) days[Number(day)] = [{ opensAt: '00:00', closesAt: '24:00' }]
+      continue
+    }
+    const distance = (close.day - open.day + 7) % 7
+    const closesAt = formatTime(close.hour, close.minute)
+    for (let offset = 0; offset <= distance; offset += 1) {
+      const opensAt = offset === 0 ? formatTime(open.hour, open.minute) : '00:00'
+      const end = offset === distance ? closesAt : '24:00'
+      if (opensAt < end) days[(open.day + offset) % 7].push({ opensAt, closesAt: end })
+    }
   }
-
-  const weekday = new Date(`${date}T00:00:00Z`).getUTCDay()
-  const intervals = openingHours.periods.flatMap((period) => {
-    const opensOnDate = period.open.day === weekday
-    const closesOnDate = period.close?.day === weekday
-
-    if (opensOnDate) {
-      return [{
-        opensAt: formatTime(period.open.hour, period.open.minute),
-        closesAt: period.close && period.close.day === weekday
-          ? formatTime(period.close.hour, period.close.minute)
-          : '23:59',
-      }]
-    }
-
-    if (closesOnDate && period.close) {
-      return [{
-        opensAt: '00:00',
-        closesAt: formatTime(period.close.hour, period.close.minute),
-      }]
-    }
-
-    return []
-  })
-
-  return { [date]: intervals }
+  return days
 }
 
 function formatTime(hours: number, minutes: number): string {

@@ -1,6 +1,8 @@
-import type { WeatherForecast } from '../domain/models'
+import { clockLabel } from '../domain/planning'
+import type { TimeFormatPreference, WeatherForecast } from '../domain/models'
 
 interface WeatherPanelProps {
+  timeFormat: TimeFormatPreference
   forecast: WeatherForecast | null
   loading: boolean
   message: string | null
@@ -13,6 +15,7 @@ interface WeatherPanelProps {
 }
 
 export function WeatherPanel({
+  timeFormat,
   forecast,
   loading,
   message,
@@ -128,7 +131,7 @@ export function WeatherPanel({
                     .filter((hour) => hour.time.slice(0, 10) === expandedDate)
                     .map((hour) => (
                       <li key={hour.time}>
-                        <strong>{formatHour(hour.time)}</strong>
+                        <strong>{clockLabel(hour.time.slice(11, 16), timeFormat)}</strong>
                         <span>
                           {hour.temperatureF === undefined
                             ? 'Temperature unknown'
@@ -188,11 +191,4 @@ function formatDate(value: string): string {
 function formatWeekday(value: string): string {
   const date = new Date(`${value}T12:00:00`)
   return new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(date)
-}
-
-function formatHour(value: string): string {
-  return new Intl.DateTimeFormat(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(new Date(value))
 }

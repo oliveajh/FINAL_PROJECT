@@ -114,11 +114,13 @@ export interface SavedActivity {
     source: string
   }
   priceLevel?: 0 | 1 | 2 | 3 | 4
+  regularOpeningHours?: Record<number, OpeningInterval[]>
   openingHoursByDate?: Record<string, OpeningInterval[]>
   openingHoursStatusByDate?: Record<string, OpeningHoursStatus>
   providerOffers?: ProviderOffer[]
   reservationRequirement?: string
   reservationUrl?: string
+  timeZone?: string
   userCostEstimateUsd?: number
   durationMinutes?: number
   setting?: ActivitySetting
@@ -138,6 +140,11 @@ export interface ProviderOffer {
   priceStatus: PriceStatus
   applicability: ApplicabilityStatus
   applicableDate?: string
+  applicableTravelerCounts?: Record<string, number>
+  applicableTravelerAges?: Record<string, number | number[]>
+  ageRequired?: boolean
+  minimumAge?: number
+  maximumAge?: number
   taxesAndFees: FeeStatus
   quotedAt: string
   providerUrl?: string
@@ -167,19 +174,25 @@ export interface CalendarEventMapping {
 export interface ScheduledActivity {
   id: string
   savedActivityId?: string
+  providerPlaceId?: string
+  availableOffers?: ProviderOffer[]
   name: string
   location: string
   coordinates?: Coordinates
   date: string
   startTime: string
   timeZone: string
+  timeOccurrence?: 0 | 1
   durationMinutes: number
   setting: ActivitySetting
   selectedOfferSnapshots: ProviderOfferSnapshot[]
+  unmatchedQuoteIds?: string[]
   ticketCounts: Record<string, number>
+  ticketAges?: Record<string, number | number[]>
   userCostEstimateUsd?: number
   reservationRequirement?: string
   reservationUrl?: string
+  regularOpeningHours?: Record<number, OpeningInterval[]>
   openingHoursByDate?: Record<string, OpeningInterval[]>
   openingHoursStatusByDate?: Record<string, OpeningHoursStatus>
 }
@@ -208,6 +221,8 @@ export interface AppState {
   timeFormat: TimeFormatPreference
   calendarAuthorizationState: CalendarAuthorizationState
   demoMode: boolean
+  calendarView?: 'seven' | 'week' | 'month'
+  demoPlanning?: { plans: Plan[]; selectedPlanId: string | null; selectedCalendarDate: string | null }
   measurementSystem?: 'us' | 'metric'
   savedSearches: SavedSearch[]
   savedActivities: SavedActivity[]

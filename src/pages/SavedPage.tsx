@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { DisplayPrice } from '../components/DisplayPrice'
 import type { SavedActivity, SavedList, SavedSearch } from '../domain/models'
 
 interface SavedPageProps {
@@ -11,6 +12,7 @@ interface SavedPageProps {
     savedActivities?: SavedActivity[]
     lists?: SavedList[]
   }) => void
+  onSchedule: (activity: SavedActivity) => void
   onRestoreSearch: (search: SavedSearch) => void
 }
 
@@ -21,6 +23,7 @@ export function SavedPage({
   demoMode,
   onUpdate,
   onRestoreSearch,
+  onSchedule,
 }: SavedPageProps) {
   const [query, setQuery] = useState('')
   const [newListName, setNewListName] = useState('')
@@ -336,6 +339,8 @@ export function SavedPage({
                     ? 'None'
                     : lists.filter((list) => activity.listIds.includes(list.id)).map((list) => list.name).join(', ')}
                 </p>
+                {activity.userCostEstimateUsd !== undefined && <p>Estimated activity total · <DisplayPrice usd={activity.userCostEstimateUsd} /></p>}
+                <button className="text-button" type="button" onClick={() => onSchedule(activity)}>Add to a plan</button>
                 <button
                   className="text-button danger-text"
                   onClick={() => removeActivity(activity.id)}

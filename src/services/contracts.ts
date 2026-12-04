@@ -17,6 +17,7 @@ export interface PlaceSearchResult {
   coordinates: Coordinates
   rating?: { value: number; source: string }
   priceLevel?: 0 | 1 | 2 | 3 | 4
+  regularOpeningHours?: Record<number, Array<{ opensAt: string; closesAt: string }>>
   openingHoursByDate?: Record<string, Array<{ opensAt: string; closesAt: string }>>
   openingHoursStatusByDate?: Record<string, OpeningHoursStatus>
   providerOffers: ProviderOffer[]
@@ -67,6 +68,7 @@ export interface ActivityOfferRequest {
   placeId: string
   activityDate?: string
   travelerCounts: Record<string, number>
+  travelerAges?: Record<string, number | number[]>
 }
 
 export interface ActivityOfferProvider {

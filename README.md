@@ -28,3 +28,30 @@ npm run build
 ```
 
 See [spec.md](./spec.md) for product requirements and the staged implementation plan.
+
+## Plan and pricing
+
+Choose **Try Demo**, then **Plan** to compare the sample plans. Open an activity in
+the saved-activities panel and choose **Schedule**, or drag it onto a calendar date
+on a computer. Use **Details** for opening hours, forecast, quotes, and removal.
+The calendar supports seven-day, week, and month views. Plan settings and schedules
+persist in browser storage. Demo plans use separate storage from live plans.
+Demo changes to Explore and Saved still last only for the current session.
+
+Run the planning and remediation tests with `node --test tests/*.test.mjs`.
+
+Live supplier quotes and display exchange rates can be connected through an approved
+server-side pricing adapter. Set `VITE_PRICING_API_URL` in `.env.local` to its public
+base URL. The browser sends requests to these endpoints:
+
+- `GET /rates?base=USD` returns a source name, timestamp, supported currency codes
+  in `currencies`, and units per USD indexed by code in `rates`.
+- `GET /offers` accepts `placeId`, `date`, and JSON objects in `travelers` and
+  `ages`. Age-sensitive ticket groups can send an age array in years for each
+  ticket type. The endpoint returns authorized offers in the app's `ProviderOffer`
+  format.
+  The adapter should only mark applicability confirmed for the requested date and party.
+
+Keep supplier and exchange-rate credentials on the server. Demo uses bundled sample
+quotes and exchange rates. Without a live adapter, live plans support USD budgets,
+manual cost estimates, and unknown-cost reporting.

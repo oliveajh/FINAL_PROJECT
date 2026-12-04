@@ -127,3 +127,31 @@
 - Asked to pull the latest GitHub changes and summarize teammate updates since the last session.
 - Fast-forwarded `main` from `417ee41` to `ef1a661` and reviewed Olivea’s Explore and Saved implementation and Truman’s prompt log updates.
 - The pull and incoming Git diff checks passed. This request changed only the prompt log. The summary reflects the validation results recorded by the team in `spec.md`.
+
+## 2026-12-03
+
+- Asked to review the repository and implement Phase 3, including the planning calendar, saved-activity scheduling, time zones, independent plans, traveler pricing, currency conversions, and plan comparison. Asked to keep all changes local for review.
+- Pulled the up-to-date branch, reviewed the specification and Phase 1 and Phase 2 code, and added the Plan workspace, activity editor, shared currency display, pricing adapter contract, and isolated Demo plan persistence. Added sample quotes and planning tests, and updated setup instructions and validation results.
+- Typecheck, lint, production build, and planning calculation tests passed. Headless Chrome verified desktop scheduling and drag-and-drop, editing and moving a scheduled activity, plan duplication and reload, calendar view switching, keyboard date navigation, removal from a duplicate, the phone drawer and focus return, budget warnings, quote-refresh confirmation, and the existing Demo Explore and Saved screens. Live supplier and currency checks require a configured adapter, and live Trip routing and Calendar checks remain for the next phase. The changes were left uncommitted and unpushed for local review.
+
+- Asked how to connect live activity prices to Near Me.
+- Reviewed the existing pricing adapter contract and current supplier access documentation. Explained supplier approval, matching Google Places IDs to supplier products, configuring the adapter URL, and testing a quote in Plan.
+- The setup was documented in the response. No application code or calculations changed, and no live supplier was connected.
+
+- Asked for an independent Phase 3 requirements, functionality, UX, and technical audit before Phase 4. Requested a compliance matrix, severity-ranked findings, test evidence, and a readiness decision, with no source or specification changes.
+- Reviewed the spec, repository instructions, README, Git history, and Phase 3 working tree. Reran build, lint, typecheck, existing calculation tests, and isolated Chrome workflows. Probed pricing boundaries, storage validation, opening intervals, time-zone inputs, and color contrast independently.
+- Rated Phase 3 NOT READY. Reproduced a foreign-currency rounding error that changes the budget verdict, an adult-price filter using a child quote, and acceptance of malformed nested plans. Chrome covered normal scheduling, overlaps, overnight and multi-zone entries, plan isolation, traveler count changes, comparison, persistence, responsive controls, Demo offline use, and basic Explore and Saved regression. Live providers and cross-browser accessibility remain unverified. Only this log was edited. Nothing was committed or pushed.
+
+## 2026-12-04
+
+- Asked to remediate the independent Phase 3 audit findings and reassess readiness for Phase 4 without starting it or committing changes.
+- Added failing-first regressions and corrected aggregate and budget precision, adult quote eligibility, and nested plan validation. Added explicit location confirmation with Google geocoding or bundled Demo matches, safe unresolved locations, shared scheduling instants, and overnight and weekly opening-hours handling. Validated pricing responses, preserved historical snapshots during replacement review, added ages per traveler, clarified when plan-wide counts propagate, separated forecast freshness states, and improved primary-button contrast.
+- Typecheck, lint, production build, all 16 automated tests, and Git whitespace checks passed. Isolated Chrome verified the planning workflow, adult-cap result, location resolution and edit preservation, malformed-storage protection and valid-state reload, quote handling, Demo offline operation after load, and Explore and Saved smoke checks. Full Phase 3 sign-off remains NOT READY because authorized live supplier and currency data are unverified and live Explore offers are not wired to the pricing adapter. No specification requirements were changed, and no changes were committed or pushed.
+
+- Asked for a Phase 3-to-Phase 4 developer handoff that separates full compliance from architectural readiness and preserves existing project work.
+- Added `PHASE_3_HANDOFF.md` with verified functionality, data contracts and source references, routing and Calendar integration guidance, parallel work dependencies, and test reproduction instructions.
+- Checked the document against the current implementation and recorded remediation results. Full Phase 3 sign-off remains NOT READY. The architecture is READY to begin Phase 4 development with controlled fixtures. This was a documentation-only assignment. No application or specification changes were made, no app tests were rerun, and nothing was committed or pushed.
+
+- Asked to verify, stage, and locally commit the Phase 3 implementation, audit remediation, and developer handoff using the supplied commit message.
+- Reviewed the branch, working tree, and ignore rules. Prepared only Phase 3 code, tests, documentation, and the empty environment template for the commit. Preserved the existing specification edits as unstaged work.
+- All 16 automated tests passed, along with TypeScript, lint, production build, and whitespace checks. The changed-file credential scan reported no matches. GitHub was left unchanged.

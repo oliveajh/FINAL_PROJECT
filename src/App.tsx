@@ -1,8 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import './App.css'
-import { APP_TABS, type AppState, type AppTab, type SavedSearch } from './domain/models'
-import { createDemoWorkspace } from './demo/demo-data'
+import { APP_TABS, type AppState, type AppTab, type SavedActivity, type SavedSearch } from './domain/models'
+import { createDemoPlans, createDemoWorkspace } from './demo/demo-data'
 import { ExplorePage } from './pages/ExplorePage'
+import { PlanPage, type PlanningState } from './pages/PlanPage'
+import { CurrencyContext } from './components/currency-context'
+import { demoCurrencies, loadCurrencies, usdCurrency } from './services/pricing'
 import { SavedPage } from './pages/SavedPage'
 import {
   createInitialAppState,
@@ -55,6 +58,23 @@ function App() {
     window.matchMedia('(max-width: 640px)').matches ? 'phone' : 'computer',
   )
   const [pendingSavedSearch, setPendingSavedSearch] = useState<SavedSearch | null>(null)
+  const [pendingActivity, setPendingActivity] = useState<SavedActivity | null>(null)
+  const [demoPlans] = useState(createDemoPlans)
+  const [liveCurrencies, setLiveCurrencies] = useState(usdCurrency)
+  const [currencyQuery, setCurrencyQuery] = useState('')
+  const planning = appState.demoMode
+    ? { ...appState, ...(appState.demoPlanning ?? { plans: demoPlans, selectedPlanId: null, selectedCalendarDate: null }) }
+    : appState
+  const currencies = appState.demoMode ? demoCurrencies : liveCurrencies
+  const currencyNames = new Intl.DisplayNames(undefined, { type: 'currency' })
+  const currencyOptions = [...new Set([...currencies.currencies, appState.displayCurrency])].filter((code) =>
+    code === appState.displayCurrency || `${code} ${currencyNames.of(code)}`.toLowerCase().includes(currencyQuery.trim().toLowerCase()))
+  useEffect(() => {
+    if (appState.demoMode) return
+    let active = true
+    void loadCurrencies().then((result) => { if (active) setLiveCurrencies(result) }).catch(() => undefined)
+    return () => { active = false }
+  }, [appState.demoMode])
   const currentPage = pageContent[appState.selectedTab]
   const workspace = appState.demoMode ? demoWorkspace : appState
 
@@ -91,6 +111,26 @@ function App() {
     selectTab('Explore')
   }
 
+  function updatePlanning(patch: Partial<PlanningState>) {
+    if (!appState.demoMode) {
+      updateAppState({ ...appState, ...patch })
+      return
+    }
+    updateAppState({ ...appState, calendarView: patch.calendarView ?? appState.calendarView,
+      timeFormat: patch.timeFormat ?? appState.timeFormat,
+      demoPlanning: {
+        plans: patch.plans ?? planning.plans,
+        selectedPlanId: patch.selectedPlanId ?? planning.selectedPlanId,
+        selectedCalendarDate: patch.selectedCalendarDate ?? planning.selectedCalendarDate,
+      },
+    })
+  }
+
+  function scheduleActivity(activity: SavedActivity) {
+    setPendingActivity(activity)
+    selectTab('Plan')
+  }
+
   function renderActivePage() {
     if (appState.selectedTab === 'Explore') {
       return (
@@ -101,6 +141,8 @@ function App() {
           lists={workspace.lists}
           measurementSystem={workspace.measurementSystem ?? 'us'}
           onEnableDemo={() => updateAppState({ ...appState, demoMode: true })}
+          timeFormat={appState.timeFormat}
+          onSchedule={scheduleActivity}
           onNavigateToSaved={() => selectTab('Saved')}
           onRestoreComplete={() => setPendingSavedSearch(null)}
           onUpdate={updateWorkspace}
@@ -116,6 +158,7 @@ function App() {
           activities={workspace.savedActivities}
           demoMode={appState.demoMode}
           lists={workspace.lists}
+          onSchedule={scheduleActivity}
           onRestoreSearch={restoreSavedSearch}
           onUpdate={updateWorkspace}
           searches={workspace.savedSearches}
@@ -123,6 +166,18 @@ function App() {
       )
     }
 
+    if (appState.selectedTab === 'Plan') {
+      return <PlanPage key={appState.demoMode ? 'demo' : 'live'} state={planning} activities={workspace.savedActivities}
+        lists={workspace.lists} demo={appState.demoMode} pendingActivity={pendingActivity}
+        onPendingHandled={() => setPendingActivity(null)} onChange={updatePlanning} onViewTrip={(plan) => {
+          const plans = planning.plans.length ? planning.plans : [plan]
+          updateAppState(appState.demoMode
+            ? { ...appState, selectedTab: 'Trip', demoPlanning: { plans, selectedPlanId: plan.id, selectedCalendarDate: planning.selectedCalendarDate } }
+            : { ...appState, selectedTab: 'Trip', plans, selectedPlanId: plan.id })
+        }} />
+    }
+
+    const trip = planning.plans.find((plan) => plan.id === planning.selectedPlanId) ?? planning.plans[0]
     return (
       <section className="foundation-card" aria-labelledby="foundation-title">
         <div className="foundation-card-topline">
@@ -131,9 +186,7 @@ function App() {
         </div>
         <h2 id="foundation-title">One trip, all the pieces in reach.</h2>
         <p className="foundation-description">
-          {appState.selectedTab === 'Plan'
-            ? 'Calendar scheduling, trip comparison, and provider-price planning are the next part of the build.'
-            : 'Trip maps, day-by-day routes, and applied route suggestions are planned for a later build step.'}
+          {trip && <>Selected plan · {trip.name}. </>}Trip maps and day-by-day routes are planned for a later build step.
         </p>
         <div className="foundation-details">
           <div>
@@ -154,6 +207,7 @@ function App() {
   }
 
   return (
+    <CurrencyContext.Provider value={{ code: appState.displayCurrency, catalog: currencies }}>
     <div className={`app-shell layout-mode-${layoutMode}`}>
       <header className="site-header">
         <button
@@ -206,8 +260,8 @@ function App() {
         {storageMessage && (
           <p className="storage-message" role="status">{storageMessage}</p>
         )}
-        {appState.demoMode && (appState.selectedTab === 'Explore' || appState.selectedTab === 'Saved') && (
-          <p className="demo-mode-indicator">Demo data is active for this tab.</p>
+        {appState.demoMode && appState.selectedTab === 'Trip' && (
+          <p className="demo-mode-indicator">Demo data</p>
         )}
         <section
           aria-labelledby="page-title"
@@ -217,6 +271,13 @@ function App() {
           <h1 id="page-title">{currentPage.title}</h1>
           <p className="page-description">{currentPage.description}</p>
         </section>
+        <div className="currency-controls">
+          <label>Find display currency<input type="search" value={currencyQuery} onChange={(event) => setCurrencyQuery(event.target.value)} placeholder="Name or code" /></label>
+          <label>Display currency<select value={appState.displayCurrency} onChange={(event) => {
+            updateAppState({ ...appState, displayCurrency: event.target.value })
+            setCurrencyQuery('')
+          }}>{currencyOptions.map((code) => <option value={code} key={code}>{code} · {currencyNames.of(code)}</option>)}</select></label>
+        </div>
         {renderActivePage()}
       </main>
       <button
@@ -243,6 +304,7 @@ function App() {
         <span>{layoutMode === 'computer' ? 'Phone' : 'Computer'}</span>
       </button>
     </div>
+    </CurrencyContext.Provider>
   )
 }
 

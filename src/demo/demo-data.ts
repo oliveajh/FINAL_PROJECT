@@ -8,6 +8,7 @@ import type {
   SearchLocation,
   WeatherForecast,
 } from '../domain/models'
+import { activityDraft } from '../domain/planning'
 import type { PlaceSearchResult } from '../services/contracts'
 
 export const DEMO_LOCATIONS: SearchLocation[] = [
@@ -46,7 +47,8 @@ export const DEMO_PLACES: Record<string, PlaceSearchResult[]> = {
     place('provo-play', 'Provo Activity Center', 'Indoor activities', 'amusement_center', 1.4, 'indoor', {
       rating: { value: 4.3, source: 'Demo data' },
       priceLevel: 2,
-      providerOffers: [offer('activity-pass', 24, 'exact')],
+      providerOffers: [offer('activity-pass', 30, 'exact'),
+        { ...offer('child-pass', 15, 'exact'), ticketType: 'Child' }],
       reservationRequirement: 'Reservation required',
       reservationUrl: 'https://example.invalid/demo-reservation',
     }),
@@ -61,7 +63,12 @@ export const DEMO_PLACES: Record<string, PlaceSearchResult[]> = {
     place('salt-lake-museum', 'Natural History Museum', 'Museum', 'museum', 4.8, 'indoor', {
       rating: { value: 4.8, source: 'Demo data' },
       priceLevel: 2,
-      providerOffers: [offer('museum-ticket', 22, 'exact')],
+      providerOffers: [
+        { ...offer('museum-ticket', 20, 'exact'), originalCurrency: 'EUR',
+          usdConversion: demoUsdConversion(20) },
+        { ...offer('museum-child', 10, 'exact'), ticketType: 'Child', originalCurrency: 'EUR',
+          usdConversion: demoUsdConversion(10) },
+      ],
       reservationRequirement: 'Reservation recommended',
     }, DEMO_LOCATIONS[1]),
     place('salt-lake-park', 'Memory Grove Park', 'Park', 'park', 1.7, 'outdoor', {
@@ -79,7 +86,7 @@ export const DEMO_WEATHER = createDemoWeather()
 export const DEMO_PLANS: Plan[] = [
   {
     id: 'demo-plan-sunny',
-    name: 'Sunny Plan',
+    name: 'Plan A',
     dateRange: { startDate: DEMO_WEATHER.availableStartDate, lengthDays: 2 },
     weatherProfile: 'sunny-outdoor',
     travelerCounts: { adult: 1 },
@@ -91,7 +98,7 @@ export const DEMO_PLANS: Plan[] = [
   },
   {
     id: 'demo-plan-rainy',
-    name: 'Rainy Plan',
+    name: 'Plan B',
     dateRange: { startDate: DEMO_WEATHER.availableStartDate, lengthDays: 2 },
     weatherProfile: 'rainy-indoor',
     travelerCounts: { adult: 1 },
@@ -108,7 +115,6 @@ export function createDemoWorkspace(): Pick<
   'savedSearches' | 'savedActivities' | 'lists'
 > {
   const savedActivities = DEMO_PLACES['Provo, Utah']
-    .slice(0, 2)
     .map(toSavedActivity)
 
   const list: SavedList = {
@@ -140,6 +146,32 @@ export function createDemoWorkspace(): Pick<
   }
 }
 
+export function createDemoPlans(): Plan[] {
+  const places = DEMO_PLACES['Provo, Utah']
+  return DEMO_PLANS.map((plan, index) => {
+    const date = DEMO_WEATHER.daily[index === 0 ? 0 : 2].date
+    const activity = activityDraft(plan, date, toSavedActivity(places[index === 0 ? 0 : 1]))
+    activity.id = plan.id + '-activity'
+    activity.selectedOfferSnapshots = (places[index === 0 ? 0 : 1].providerOffers).map((offer) => ({
+      ...offer, snapshotTakenAt: offer.quotedAt,
+    }))
+    const next = { ...plan, dateRange: { ...plan.dateRange, startDate: date }, scheduledActivities: [activity] }
+    if (index === 1) {
+      const second = activityDraft(plan, date, toSavedActivity(places[4]))
+      second.id = 'demo-plan-rainy-second'
+      second.startTime = '13:00'
+      second.selectedOfferSnapshots = [{ ...places[4].providerOffers[0], snapshotTakenAt: places[4].providerOffers[0].quotedAt }]
+      next.scheduledActivities.push(second)
+    }
+    return next
+  })
+}
+
+export function demoTravelMinutes(from?: string, to?: string) {
+  const pair = [from, to].sort().join('|')
+  return pair === 'demo-byu-museum|demo-provo-play' ? 12 : undefined
+}
+
 export function searchDemoLocations(query: string): SearchLocation[] {
   const normalized = query.trim().toLocaleLowerCase()
   if (!normalized) {
@@ -161,12 +193,14 @@ export function toSavedActivity(placeResult: PlaceSearchResult): SavedActivity {
     coordinates: placeResult.coordinates,
     rating: placeResult.rating,
     priceLevel: placeResult.priceLevel,
+    regularOpeningHours: placeResult.regularOpeningHours,
     openingHoursByDate: placeResult.openingHoursByDate,
     openingHoursStatusByDate: placeResult.openingHoursStatusByDate,
     providerOffers: placeResult.providerOffers,
     reservationRequirement: placeResult.reservationRequirement,
     reservationUrl: placeResult.reservationUrl,
     setting: placeResult.setting,
+    timeZone: placeResult.providerPlaceId.startsWith('demo-') ? 'America/Denver' : undefined,
     listIds: [],
     providerOfferIds: placeResult.providerOffers.map((item) => item.id),
   }
@@ -199,6 +233,10 @@ function place(
     reservationRequirement: details.reservationRequirement,
     reservationUrl: details.reservationUrl,
   }
+}
+
+function demoUsdConversion(amount: number) {
+  return { amount: amount * 1.1, source: 'Demo exchange rates', rate: 1.1, rateTimestamp: '2026-01-01T00:00:00Z' }
 }
 
 function offer(id: string, amount: number, status: ProviderOffer['priceStatus']): ProviderOffer {

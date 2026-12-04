@@ -2,6 +2,7 @@ import type { Coordinates, WeatherForecast } from '../domain/models'
 
 const weatherCacheKey = 'near-me.weather-cache'
 const weatherCacheVersion = 1
+const cacheLimit = 16
 const cacheDurationMs = 6 * 60 * 60 * 1000
 
 interface WeatherCache {
@@ -11,9 +12,9 @@ interface WeatherCache {
   forecast: WeatherForecast
 }
 
-interface WeatherLoadResult {
+export interface WeatherLoadResult {
   forecast: WeatherForecast
-  fromCache: boolean
+  freshness: 'fresh' | 'cached' | 'stale'
   cacheMessage?: string
 }
 
@@ -49,15 +50,9 @@ export async function loadWeatherForecast(
   const key = `${coordinates.latitude.toFixed(5)},${coordinates.longitude.toFixed(5)}:${startDate}:${endDate}:us`
   const cached = readCache()
 
-  if (
-    cached.value?.key === key &&
-    Date.now() - cached.value.savedAt < cacheDurationMs
-  ) {
-    return {
-      forecast: cached.value.forecast,
-      fromCache: true,
-      cacheMessage: cached.message,
-    }
+  const match = cached.entries.find((entry) => entry.key === key)
+  if (match && Date.now() - match.savedAt < cacheDurationMs) {
+    return { forecast: match.forecast, freshness: 'cached', cacheMessage: cached.message }
   }
 
   const parameters = new URLSearchParams({
@@ -73,17 +68,19 @@ export async function loadWeatherForecast(
     daily: 'precipitation_probability_max,temperature_2m_max,wind_speed_10m_max,precipitation_sum',
     hourly: 'precipitation_probability,temperature_2m,wind_speed_10m,precipitation',
   })
-  const response = await fetch(`https://api.open-meteo.com/v1/forecast?${parameters}`)
-  if (!response.ok) {
-    throw new Error('The weather service could not load a forecast.')
+  let forecast: WeatherForecast
+  try {
+    const response = await fetch(`https://api.open-meteo.com/v1/forecast?${parameters}`)
+    if (!response.ok) throw new Error('The weather service could not load a forecast.')
+    const data: unknown = await response.json()
+    if (!isOpenMeteoResponse(data)) throw new Error('The weather service returned an unexpected forecast.')
+    forecast = toWeatherForecast(data)
+    if (!forecast.daily.length) throw new Error('The weather service returned no dates.')
+  } catch (error) {
+    if (match) return { forecast: match.forecast, freshness: 'stale', cacheMessage: cached.message }
+    throw error
   }
 
-  const data: unknown = await response.json()
-  if (!isOpenMeteoResponse(data)) {
-    throw new Error('The weather service returned an unexpected forecast.')
-  }
-
-  const forecast = toWeatherForecast(data)
   let cacheMessage = cached.message
   if (cached.mayWrite) {
     try {
@@ -93,7 +90,11 @@ export async function loadWeatherForecast(
         savedAt: Date.now(),
         forecast,
       }
-      window.localStorage.setItem(weatherCacheKey, JSON.stringify(record))
+      const latest = readCache()
+      if (latest.mayWrite) {
+        const entries = [record, ...latest.entries.filter((entry) => entry.key !== key)].slice(0, cacheLimit)
+        window.localStorage.setItem(weatherCacheKey, JSON.stringify(entries))
+      }
     } catch (error) {
       if (!(error instanceof DOMException)) {
         throw error
@@ -102,10 +103,10 @@ export async function loadWeatherForecast(
     }
   }
 
-  return { forecast, fromCache: false, cacheMessage }
+  return { forecast, freshness: 'fresh', cacheMessage }
 }
 
-function readCache(): { value: WeatherCache | null; message?: string; mayWrite: boolean } {
+function readCache(): { entries: WeatherCache[]; message?: string; mayWrite: boolean } {
   let serialized: string | null
   try {
     serialized = window.localStorage.getItem(weatherCacheKey)
@@ -114,14 +115,14 @@ function readCache(): { value: WeatherCache | null; message?: string; mayWrite: 
       throw error
     }
     return {
-      value: null,
+      entries: [],
       message: 'Forecast caching is unavailable in this browser.',
       mayWrite: false,
     }
   }
 
   if (serialized === null) {
-    return { value: null, mayWrite: true }
+    return { entries: [], mayWrite: true }
   }
 
   let decoded: unknown
@@ -132,21 +133,22 @@ function readCache(): { value: WeatherCache | null; message?: string; mayWrite: 
       throw error
     }
     return {
-      value: null,
+      entries: [],
       message: 'The saved forecast cache could not be read and was left unchanged.',
       mayWrite: false,
     }
   }
 
-  if (!isWeatherCache(decoded)) {
+  const entries = Array.isArray(decoded) ? decoded : [decoded]
+  if (!entries.every(isWeatherCache)) {
     return {
-      value: null,
+      entries: [],
       message: 'The saved forecast cache is unsupported and was left unchanged.',
       mayWrite: false,
     }
   }
 
-  return { value: decoded, mayWrite: true }
+  return { entries, mayWrite: true }
 }
 
 function toWeatherForecast(data: OpenMeteoResponse): WeatherForecast {

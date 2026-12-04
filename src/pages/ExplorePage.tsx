@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type {
   DistanceUnit,
+  TimeFormatPreference,
   SavedActivity,
   SavedList,
   SavedSearch,
@@ -19,6 +20,8 @@ import {
 } from '../domain/explore'
 import { DEMO_LOCATIONS, DEMO_PLACES, DEMO_WEATHER, searchDemoLocations, toSavedActivity } from '../demo/demo-data'
 import { ActivityMap } from '../components/ActivityMap'
+import { DisplayPrice } from '../components/DisplayPrice'
+import { QuoteDetails } from '../components/ActivityEditor'
 import { WeatherPanel } from '../components/WeatherPanel'
 import { geocodeLocation, isGoogleMapsConfigured, searchGooglePlaces } from '../services/google-maps'
 import { loadWeatherForecast } from '../services/open-meteo'
@@ -38,6 +41,8 @@ interface ExplorePageProps {
     lists?: SavedList[]
     measurementSystem?: 'us' | 'metric'
   }) => void
+  timeFormat: TimeFormatPreference
+  onSchedule: (activity: SavedActivity) => void
   onNavigateToSaved: () => void
   onEnableDemo: () => void
 }
@@ -66,6 +71,8 @@ export function ExplorePage({
   initialSearch,
   onRestoreComplete,
   onUpdate,
+  timeFormat,
+  onSchedule,
   onNavigateToSaved,
   onEnableDemo,
 }: ExplorePageProps) {
@@ -153,7 +160,9 @@ export function ExplorePage({
       const endDate = localDateKey(addDays(new Date(), 6))
       const result = await loadWeatherForecast(target, startDate, endDate)
       setWeather(result.forecast)
-      setWeatherCacheMessage(result.cacheMessage ?? null)
+      setWeatherCacheMessage(result.cacheMessage ?? (result.freshness === 'stale'
+        ? 'Showing a stale forecast because the weather service could not refresh it.'
+        : result.freshness === 'cached' ? 'Showing a cached forecast.' : null))
     } catch {
       setWeatherMessage('Weather unknown. The forecast could not be loaded.')
     } finally {
@@ -368,6 +377,7 @@ export function ExplorePage({
       listIds,
       providerOfferIds: placeToSave.providerOffers.map((offer) => offer.id),
       providerOffers: placeToSave.providerOffers,
+      regularOpeningHours: placeToSave.regularOpeningHours,
       openingHoursByDate: placeToSave.openingHoursByDate,
       openingHoursStatusByDate: placeToSave.openingHoursStatusByDate,
       reservationRequirement: placeToSave.reservationRequirement,
@@ -461,7 +471,7 @@ export function ExplorePage({
               </p>
             )}
 
-            <WeatherPanel
+            <WeatherPanel timeFormat={timeFormat}
               demoMode={demoMode}
               expandedDate={expandedWeatherDate}
               forecast={weather}
@@ -652,16 +662,14 @@ export function ExplorePage({
                   <ul className="offer-list">
                     {selectedPlace.providerOffers.map((offer) => (
                       <li key={offer.id}>
-                        <strong>{offer.priceStatus === 'starting' ? 'From ' : ''}{formatOfferPrice(offer.originalAmount, offer.originalCurrency)}</strong>
-                        <span>{offer.providerName} · {offer.ticketType} · {offer.applicability === 'confirmed' ? 'Date and party confirmed' : 'Date and party unknown'}</span>
-                        <span>Taxes and fees: {offer.taxesAndFees} · Quote time: {formatQuoteTime(offer.quotedAt)}</span>
-                        {offer.providerUrl && <a href={offer.providerUrl} rel="noreferrer" target="_blank">View provider offer</a>}
+                        <QuoteDetails offer={offer} />
                       </li>
                     ))}
                   </ul>
                 )}
                 <p className="disclosure-copy">Offers shown are not exhaustive. Quotes may change and are not a checkout guarantee.</p>
-                <button className="secondary-button" disabled type="button">Add to a plan in the next build step</button>
+                <button className="secondary-button" onClick={() => onSchedule(savedActivities.find((item) =>
+                  item.placesProviderId === selectedPlace.providerPlaceId) ?? toSavedActivity(selectedPlace))} type="button">Add to a plan</button>
               </section>
             )}
           </section>
@@ -784,6 +792,7 @@ export function ExplorePage({
                 type="number"
                 value={filters.maximumExactPriceUsdPerPerson ?? ''}
               />
+              {filters.maximumExactPriceUsdPerPerson !== null && <p className="field-note"><DisplayPrice usd={filters.maximumExactPriceUsdPerPerson} /> per person</p>}
               <p className="field-note">Starting prices and unknown offers follow the unknown-price setting.</p>
               <label className="filter-checkbox">
                 <input
@@ -999,13 +1008,6 @@ function formatDistance(distanceMeters: number, unit: DistanceUnit): string {
     : `${metersToKilometers(distanceMeters).toFixed(1)} kilometers`
 }
 
-function formatOfferPrice(amount: number | null, currency: string | null): string {
-  if (amount === null || currency === null) {
-    return 'Price unavailable'
-  }
-  return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount) +
-    (currency === 'USD' ? ' USD per person' : ` ${currency} per person`)
-}
 
 function priceLevelLabel(level: 0 | 1 | 2 | 3 | 4 | undefined): string {
   const labels = ['Free', 'Inexpensive', 'Moderate', 'Expensive', 'Very expensive']
@@ -1045,10 +1047,6 @@ function openingStatus(place: PlaceSearchResult, date: string | null): string {
   return hours.length === 0 ? 'Closed' : 'Open'
 }
 
-function formatQuoteTime(value: string): string {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? 'time unavailable' : date.toLocaleString()
-}
 
 function localDateKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
