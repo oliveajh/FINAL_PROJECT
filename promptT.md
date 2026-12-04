@@ -67,3 +67,8 @@
 - Asked: Correct the prompt-log attribution so the launch request is recorded in the `trumandn` prompt file.
 - Changed: Removed the Phase 4 and web-launch attribution entries from `promptH.md` and recorded them in `promptT.md`.
 - Worked: The attribution correction is complete.
+
+- Asked: Identify what is still running.
+- Changed: Checked active PowerShell sessions and the shared browser page, then added this prompt log entry.
+- Worked: Only the Vite development server in shell `70` is running; completed Git and verification shells have exited.
+*** End of File
