@@ -167,3 +167,15 @@
 - Asked to pull the latest GitHub changes.
 - Fast-forwarded `main` from `827d99b` to `00d61cb`, bringing in the Phase 3 implementation, audit remediation, planning tests, and related documentation updates.
 - The pull succeeded. This prompt-log-only follow-up changed no calculations and required no validation.
+
+- Asked to begin Phase 4 implementation for Trip routing and Google Calendar integration.
+- Reviewed `spec.md`, `AGENTS.md`, `README.md`, `PHASE_3_HANDOFF.md`, the prompt log, application architecture, and existing tests; pulled `main`, installed missing Node dependencies, and established a clean baseline.
+- The baseline passed all 16 automated tests, TypeScript, lint, and production build. Implementation is in progress and will remain uncommitted and unpushed until reviewed.
+
+- Asked to complete and document Phase 4 without committing or pushing the implementation.
+- Replaced the Trip placeholder with plan switching, date controls, itinerary details, route calculations and suggestions, manual reordering, Demo route estimates, Google Directions support, Google Calendar create/update/delete support, removed-event decisions, and `.ics` export.
+- Added four Phase 4 regression tests. The final suite passed 20 of 20 tests, plus TypeScript, lint, production build, and whitespace checks. Chrome smoke testing confirmed the Demo Trip workspace and `.ics` download. Live Google Directions and Calendar authorization remain unverified without credentials and test services.
+
+- Asked to open the web app and explain how to open it in future sessions.
+- Pulled `main`, started the Vite development server on `127.0.0.1:5173`, verified an HTTP 200 response, and opened the app in the browser.
+- The launch worked. No application code or calculations changed, so no app validation was required.
