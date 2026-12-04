@@ -159,3 +159,7 @@
 - Asked to commit and push the Phase 3 work to GitHub.
 - Confirmed the requested Phase 3 commit already existed and that the upstream branch was up to date. Preserved the existing unstaged specification edits.
 - The Phase 3 commit had already passed all 16 automated tests, TypeScript, lint, and the production build. This follow-up changed only the prompt log.
+
+- Asked to review the unstaged Phase 3 validation changes and commit the specification separately if the agreed requirements were preserved.
+- Compared the working specification with Git and confirmed that the edits only record actual results and pending checks in existing cases, with an added final newline. Some entries document partial evidence from alternate fixtures. Requirements, expected results, and later-phase scope are unchanged.
+- Whitespace and requirements-preservation checks passed. The specification was prepared for a separate local commit. This prompt log entry was left unstaged, and nothing was pushed.
