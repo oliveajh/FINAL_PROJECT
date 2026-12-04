@@ -7,6 +7,7 @@ import { PlanPage, type PlanningState } from './pages/PlanPage'
 import { CurrencyContext } from './components/currency-context'
 import { demoCurrencies, loadCurrencies, usdCurrency } from './services/pricing'
 import { SavedPage } from './pages/SavedPage'
+import { TripPage, type TripState } from './pages/TripPage'
 import {
   createInitialAppState,
   loadAppState,
@@ -126,6 +127,23 @@ function App() {
     })
   }
 
+  function updateTrip(patch: Partial<TripState>) {
+    if (!appState.demoMode) {
+      updateAppState({ ...appState, ...patch })
+      return
+    }
+    updateAppState({
+      ...appState,
+      selectedTripDays: patch.selectedTripDays ?? appState.selectedTripDays,
+      selectedTravelMode: patch.selectedTravelMode ?? appState.selectedTravelMode,
+      demoPlanning: {
+        plans: patch.plans ?? planning.plans,
+        selectedPlanId: patch.selectedPlanId ?? planning.selectedPlanId,
+        selectedCalendarDate: planning.selectedCalendarDate,
+      },
+    })
+  }
+
   function scheduleActivity(activity: SavedActivity) {
     setPendingActivity(activity)
     selectTab('Plan')
@@ -178,32 +196,26 @@ function App() {
     }
 
     const trip = planning.plans.find((plan) => plan.id === planning.selectedPlanId) ?? planning.plans[0]
-    return (
-      <section className="foundation-card" aria-labelledby="foundation-title">
-        <div className="foundation-card-topline">
-          <span className="foundation-stamp" aria-hidden="true">NM</span>
-          <span className="foundation-label">Coming in the next build step</span>
-        </div>
-        <h2 id="foundation-title">One trip, all the pieces in reach.</h2>
-        <p className="foundation-description">
-          {trip && <>Selected plan · {trip.name}. </>}Trip maps and day-by-day routes are planned for a later build step.
-        </p>
-        <div className="foundation-details">
-          <div>
-            <span className="detail-label">Workspace</span>
-            <span className="detail-value">Explore · Saved · Plan · Trip</span>
-          </div>
-          <div>
-            <span className="detail-label">Data approach</span>
-            <span className="detail-value">Browser storage when available</span>
-          </div>
-          <div>
-            <span className="detail-label">Live services</span>
-            <span className="detail-value">Connected in later steps</span>
-          </div>
-        </div>
-      </section>
-    )
+    if (!trip) {
+      return (
+        <section className="trip-empty" role="status">
+          <h2>No trip plan selected</h2>
+          <button type="button" onClick={() => selectTab('Plan')}>Open Plan</button>
+        </section>
+      )
+    }
+    return <TripPage
+      state={{
+        plans: planning.plans,
+        selectedPlanId: planning.selectedPlanId,
+        selectedTripDays: appState.selectedTripDays,
+        selectedTravelMode: appState.selectedTravelMode,
+        timeFormat: appState.timeFormat,
+      }}
+      demo={appState.demoMode}
+      onChange={updateTrip}
+      onViewPlan={() => selectTab('Plan')}
+    />
   }
 
   return (

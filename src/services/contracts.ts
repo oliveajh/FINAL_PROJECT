@@ -88,5 +88,10 @@ export interface CurrencyRateProvider {
 }
 
 export interface CalendarProvider {
-  syncPlan(plan: Plan): Promise<{ createdEventCount: number; updatedEventCount: number }>
+  syncPlan(plan: Plan): Promise<{
+    createdEventCount: number
+    updatedEventCount: number
+    eventIds: Record<string, string>
+  }>
+  deleteEvent?(eventId: string): Promise<void>
 }

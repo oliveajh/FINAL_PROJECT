@@ -1,0 +1,438 @@
+import { useEffect, useMemo, useState } from 'react'
+import { ActivityMap } from '../components/ActivityMap'
+import { DisplayPrice } from '../components/DisplayPrice'
+import type { AppState, Plan, TravelMode } from '../domain/models'
+import type { ExploreResult } from '../domain/explore'
+import { activityInstants, clockLabel, dateLabel, shiftDate, totals } from '../domain/planning'
+import { createIcs } from '../domain/calendar'
+import { DemoRouteProvider, UnavailableRouteProvider } from '../services/routing'
+import { GoogleRouteProvider } from '../services/google-routing'
+import { isGoogleMapsConfigured } from '../services/google-maps'
+import { GoogleCalendarProvider } from '../services/google-calendar'
+import type { RouteResult } from '../domain/models'
+
+export type TripState = Pick<
+  AppState,
+  'plans' | 'selectedPlanId' | 'selectedTripDays' | 'selectedTravelMode' | 'timeFormat'
+>
+
+interface Props {
+  state: TripState
+  demo: boolean
+  onChange: (patch: Partial<TripState>) => void
+  onViewPlan: () => void
+}
+
+export function TripPage({ state, demo, onChange, onViewPlan }: Props) {
+  const plan = state.plans.find((item) => item.id === state.selectedPlanId) ?? state.plans[0]
+  const [route, setRoute] = useState<RouteResult | null>(null)
+  const [routeError, setRouteError] = useState('')
+  const [routeLoading, setRouteLoading] = useState(false)
+  const [suggestion, setSuggestion] = useState<string[] | null>(null)
+  const [suggestionMessage, setSuggestionMessage] = useState('')
+  const [returnToOrigin, setReturnToOrigin] = useState(false)
+  const [calendarMessage, setCalendarMessage] = useState('')
+
+  const availableDates = useMemo(() => {
+    if (!plan) return []
+    return Array.from({ length: plan.dateRange.lengthDays }, (_, index) =>
+      shiftDate(plan.dateRange.startDate, index))
+  }, [plan])
+
+  useEffect(() => {
+    if (!plan) return
+    const valid = availableDates.filter((date) => state.selectedTripDays.includes(date))
+    if (valid.length !== state.selectedTripDays.length) {
+      onChange({ selectedTripDays: valid.length ? valid : availableDates })
+    }
+  }, [availableDates, onChange, plan, state.selectedTripDays])
+
+  if (!plan) {
+    return (
+      <section className="trip-empty" role="status">
+        <h2>No trip plan selected</h2>
+        <button type="button" onClick={onViewPlan}>Open Plan</button>
+      </section>
+    )
+  }
+
+  const visibleDates = availableDates.filter((date) =>
+    state.selectedTripDays.length === 0 || state.selectedTripDays.includes(date))
+  const allVisibleActivities = visibleDates.flatMap((date) =>
+    orderedActivities(plan, date),
+  )
+  const routeProvider = demo
+    ? new DemoRouteProvider()
+    : isGoogleMapsConfigured
+      ? new GoogleRouteProvider()
+      : new UnavailableRouteProvider()
+  const mapPlaces: ExploreResult[] = allVisibleActivities
+    .filter((activity) => activity.coordinates)
+    .map((activity) => ({
+      providerPlaceId: activity.savedActivityId ?? activity.id,
+      name: activity.name,
+      category: 'Scheduled activity',
+      categoryId: 'scheduled',
+      address: activity.location,
+      coordinates: activity.coordinates!,
+      providerOffers: activity.availableOffers ?? [],
+      distanceMeters: 0,
+    }))
+  const mapCenter = mapPlaces.length
+    ? { label: plan.name, ...mapPlaces[0].coordinates }
+    : null
+
+  async function calculateRoutes() {
+    setRouteLoading(true)
+    setRouteError('')
+    setSuggestionMessage('')
+    setRoute(null)
+    try {
+      let total: RouteResult = { legs: [], totalDistanceMeters: 0, totalDurationSeconds: 0 }
+      for (const date of visibleDates) {
+        const stops = routeStops(plan, date)
+        if (stops.length < 2) continue
+        const result = await routeProvider.getRoute({
+          stops,
+          travelMode: state.selectedTravelMode,
+          returnToOrigin,
+        })
+        total = {
+          legs: [...total.legs, ...result.legs],
+          totalDistanceMeters: total.totalDistanceMeters + result.totalDistanceMeters,
+          totalDurationSeconds: total.totalDurationSeconds + result.totalDurationSeconds,
+          unavailableLegs: [...(total.unavailableLegs ?? []), ...(result.unavailableLegs ?? [])],
+        }
+      }
+      setRoute(total)
+      if (total.legs.length === 0) setRouteError('No route leg could be calculated. Confirm activity locations and try again.')
+    } catch (error) {
+      setRouteError(error instanceof Error ? error.message : 'Route data could not be loaded.')
+    } finally {
+      setRouteLoading(false)
+    }
+  }
+
+  async function requestSuggestion() {
+    setSuggestionMessage('')
+    setSuggestion(null)
+    if (visibleDates.length !== 1) {
+      setSuggestionMessage('Choose one day before requesting a route-order suggestion.')
+      return
+    }
+    const stops = routeStops(plan, visibleDates[0])
+    if (stops.length < 3) {
+      setSuggestionMessage('Add at least three located stops to request a suggestion.')
+      return
+    }
+    try {
+      const next = await routeProvider.suggestOrder({
+        stops,
+        travelMode: state.selectedTravelMode,
+        returnToOrigin,
+      })
+      if (!next) {
+        setSuggestionMessage('Route order suggestions unavailable.')
+      } else {
+        setSuggestion(next)
+      }
+    } catch {
+      setSuggestionMessage('Route order suggestions unavailable.')
+    }
+  }
+
+  function applySuggestion() {
+    if (!suggestion || visibleDates.length !== 1) return
+    const date = visibleDates[0]
+    onChange({
+      plans: state.plans.map((item) => item.id === plan.id
+        ? { ...item, routeOrderByDate: { ...item.routeOrderByDate, [date]: suggestion } }
+        : item),
+    })
+    setSuggestion(null)
+    setSuggestionMessage('Suggested route order applied.')
+  }
+
+  function moveStop(date: string, activityId: string, direction: -1 | 1) {
+    const activities = orderedActivities(plan, date)
+    const index = activities.findIndex((activity) => activity.id === activityId)
+    const nextIndex = index + direction
+    if (index < 0 || nextIndex < 0 || nextIndex >= activities.length) return
+    const reordered = [...activities]
+    const [item] = reordered.splice(index, 1)
+    reordered.splice(nextIndex, 0, item)
+    onChange({
+      plans: state.plans.map((candidate) => candidate.id === plan.id
+        ? { ...candidate, routeOrderByDate: {
+          ...candidate.routeOrderByDate,
+          [date]: reordered.map((activity) => activity.id),
+        } }
+        : candidate),
+    })
+  }
+
+  function downloadIcs() {
+    const result = createIcs(plan)
+    const blob = new Blob([result.content], { type: 'text/calendar;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `${plan.name.replace(/[^a-z0-9_-]+/gi, '-') || 'near-me-trip'}.ics`
+    anchor.click()
+    URL.revokeObjectURL(url)
+    setCalendarMessage(result.unresolved.length
+      ? `Downloaded .ics with ${plan.scheduledActivities.length - result.unresolved.length} activities. ${result.unresolved.length} activities could not be resolved.`
+      : `Downloaded .ics for ${plan.scheduledActivities.length} activities. This is a one-time import, not calendar synchronization.`)
+  }
+
+  function keepRemovedEvent(activityId: string) {
+    onChange({
+      plans: state.plans.map((item) => item.id === plan.id
+        ? {
+          ...item,
+          calendarEvents: {
+            ...item.calendarEvents,
+            [activityId]: { ...item.calendarEvents[activityId], syncStatus: 'kept-outside-plan' },
+          },
+        }
+        : item),
+    })
+    setCalendarMessage('The external event was kept outside the plan.')
+  }
+
+  async function deleteRemovedEvent(activityId: string) {
+    const mapping = plan.calendarEvents[activityId]
+    if (!mapping) return
+    if (demo) {
+      setCalendarMessage('Demo: deletion was not performed against a real Google Calendar.')
+      return
+    }
+    const clientId = import.meta.env.VITE_GOOGLE_CALENDAR_CLIENT_ID?.trim()
+    if (!clientId) {
+      setCalendarMessage('Google Calendar authorization is not configured; the mapping was retained.')
+      return
+    }
+    try {
+      await new GoogleCalendarProvider(clientId).deleteEvent!(mapping.eventId)
+      onChange({
+        plans: state.plans.map((item) => {
+          if (item.id !== plan.id) return item
+          const calendarEvents = { ...item.calendarEvents }
+          delete calendarEvents[activityId]
+          return { ...item, calendarEvents }
+        }),
+      })
+      setCalendarMessage('The external event was deleted and its mapping was removed.')
+    } catch (error) {
+      onChange({
+        plans: state.plans.map((item) => item.id === plan.id
+          ? {
+            ...item,
+            calendarEvents: {
+              ...item.calendarEvents,
+              [activityId]: { ...mapping, syncStatus: 'deletion-failed' },
+            },
+          }
+          : item),
+      })
+      setCalendarMessage(error instanceof Error ? error.message : 'Deletion failed; the mapping was retained.')
+    }
+  }
+
+  async function saveCalendar() {
+    if (demo) {
+      setCalendarMessage(`Demo: No real Google Calendar event was created for ${plan.name}.`)
+      return
+    }
+    const clientId = import.meta.env.VITE_GOOGLE_CALENDAR_CLIENT_ID?.trim()
+    if (!clientId) {
+      setCalendarMessage('Live Google Calendar authorization is not configured. Download the .ics file instead.')
+      return
+    }
+    setCalendarMessage('Opening Google Calendar authorization…')
+    try {
+      const result = await new GoogleCalendarProvider(clientId).syncPlan(plan)
+      onChange({
+        plans: state.plans.map((item) => item.id === plan.id
+          ? {
+            ...item,
+            calendarEvents: {
+              ...item.calendarEvents,
+              ...Object.fromEntries(Object.entries(result.eventIds).map(([activityId, eventId]) => [
+                activityId,
+                { eventId, syncStatus: 'current' as const },
+              ])),
+            },
+          }
+          : item),
+      })
+      setCalendarMessage(`Saved ${plan.name}: ${result.createdEventCount} created, ${result.updatedEventCount} updated.`)
+    } catch (error) {
+      setCalendarMessage(error instanceof Error
+        ? `${error.message} Your plan is unchanged; download the .ics file instead.`
+        : 'Google Calendar could not be reached. Your plan is unchanged.')
+    }
+  }
+
+  return (
+    <section className="trip-page" aria-label={`${plan.name} trip`}>
+      {demo && <p className="demo-data-label">Demo data</p>}
+      <div className="trip-toolbar">
+        <label>
+          Selected plan
+          <select value={plan.id} onChange={(event) => onChange({ selectedPlanId: event.target.value })}>
+            {state.plans.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        </label>
+        <label>
+          Travel mode
+          <select value={state.selectedTravelMode} onChange={(event) =>
+            onChange({ selectedTravelMode: event.target.value as TravelMode })}>
+            <option value="driving">Driving</option>
+            <option value="walking">Walking</option>
+            <option value="bicycling">Bicycling</option>
+            <option value="transit">Transit</option>
+          </select>
+        </label>
+        <label className="trip-return">
+          <input type="checkbox" checked={returnToOrigin} onChange={(event) => setReturnToOrigin(event.target.checked)} />
+          Return to starting location
+        </label>
+      </div>
+
+      <fieldset className="trip-day-controls">
+        <legend>Days to display</legend>
+        <button type="button" onClick={() => onChange({ selectedTripDays: availableDates })}>All days</button>
+        {availableDates.map((date) => (
+          <label key={date}>
+            <input
+              type="checkbox"
+              checked={visibleDates.includes(date)}
+              onChange={(event) => {
+                const next = event.target.checked
+                  ? [...visibleDates, date].filter((item, index, list) => list.indexOf(item) === index).sort()
+                  : visibleDates.filter((item) => item !== date)
+                onChange({ selectedTripDays: next })
+              }}
+            />
+            {dateLabel(date, { weekday: 'short', month: 'short', day: 'numeric' })}
+          </label>
+        ))}
+      </fieldset>
+
+      <div className="trip-workspace">
+        <div className="trip-map" aria-label="Trip locations map">
+          <ActivityMap
+            center={mapCenter}
+            radiusMeters={25_000}
+            distanceUnit="miles"
+            places={mapPlaces}
+            selectedPlaceId={null}
+            demoMode={demo}
+            onSelectPlace={() => undefined}
+            onEnableDemo={() => undefined}
+          />
+        </div>
+        <aside className="trip-itinerary" aria-label="Trip itinerary">
+          {visibleDates.map((date) => {
+            const activities = orderedActivities(plan, date)
+            const dayCost = totals(activities)
+            return (
+              <section className="trip-day-card" key={date}>
+                <h2>{dateLabel(date)}</h2>
+                {activities.length === 0 && <p>No activities in this plan date range.</p>}
+                {activities.map((activity, index) => (
+                  <article className="trip-stop" key={activity.id}>
+                    <div className="trip-stop-heading">
+                      <strong>{index + 1}. {activity.name}</strong>
+                      <span>{clockLabel(activity.startTime, state.timeFormat)}</span>
+                    </div>
+                    <p>{activity.location}</p>
+                    {activity.coordinates
+                      ? <small>{activity.coordinates.latitude.toFixed(4)}, {activity.coordinates.longitude.toFixed(4)} · confirmed location</small>
+                      : <small className="trip-warning">Location not confirmed · routing unavailable</small>}
+                    {activityInstants(activity) === null && <p className="trip-warning">Stored time could not be resolved.</p>}
+                    <div className="trip-stop-controls">
+                      <button type="button" aria-label={`Move ${activity.name} earlier`} disabled={index === 0}
+                        onClick={() => moveStop(date, activity.id, -1)}>Move up</button>
+                      <button type="button" aria-label={`Move ${activity.name} later`} disabled={index === activities.length - 1}
+                        onClick={() => moveStop(date, activity.id, 1)}>Move down</button>
+                    </div>
+                  </article>
+                ))}
+                <p className="trip-day-budget">
+                  Day known cost: {dayCost.unknown ? 'Cost unknown' : <DisplayPrice usd={dayCost.usd} />}
+                  {dayCost.unknown > 0 && ` · ${dayCost.unknown} activities with unknown costs`}
+                </p>
+              </section>
+            )
+          })}
+          <p className="trip-total">Trip known cost: <DisplayPrice usd={totals(allVisibleActivities).usd} /></p>
+        </aside>
+      </div>
+
+      <div className="trip-actions">
+        <button type="button" onClick={() => void calculateRoutes()} disabled={routeLoading}>
+          {routeLoading ? 'Calculating route…' : 'Calculate route'}
+        </button>
+        <button type="button" onClick={() => void requestSuggestion()}>Suggest route order</button>
+        {suggestion && <button type="button" onClick={applySuggestion}>Apply suggested order</button>}
+      </div>
+      <p className="trip-route-status" role="status">
+        {routeLoading
+          ? 'Loading route data…'
+          : routeError
+            ? routeError
+            : route
+              ? `Route estimate · ${formatDistance(route.totalDistanceMeters)} · ${formatDuration(route.totalDurationSeconds)} · ${route.legs.length} calculated legs${route.unavailableLegs?.length ? ` · ${route.unavailableLegs.length} unavailable legs` : ''}`
+              : suggestionMessage || ''}
+      </p>
+
+      <div className="trip-calendar-actions">
+        <button type="button" onClick={saveCalendar}>Save selected plan to Google Calendar</button>
+        <button type="button" onClick={downloadIcs}>Download .ics file</button>
+        {calendarMessage && <p role="status">{calendarMessage}</p>}
+        {Object.entries(plan.calendarEvents).filter(([, mapping]) =>
+          mapping.syncStatus === 'decision-required' ||
+          mapping.syncStatus === 'deletion-failed')
+          .map(([activityId, mapping]) => (
+            <div className="trip-calendar-decision" key={activityId}>
+              <strong>Calendar event needs a decision</strong>
+              <span>{mapping.syncStatus === 'deletion-failed' ? 'Deletion failed; retry or keep it outside the plan.' : 'This activity is no longer scheduled.'}</span>
+              <button type="button" onClick={() => keepRemovedEvent(activityId)}>Keep in Google Calendar</button>
+              <button type="button" onClick={() => void deleteRemovedEvent(activityId)}>Confirm delete</button>
+            </div>
+          ))}
+      </div>
+    </section>
+  )
+}
+
+function orderedActivities(plan: Plan, date: string) {
+  const activities = plan.scheduledActivities.filter((activity) => activity.date === date)
+  const order = plan.routeOrderByDate[date] ?? []
+  return [...activities].sort((a, b) => {
+    const rankA = order.indexOf(a.id)
+    const rankB = order.indexOf(b.id)
+    return (rankA < 0 ? Number.MAX_SAFE_INTEGER : rankA) -
+      (rankB < 0 ? Number.MAX_SAFE_INTEGER : rankB) || a.startTime.localeCompare(b.startTime)
+  })
+}
+
+function routeStops(plan: Plan, date: string) {
+  return orderedActivities(plan, date)
+    .filter((activity) => activity.coordinates)
+    .map((activity) => ({
+      id: activity.id,
+      coordinates: activity.coordinates!,
+    }))
+}
+
+function formatDistance(meters: number) {
+  return `${(meters / 1609.344).toFixed(1)} miles`
+}
+
+function formatDuration(seconds: number) {
+  const minutes = Math.round(seconds / 60)
+  return `${minutes} minutes`
+}

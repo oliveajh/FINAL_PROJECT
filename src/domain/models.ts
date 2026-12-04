@@ -69,6 +69,7 @@ export interface RouteResult {
   legs: RouteLeg[]
   totalDistanceMeters: number
   totalDurationSeconds: number
+  unavailableLegs?: Array<{ fromStopId: string; toStopId: string }>
 }
 
 export interface DateRange {
