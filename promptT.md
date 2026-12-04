@@ -75,4 +75,7 @@
 - Asked: Verify that map search works.
 - Changed: Tested the Demo Explore location search, activity search, result pin synchronization, and activity details.
 - Worked: Searching for `Provo, Utah` updated the map to a 10-mile radius, searching for `museum` returned one Museum of Art result, the matching pin was numbered 1, and selecting the pin opened synchronized place details.
+- Asked: Open the web app.
+- Changed: Confirmed `main` was current and opened the app in a new browser page.
+- Worked: The app opened successfully at `http://127.0.0.1:5173/`. No calculations changed.
 *** End of File
