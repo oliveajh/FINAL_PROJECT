@@ -71,4 +71,8 @@
 - Asked: Identify what is still running.
 - Changed: Checked active PowerShell sessions and the shared browser page, then added this prompt log entry.
 - Worked: Only the Vite development server in shell `70` is running; completed Git and verification shells have exited.
+
+- Asked: Verify that map search works.
+- Changed: Tested the Demo Explore location search, activity search, result pin synchronization, and activity details.
+- Worked: Searching for `Provo, Utah` updated the map to a 10-mile radius, searching for `museum` returned one Museum of Art result, the matching pin was numbered 1, and selecting the pin opened synchronized place details.
 *** End of File
