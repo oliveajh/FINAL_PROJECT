@@ -55,3 +55,15 @@
 - Asked: Pull the latest repository changes.
 - Changed: Added this prompt log entry after reviewing the project specification.
 - Worked: The pull succeeded; `main` fast-forwarded to `70a1065` and matches `origin/main`.
+
+- Asked: Begin Phase 4 implementation for Trip routing and Google Calendar integration.
+- Changed: Reviewed the required project documents and baseline, then added the Trip workspace, Demo and live routing providers, route controls and reordering, Google Calendar integration scaffolding, `.ics` export, four Phase 4 tests, and `PHASE_4_HANDOFF.md`.
+- Worked: The complete suite passed 20 of 20 tests, along with TypeScript, lint, production build, and whitespace checks. Chrome smoke testing confirmed the Demo Trip workspace and `.ics` download. Live Google routing and Calendar services remain unverified.
+
+- Asked: Open the web app and explain how to open it in future sessions.
+- Changed: Pulled `main`, started the Vite server on `127.0.0.1:5173`, and opened the app in the browser. Added this prompt log entry.
+- Worked: The server responded with HTTP 200 and the app opened successfully. No calculations changed.
+
+- Asked: Correct the prompt-log attribution so the launch request is recorded in the `trumandn` prompt file.
+- Changed: Removed the Phase 4 and web-launch attribution entries from `promptH.md` and recorded them in `promptT.md`.
+- Worked: The attribution correction is complete.
