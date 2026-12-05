@@ -147,3 +147,9 @@
 - Asked: “okay. let me know whe you are finished” after I found the live page still serving source HTML.
 - Changed: Triggering a fresh Pages build after the repository's Pages source was switched to GitHub Actions; the earlier successful workflow ran before that switch.
 - Worked: Pending fresh Actions deployment and live asset-path verification.
+
+## 2026-12-04
+- Prompting GitHub user: oliveajh (inferred from the active promptO.md context).
+- Asked: “okay so we should add that so it runs correctly” referring to the Google Maps API key needed for live location search.
+- Changed: Updated the GitHub Pages workflow to pass the restricted Maps API key and optional Map ID from GitHub repository secrets into the Vite production build. No credential was added to the repository.
+- Worked: Production build, lint, and all 24 existing Node tests passed. Workflow is ready to use after the repository secrets are configured; without a key, the live location message remains expected and Demo mode works.
