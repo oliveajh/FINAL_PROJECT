@@ -9,8 +9,8 @@ Help someone find activities near a location, save interesting places, and plan 
 - Implementation type: a client-side web application with an optional stateless serverless proxy only for approved supplier-price and currency-rate APIs that require protected credentials. User accounts and plan storage remain entirely client-side.
 - Primary build target: desktop web, with the responsive mobile behavior defined below.
 - Persistence: browser local storage only. There are no user accounts or server-shared plans.
-- APIs: Google Places, Google Routes, Google Maps, Google Calendar OAuth, Open-Meteo, authorized activity-price providers, and a currency-rate source for USD comparisons and international display conversions.
-- API credentials: Browser-exposed keys must be restricted to approved origins and APIs. Supplier and currency API secrets must remain in the serverless proxy and must never be exposed in the browser or logs.
+- APIs: OpenStreetMap-based Photon geocoding, Overpass place search, OpenStreetMap map tiles, OSRM public routing, optional Google Calendar OAuth, Open-Meteo, authorized activity-price providers, and a currency-rate source for USD comparisons and international display conversions.
+- API credentials: Core map, geocoding, nearby search, and driving-route requests do not require API keys. Public service usage limits apply. Supplier and currency API secrets must remain in the serverless proxy and must never be exposed in the browser or logs.
 - Framework, map rendering library, and route UI may be selected by the implementer, but all required behavior in this document must be preserved.
 - Use US customary units by default: miles for distance, Fahrenheit for temperature, miles per hour for wind, inches for precipitation, and US dollars for budgets and price filters. Offer metric display for measurements as an option; keep budgets and price filters in USD.
 - Supported browsers: current Chrome, Edge, Firefox, and Safari.
@@ -138,7 +138,7 @@ The browser stores versioned JSON under local storage. The implementer may use o
 | Opening-hours time range | Optional start and end times in the activity's local time; end must follow start | Blank | Two time controls in the Opening date group, shown when the date filter is enabled |
 | Sort by | Closest, highest rated, lowest price level, or lowest exact ticket price | Closest | Compact dropdown |
 
-The user can save the current location, activity search, radius, date, opening-hours time range, and filters as a named **Saved Search**. Selecting a saved search restores those settings and runs the search again.
+The user can save the current location, activity search, radius, date, opening-hours time range, and filters as a named **Saved Search**. Selecting a saved search restores those settings and runs the search again, clearing any stale location-lookup error.
 
 ### Activity Details and Saved Lists
 
@@ -172,6 +172,8 @@ Each activity can have an optional user-entered total activity cost estimate, du
 
 The user can create, rename, duplicate, and delete plans. Each plan has its own scheduled activities, route order, and traveler party. Ticket categories and required ages come from the selected provider; default to one adult when supported.
 
+Each scheduled activity exposes a **Remove from plan** control on its calendar card. Confirming removes that scheduled activity from the plan and its route order while keeping its saved activity available on the Saved page.
+
 The maximum-price slider filters against the USD equivalent of an exact per-person offer for the provider’s standard adult ticket when available. Starting prices and offers without an exact quote are treated as unknown for this filter and follow the unknown-price setting. If a place has multiple exact offers, it remains in results when at least one qualifying offer is at or below the slider value.
 
 The plan start date and trip length define the date range displayed in the Trip tab. Changing that range does not change scheduled activity dates or times. Activities remain unchanged in the Plan calendar; the Trip tab shows only activities within the selected plan date range.
@@ -201,7 +203,7 @@ Convert the user’s radius into meters for the map and places search:
 
 Validate the typed radius before starting a search. Accept the upper limit in either unit, reject values above it with a unit-labeled message, and preserve the last valid radius when an entry is rejected. Switching units preserves the physical distance.
 
-Google Places Nearby Search limits each request to a radius of 50,000 meters. For larger searches, use provider-supported queries across the requested area, deduplicate by provider place ID, and apply the selected radius around the original search location to the combined results. If request limits or errors leave part of the area unsearched, tell the user that coverage is partial. Keep the selected radius visible on the map.
+OpenStreetMap place search currently queries a maximum radius of 50,000 meters per request. Larger selected radii return results for that covered area and must be labeled as partial coverage. Deduplicate by OpenStreetMap element ID and apply the selected radius around the original search location. Keep the selected radius visible on the map.
 
 Calculate the straight-line distance between the selected search location and an activity using the Haversine formula:
 
@@ -395,7 +397,7 @@ The **Explore** tab opens with location and weather controls in the left sidebar
 
 On desktop, hovering over an activity marker or result shows a short preview. Clicking it opens the full details and save controls. On a phone, tapping an activity opens its details.
 
-Use clear labels for rating sources. Do not combine ratings from different websites into a single score. The first version uses Google Places ratings only. Tripadvisor, Expedia, Priceline, and other suppliers may provide activity offers only through approved APIs and with required attribution; do not imply any provider is included unless integrated. Never scrape review websites.
+Use clear labels for rating sources. Do not combine ratings from different websites into a single score. OpenStreetMap does not provide a comparable rating field, so no place ratings are shown for OSM results. Tripadvisor, Expedia, Priceline, and other suppliers may provide activity offers only through approved APIs and with required attribution; do not imply any provider is included unless integrated. Never scrape review websites.
 
 Store saved searches, lists, plans, and calendar entries in the browser so they remain after a refresh. Store Google Calendar event IDs to prevent duplicate events when a plan is saved again.
 
@@ -555,7 +557,7 @@ Inputs:
 
 | Output | Expected result | Actual result |
 |---|---:|---|
-| Radius sent to the places search | 16,093.44 meters | The conversion used for live searches calculates 16,093.44 meters; a live request was not run because no Google Maps key is configured |
+| Radius sent to the places search | 16,093.44 meters | Radius conversion calculates 16,093.44 meters; a live request was not run |
 | Activity A | Shown | Pass: the 5-mile demo activity appears |
 | Activity B | Shown | Pass: the 9.9-mile demo activity appears |
 | Activity C | Hidden | Pass: the 10.1-mile demo activity is hidden at a 10-mile radius |
@@ -829,6 +831,7 @@ In Demo mode, search Provo, Utah, open Filter and Sort, and search for "museum".
 | Activity search | Museum of Art appears for "museum"; changing the search text updates local demo matches; an empty search is allowed and shows nearby places | Pass: "museum" showed Museum of Art, changing to "hiking" removed it, and clearing the search showed nearby places |
 | Opening-hours range | A 09:00–17:00 range includes the museum; a 09:00–19:00 range excludes it; incomplete or reversed times block search and saving | Pass: 09:00–17:00 included it, 09:00–19:00 excluded it, and incomplete/reversed times disabled both actions |
 | Saved search | Restoring the saved search restores activity search text and opening-hours settings | Pass: "museum", 09:00 start, and 17:00 end restored |
+| Restore after location error | A valid saved search clears an earlier location lookup error and runs at its saved location | Pass: after an unrecognized location showed an error, restoring Provo weekend cleared it and displayed the Demo map and results |
 | Phone/computer modes | The bottom-right control switches modes and indicates the active layout; phone mode fits a phone-width viewport without horizontal overflow | Pass: switcher changed modes; at a 375-pixel viewport, phone layout and document were both 375 pixels wide |
 | Sort control | Sort by remains readable and compact within Filter and Sort | Pass: control width measured at 272 pixels (17 rem) |
 
@@ -879,6 +882,16 @@ In Demo mode, open Filter and Sort, enable **Open on selected date**, and inspec
 | Map scroll behavior | Scrolling the Explore page moves the map upward with the page instead of keeping it fixed | Pass: the map wrapper computed to static positioning and moved upward by 500 pixels when the page scrolled 500 pixels |
 | Saved searches position | Saved searches appear in the sidebar directly below the Start with a place section | Pass: the sidebar children placed the saved-search panel immediately after the location and weather panel |
 
+### Case 26: Scheduled Activity Removal
+
+In Demo mode, remove a scheduled activity from the Plan calendar. Check cancellation, confirmation, and whether its saved copy remains available.
+
+| Check | Expected result | Actual result |
+|---|---|---|
+| Remove control | Each scheduled activity shows a direct **Remove from plan** control without opening Details | Pass: every scheduled card displayed an accessible Remove from plan button |
+| Cancel removal | Canceling the confirmation leaves the scheduled activity unchanged | Pass: dismissing the confirmation left the scheduled-event count unchanged |
+| Confirm removal | Confirming removes that scheduled occurrence from the plan and route order but leaves its saved activity available | Pass: confirming removed one scheduled occurrence from the Plan calendar; saved-activity records are not modified by the removal handler |
+
 ## Out of scope
 
 - Booking activities, hotels, flights, or transportation
@@ -895,11 +908,10 @@ In Demo mode, open Filter and Sort, enable **Open on selected date**, and inspec
 
 ### API references
 
-- Google Places Nearby Search: https://developers.google.com/maps/documentation/places/web-service/nearby-search
-- Google Places fields and ratings: https://developers.google.com/maps/documentation/places/web-service/data-fields
-- Google Places attribution policies: https://developers.google.com/maps/documentation/places/web-service/policies
-- Google Routes travel modes: https://developers.google.com/maps/documentation/routes/route-opt
-- Google Routes waypoint optimization: https://developers.google.com/maps/documentation/routes/opt-way
+- Photon geocoder: https://github.com/komoot/photon
+- OpenStreetMap tile policy: https://operations.osmfoundation.org/policies/tiles/
+- Overpass API: https://wiki.openstreetmap.org/wiki/Overpass_API
+- OSRM API: https://project-osrm.org/docs/v5.24.0/api/
 - Open-Meteo Forecast API: https://open-meteo.com/en/docs
 - Tripadvisor Terra platform: https://docs.terra.tripadvisor.com/docs/overview
 - Expedia Rapid Activities API: https://developers.expediagroup.com/rapid/activities

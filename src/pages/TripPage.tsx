@@ -5,9 +5,7 @@ import type { AppState, Plan, TravelMode } from '../domain/models'
 import type { ExploreResult } from '../domain/explore'
 import { activityInstants, clockLabel, dateLabel, shiftDate, totals } from '../domain/planning'
 import { createIcs } from '../domain/calendar'
-import { DemoRouteProvider, UnavailableRouteProvider } from '../services/routing'
-import { GoogleRouteProvider } from '../services/google-routing'
-import { isGoogleMapsConfigured } from '../services/google-maps'
+import { DemoRouteProvider, OpenStreetMapRouteProvider } from '../services/routing'
 import { GoogleCalendarProvider } from '../services/google-calendar'
 import type { RouteResult } from '../domain/models'
 
@@ -61,11 +59,7 @@ export function TripPage({ state, demo, onChange, onViewPlan }: Props) {
   const allVisibleActivities = visibleDates.flatMap((date) =>
     orderedActivities(plan, date),
   )
-  const routeProvider = demo
-    ? new DemoRouteProvider()
-    : isGoogleMapsConfigured
-      ? new GoogleRouteProvider()
-      : new UnavailableRouteProvider()
+  const routeProvider = demo ? new DemoRouteProvider() : new OpenStreetMapRouteProvider()
   const mapPlaces: ExploreResult[] = allVisibleActivities
     .filter((activity) => activity.coordinates)
     .map((activity) => ({

@@ -3,7 +3,7 @@ import type { ProviderOffer, SavedActivity, ScheduledActivity, SearchLocation } 
 import { applicable, isIanaTimeZone, localOccurrences, quoteUsd, ticketKey } from '../domain/planning'
 import { replacementQuote } from '../domain/quotes'
 import { searchDemoLocations } from '../demo/demo-data'
-import { geocodeLocation, isGoogleMapsConfigured } from '../services/google-maps'
+import { geocodeLocation } from '../services/openstreetmap'
 import { pricingConfigured, refreshActivityOffers } from '../services/pricing'
 import { DisplayPrice } from './DisplayPrice'
 import { money } from './currency-context'
@@ -169,8 +169,8 @@ export function ActivityEditor({ initial, place, demo, onClose, onSave }: {
             setLocationText(event.target.value)
           }} /></label>
           {(locationChanged || (!draft.coordinates && locationText.trim())) && <div className="plan-actions">
-            {(demo || isGoogleMapsConfigured) && <button type="button" disabled={locating || !locationText.trim()}
-              onClick={() => void findLocation()}>{locating ? 'Finding…' : 'Find location'}</button>}
+            <button type="button" disabled={locating || !locationText.trim()}
+              onClick={() => void findLocation()}>{locating ? 'Finding…' : 'Find location'}</button>
             {locationChanged && <button type="button" disabled={!locationText.trim()}
               onClick={() => confirmLocation(locationText)}>Keep without coordinates</button>}
           </div>}

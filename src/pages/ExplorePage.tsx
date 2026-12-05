@@ -23,7 +23,7 @@ import { ActivityMap } from '../components/ActivityMap'
 import { DisplayPrice } from '../components/DisplayPrice'
 import { QuoteDetails } from '../components/ActivityEditor'
 import { WeatherPanel } from '../components/WeatherPanel'
-import { geocodeLocation, isGoogleMapsConfigured, searchGooglePlaces } from '../services/google-maps'
+import { geocodeLocation, searchOpenStreetMap } from '../services/openstreetmap'
 import { loadWeatherForecast } from '../services/open-meteo'
 import type { PlaceSearchResult } from '../services/contracts'
 
@@ -192,6 +192,8 @@ export function ExplorePage({
       return
     }
 
+    setLocationError(null)
+    setLocationMatches([])
     setLocation(activeLocation)
     setLocationQuery(activeLocation.label)
     setFilters(activeFilters)
@@ -205,11 +207,8 @@ export function ExplorePage({
         setPlaces(DEMO_PLACES[activeLocation.label] ?? [])
         setCoveragePartial(false)
       } else {
-        if (!isGoogleMapsConfigured) {
-          throw new Error('Google Maps needs a restricted API key. Turn on Demo mode to explore without credentials.')
-        }
         const searchText = activeFilters.activitySearchText.trim()
-        const response = await searchGooglePlaces({
+        const response = await searchOpenStreetMap({
           center: activeLocation,
           radiusMeters: radiusToMeters(activeFilters.radius, activeFilters.distanceUnit),
           activityQuery: searchText || undefined,
@@ -250,14 +249,10 @@ export function ExplorePage({
     try {
       const matches = demoMode
         ? searchDemoLocations(query)
-        : isGoogleMapsConfigured
-          ? await geocodeLocation(query)
-          : []
+        : await geocodeLocation(query)
 
       if (matches.length === 0) {
-        setLocationError(demoMode || isGoogleMapsConfigured
-          ? 'Location not found. Your previous location has not changed.'
-          : 'Live location search needs a restricted Google Maps API key. Try offline Demo mode.')
+        setLocationError('Location not found. Your previous location has not changed.')
         return
       }
       if (matches.length > 1) {

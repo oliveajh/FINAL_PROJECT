@@ -159,3 +159,9 @@
 - Asked: “still not working, is there another way to do this that is easier?”
 - Changed: Made the app start in Demo mode whenever no Google Maps API key is built in, including when browser storage contains an earlier live-mode preference. The visible mode switch still allows users to try live mode.
 - Worked: Production build, lint, and all 24 existing Node tests passed. Pushing to publish the no-key Demo startup.
+
+## 2026-12-04
+- Prompting GitHub user: oliveajh (inferred from the active promptO.md context).
+- Asked: “okay lets make all thsoe replacements” to remove Google Maps/Places/Routes and make real search work without Demo mode.
+- Changed: Replaced Google location lookup with Photon, nearby activity lookup with OpenStreetMap Overpass, map display with an attributed OSM embed, and driving route requests with OSRM. Restored normal non-Demo startup, removed Google Maps key wiring and its loader dependency, and updated README/spec references. Google Calendar remains separate and optional.
+- Worked: Production build, lint, all 24 existing tests, and diff checks passed. Photon and OSRM live smoke checks responded; Overpass primary was at capacity and the alternate endpoint returned a server-side database error during smoke checks, so live place search availability remains dependent on those public services recovering. Pushing the fallback integration for deployment.

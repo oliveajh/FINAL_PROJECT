@@ -28,9 +28,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Validate app
-        env:
-          VITE_GOOGLE_MAPS_API_KEY: ${{ secrets.VITE_GOOGLE_MAPS_API_KEY }}
-          VITE_GOOGLE_MAPS_MAP_ID: ${{ secrets.VITE_GOOGLE_MAPS_MAP_ID }}
         run: npm run build
       - name: Configure Pages
         uses: actions/configure-pages@v5
