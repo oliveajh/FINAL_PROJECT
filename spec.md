@@ -140,6 +140,8 @@ The browser stores versioned JSON under local storage. The implementer may use o
 
 The user can save the current location, activity search, radius, date, opening-hours time range, and filters as a named **Saved Search**. Selecting a saved search restores those settings and runs the search again, clearing any stale location-lookup error.
 
+After a live search, when additional matching places are found just outside the selected radius, show a suggestion box to the left of the activity list. State the number of additional places and the proposed radius increase. Expanding the radius updates the selected radius and reruns the search. Do not show the suggestion when no additional places are available or the provider coverage limit prevents expansion.
+
 ### Activity Details and Saved Lists
 
 Provide a display currency selector searchable by currency name or ISO currency code. Offer every currency supported by the configured rate source. Keep the selected currency across tabs and reloads. When the selected currency differs from USD, show converted estimates alongside original quotes and USD equivalents, and show the selected currency equivalent beside USD costs, totals, budgets, and price limits wherever those amounts appear. Budget and price-filter inputs and comparisons use USD.

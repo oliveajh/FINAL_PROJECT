@@ -189,3 +189,9 @@
 - Asked: “lets make it so when you search the loaction, automatically activities come up on the map”
 - Changed: Replaced the static OSM embed with an interactive Leaflet map using OpenStreetMap tiles. Nearby activity results now appear as numbered, clickable markers; selecting a map result opens its marker popup. Removed Demo prompts from this map flow.
 - Worked: Production build, lint, all 27 Node tests, and diff checks passed. Pushing the interactive map update.
+
+## 2026-12-04
+- Prompting GitHub user: oliveajh (inferred from the active promptO.md context).
+- Asked: Add a box beside the activity list that explains how many more activities a radius increase would find.
+- Changed: Live searches now fetch a small extra band beyond the selected radius. When that band contains additional matching results, a box appears to the left of the list with the added count and radius increase; its button expands the selected radius and reruns the search. Added the behavior to spec.md.
+- Worked: Production build, lint, all 27 Node tests, and diff checks passed. Pushing the radius suggestion.

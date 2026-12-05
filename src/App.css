@@ -895,6 +895,13 @@ button:disabled {
   align-items: end;
 }
 
+.activity-results-layout { display: grid; grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.activity-results-layout:not(:has(.radius-expansion-card)) { grid-template-columns: minmax(0, 1fr); }
+.radius-expansion-card { position: sticky; top: 1rem; padding: 1rem; border: 1px solid var(--color-border); border-radius: .55rem; background: #f8f3e7; }
+.radius-expansion-card h3 { margin: .25rem 0 .5rem; }
+.radius-expansion-card p { margin: .4rem 0 .8rem; }
+.radius-expansion-card .secondary-button { width: 100%; }
+
 .activity-result-card {
   display: flex;
   align-items: center;
@@ -1495,6 +1502,8 @@ button:disabled {
 }
 
 @media (max-width: 640px) {
+  .activity-results-layout { grid-template-columns: minmax(0, 1fr); }
+  .radius-expansion-card { position: static; }
   .header-actions {
     gap: 0.5rem;
   }

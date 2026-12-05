@@ -12,6 +12,7 @@ import {
   filterAndSortPlaces,
   isValidRadius,
   isValidTimeRange,
+  milesToMeters,
   metersToKilometers,
   metersToMiles,
   radiusToMeters,
@@ -107,6 +108,12 @@ export function ExplorePage({
   const [chosenListIds, setChosenListIds] = useState<string[]>([])
   const [newListName, setNewListName] = useState('')
   const restoredSearchId = useRef<string | null>(null)
+  const radiusMeters = radiusToMeters(filters.radius, filters.distanceUnit)
+  const expansionMeters = Math.min(milesToMeters(5), 50_000 - radiusMeters)
+  const expandedRadiusMeters = radiusMeters + Math.max(0, expansionMeters)
+  const expandedRadius = filters.distanceUnit === 'miles'
+    ? metersToMiles(expandedRadiusMeters)
+    : metersToKilometers(expandedRadiusMeters)
 
   useEffect(() => {
     if (!filtersOpen) {
@@ -134,9 +141,14 @@ export function ExplorePage({
       : { ...filters, activitySearchText: '' }
     return filterAndSortPlaces(places, location, resultFilters)
   }, [demoMode, filters, location, places])
+  const additionalPlaces = useMemo(() => {
+    if (!location || demoMode || !hasSearched || expansionMeters < 100) return []
+    const expandedFilters = { ...filters, radius: expandedRadius }
+    return filterAndSortPlaces(places, location, expandedFilters)
+      .filter((place) => place.distanceMeters > radiusMeters)
+  }, [demoMode, expansionMeters, expandedRadius, filters, hasSearched, location, places, radiusMeters])
   const selectedPlace = filteredPlaces.find((place) => place.providerPlaceId === selectedPlaceId) ?? null
   const providerNames = [...new Set(places.flatMap((place) => place.providerOffers.map((offer) => offer.providerName)))]
-  const radiusMeters = radiusToMeters(filters.radius, filters.distanceUnit)
   const openingTimeError =
     filters.openOnDate && !isValidTimeRange(filters.openFromTime, filters.openUntilTime)
       ? 'Enter both times and choose an end time after the start time.'
@@ -168,11 +180,11 @@ export function ExplorePage({
     }
   }, [demoMode])
 
-  const runSearch = useCallback(async (savedSearch?: SavedSearch, selectedLocation?: SearchLocation) => {
+  const runSearch = useCallback(async (savedSearch?: SavedSearch, selectedLocation?: SearchLocation, selectedFilters?: SearchFilters) => {
     const activeLocation = selectedLocation ?? (savedSearch
       ? { ...savedSearch.coordinates, label: savedSearch.locationText }
       : location)
-    const activeFilters = savedSearch ? filtersFromSavedSearch(savedSearch) : filters
+    const activeFilters = selectedFilters ?? (savedSearch ? filtersFromSavedSearch(savedSearch) : filters)
     if (!activeLocation) {
       setSearchError('Choose a location before searching for activities.')
       return
@@ -208,7 +220,7 @@ export function ExplorePage({
         const searchText = activeFilters.activitySearchText.trim()
         const response = await searchOpenStreetMap({
           center: activeLocation,
-          radiusMeters: radiusToMeters(activeFilters.radius, activeFilters.distanceUnit),
+          radiusMeters: Math.min(radiusToMeters(activeFilters.radius, activeFilters.distanceUnit) + milesToMeters(5), 50_000),
           activityQuery: searchText || undefined,
           openOnDate: activeFilters.openOnDate ?? undefined,
         })
@@ -587,7 +599,20 @@ export function ExplorePage({
                 <p>Try changing the activity search or other filters.</p>
               </div>
             )}
-            <ul className="activity-result-list">
+            <div className="activity-results-layout">
+              {additionalPlaces.length > 0 && (
+                <aside className="radius-expansion-card" aria-label="More places nearby">
+                  <p className="eyebrow">MORE NEARBY</p>
+                  <h3>{additionalPlaces.length} more places</h3>
+                  <p>Expand your search by {formatDistance(expansionMeters, filters.distanceUnit)} to include them.</p>
+                  <button className="secondary-button" disabled={isSearching} onClick={() => {
+                    const nextFilters = { ...filters, radius: expandedRadius }
+                    setRadiusError(null)
+                    void runSearch(undefined, location ?? undefined, nextFilters)
+                  }} type="button">Expand radius</button>
+                </aside>
+              )}
+              <ul className="activity-result-list">
               {filteredPlaces.map((place, index) => (
                 <li key={place.providerPlaceId}>
                   <article className={`activity-result-card${selectedPlaceId === place.providerPlaceId ? ' is-selected' : ''}`}>
@@ -622,7 +647,8 @@ export function ExplorePage({
                   </article>
                 </li>
               ))}
-            </ul>
+              </ul>
+            </div>
 
             {selectedPlace && (
               <section className="activity-detail-panel" aria-labelledby="activity-detail-heading">
