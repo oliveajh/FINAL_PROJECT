@@ -901,6 +901,7 @@ button:disabled {
 .radius-expansion-card h3 { margin: .25rem 0 .5rem; }
 .radius-expansion-card p { margin: .4rem 0 .8rem; }
 .radius-expansion-card .secondary-button { width: 100%; }
+.activity-result-list > li { min-width: 0; }
 
 .activity-result-card {
   display: flex;
@@ -996,7 +997,7 @@ button:disabled {
 }
 
 .activity-detail-panel {
-  margin-top: 1rem;
+  margin: 0.45rem 0 0;
   padding: 1rem;
 }
 
@@ -1064,6 +1065,7 @@ button:disabled {
   height: min(68vh, 46rem);
   min-height: 28rem;
 }
+.explore-mobile-view-controls { display: none; }
 .osm-activity-marker { background: transparent; border: 0; }
 .osm-activity-marker span { display: grid; width: 28px; height: 28px; place-items: center; border: 2px solid #fff; border-radius: 50%; background: #be6243; color: #fff; font-weight: 800; box-shadow: 0 1px 5px #17232c80; }
 .osm-activity-marker.is-selected span { background: #28333d; transform: scale(1.15); }
@@ -1499,6 +1501,26 @@ button:disabled {
     height: 50vh;
     min-height: 22rem;
   }
+
+  .app-shell.layout-mode-computer {
+    min-width: 0;
+  }
+
+  .app-shell.layout-mode-computer .explore-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-shell.layout-mode-computer .map-column {
+    position: static;
+    grid-row: 1;
+  }
+
+  .app-shell.layout-mode-computer .demo-map-frame,
+  .app-shell.layout-mode-computer .google-map-frame,
+  .app-shell.layout-mode-computer .openstreetmap-map {
+    height: 35vh;
+    min-height: 14rem;
+  }
 }
 
 @media (max-width: 640px) {
@@ -1533,7 +1555,40 @@ button:disabled {
   .google-map-frame,
   .demo-map-frame,
   .openstreetmap-map {
-    min-height: 18rem;
+    height: 32vh;
+    min-height: 13rem;
+  }
+
+  .explore-mobile-view-controls {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 0.55rem;
+  }
+
+  .explore-mobile-view-controls button {
+    flex: 1;
+    min-height: 2.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.35rem;
+    background: var(--color-card);
+    color: var(--color-ink);
+    font: inherit;
+    font-weight: 700;
+  }
+
+  .explore-mobile-view-controls button[aria-pressed='true'] {
+    border-color: var(--color-terracotta);
+    background: #f5e8dc;
+  }
+
+  .map-column.is-list-view .map-display {
+    display: none;
+  }
+
+  .google-map-frame,
+  .demo-map-frame,
+  .openstreetmap-map {
+    min-height: 13rem;
   }
 
   .location-input-row {
@@ -1667,8 +1722,8 @@ button:disabled {
 .app-shell.layout-mode-phone .demo-map-frame,
 .app-shell.layout-mode-phone .google-map-frame,
 .app-shell.layout-mode-phone .openstreetmap-map {
-  height: 50vh;
-  min-height: 18rem;
+  height: 32vh;
+  min-height: 13rem;
 }
 
 .app-shell.layout-mode-phone .explore-toolbar {
@@ -1697,13 +1752,9 @@ button:disabled {
 }
 
 @media (max-width: 980px) {
-  .app-shell.layout-mode-computer {
-    min-width: 980px;
-  }
-
   .app-shell.layout-mode-computer .explore-layout {
-    grid-template-columns: minmax(20rem, 27rem) minmax(0, 1fr);
-    gap: 1.75rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
   }
 
   .app-shell.layout-mode-computer .map-column {
@@ -1714,8 +1765,8 @@ button:disabled {
   .app-shell.layout-mode-computer .demo-map-frame,
   .app-shell.layout-mode-computer .google-map-frame,
   .app-shell.layout-mode-computer .openstreetmap-map {
-    height: min(68vh, 42rem);
-    min-height: 28rem;
+    height: 32vh;
+    min-height: 13rem;
   }
 }
 
@@ -1731,30 +1782,33 @@ button:disabled {
   }
 
   .app-shell.layout-mode-computer .brand-tagline {
-    display: initial;
+    display: none;
   }
 
   .app-shell.layout-mode-computer .local-first-badge {
-    max-width: none;
-    font-size: 0.8rem;
+    max-width: 5.8rem;
+    font-size: 0.68rem;
   }
 
   .app-shell.layout-mode-computer .main-navigation {
-    position: static;
-    justify-content: flex-start;
-    gap: 0.35rem;
-    padding-top: 1rem;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    justify-content: space-between;
+    gap: 0;
+    padding-top: 0.5rem;
+    background: var(--color-paper);
   }
 
   .app-shell.layout-mode-computer .navigation-button {
-    flex: 0 0 auto;
-    padding: 0.8rem 1rem 0.95rem;
-    font-size: 0.9rem;
+    flex: 1;
+    padding: 0.75rem 0.25rem 0.85rem;
+    font-size: 0.82rem;
   }
 
   .app-shell.layout-mode-computer .page-container {
-    padding-top: clamp(3rem, 8vw, 6.5rem);
-    padding-bottom: 5rem;
+    padding-top: 3rem;
+    padding-bottom: 2rem;
   }
 
   .app-shell.layout-mode-computer .filter-panel {
@@ -1783,8 +1837,8 @@ button:disabled {
 }
 
 .explore-page-introduction h1 {
-  font-size: clamp(2.2rem, 4.8vw, 4.25rem);
-  white-space: nowrap;
+  font-size: clamp(1.7rem, 4.8vw, 4.25rem);
+  overflow-wrap: anywhere;
 }
 
 .explore-page-introduction .page-description {
@@ -1829,7 +1883,7 @@ button:disabled {
   }
 
   .app-shell.layout-mode-phone .explore-page-introduction h1 {
-    font-size: clamp(1rem, 4.8vw, 1.4rem);
+    font-size: clamp(1.35rem, 6.5vw, 2rem);
   }
 
   .app-shell.layout-mode-phone .explore-page-introduction .page-description {
@@ -1856,6 +1910,35 @@ button:disabled {
   font-size: .875rem;
   font-weight: 700;
   min-width: 0;
+}
+
+.currency-search-results {
+  display: grid;
+  flex: 0 1 14rem;
+  gap: 0.25rem;
+  max-height: 12rem;
+  overflow: auto;
+  padding: 0.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.4rem;
+  background: var(--color-card);
+}
+
+.currency-search-results button {
+  min-height: 2.5rem;
+  padding: 0.45rem 0.6rem;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--color-ink);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.currency-search-results button:hover,
+.currency-search-results button[aria-selected='true'] {
+  background: #f5e8dc;
 }
 
 .currency-controls :is(input, select),
@@ -1979,6 +2062,17 @@ button:disabled {
   color: var(--color-ink);
 }
 
+.trip-toolbar label.trip-return {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.trip-toolbar label.trip-return input {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
 .trip-toolbar select,
 .trip-day-controls input,
 .trip-toolbar input {
@@ -2053,6 +2147,15 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
+.trip-stop-heading strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.trip-stop-heading span {
+  flex: 0 0 auto;
+}
+
 .trip-stop-controls {
   display: flex;
   gap: .4rem;
@@ -2113,4 +2216,5 @@ button:disabled {
   .plan-saved-trigger { display: block; justify-self: start; }
   .plan-days { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .currency-controls { justify-content: flex-start; }
+  .trip-calendar-decision { grid-template-columns: minmax(0, 1fr); }
 }

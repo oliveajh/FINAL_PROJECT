@@ -1,8 +1,8 @@
-import { currencyCode, dateTime, finite, isRecord, nonempty, validOffer } from '../domain/validation'
+import { currencyCode, dateTime, finite, isRecord, nonempty, validOffer } from '../domain/validation.ts'
 import type { ProviderOffer } from '../domain/models'
 import type { ActivityOfferRequest, ExchangeRate } from './contracts'
 
-const endpoint = import.meta.env.VITE_PRICING_API_URL?.replace(/\/$/, '')
+const endpoint = import.meta.env?.VITE_PRICING_API_URL?.replace(/\/$/, '')
 
 export interface CurrencyCatalog {
   source: string
@@ -21,6 +21,7 @@ export const demoCurrencies: CurrencyCatalog = {
 
 export const usdCurrency: CurrencyCatalog = { source: '', timestamp: '', currencies: ['USD'], rates: { USD: 1 } }
 export const pricingConfigured = Boolean(endpoint)
+const publicRatesUrl = 'https://open.er-api.com/v6/latest/USD'
 
 async function request(path: string, parameters: URLSearchParams) {
   const response = await fetch(endpoint + path + '?' + parameters)
@@ -29,7 +30,35 @@ async function request(path: string, parameters: URLSearchParams) {
 }
 
 export async function loadCurrencies(): Promise<CurrencyCatalog> {
-  if (!endpoint) return usdCurrency
+  if (!endpoint) {
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 10_000)
+    let response: Response
+    try {
+      response = await fetch(publicRatesUrl, { signal: controller.signal })
+    } catch (error) {
+      if (controller.signal.aborted) throw new Error('Exchange-rate lookup timed out. Try again later.')
+      throw new Error('Exchange rates could not be reached. Check your connection and try again.', { cause: error })
+    } finally {
+      clearTimeout(timeout)
+    }
+    if (!response.ok) throw new Error('Exchange-rate source is unavailable. Try again later.')
+    const value: unknown = await response.json()
+    if (!isRecord(value) || value.result !== 'success' || value.base_code !== 'USD' ||
+      !isRecord(value.rates) || !nonempty(value.time_last_update_utc)) {
+      throw new Error('Exchange-rate source returned an invalid response.')
+    }
+    const rates = Object.fromEntries(Object.entries(value.rates).flatMap(([code, rate]) =>
+      currencyCode(code) && finite(rate) && rate > 0 ? [[code, rate] as const] : []))
+    const timestamp = new Date(value.time_last_update_utc).toISOString()
+    if (!dateTime(timestamp)) throw new Error('Exchange-rate timestamp is invalid.')
+    return {
+      source: 'ExchangeRate-API',
+      timestamp,
+      rates: { USD: 1, ...rates },
+      currencies: [...new Set(['USD', ...Object.keys(rates)])],
+    }
+  }
   const data: unknown = await request('/rates', new URLSearchParams({ base: 'USD' }))
   if (!isRecord(data) || !Array.isArray(data.currencies) || !isRecord(data.rates) ||
     !nonempty(data.source) || !nonempty(data.timestamp) || !dateTime(data.timestamp)) {
@@ -60,4 +89,16 @@ export function displayRate(catalog: CurrencyCatalog, code: string): ExchangeRat
   const units = catalog.rates[code]
   if (!Number.isFinite(units) || units <= 0) return undefined
   return { fromCurrency: 'USD', toCurrency: code, unitsPerUnit: units, source: catalog.source, timestamp: catalog.timestamp }
+}
+
+export function usdToDisplay(amountUsd: number, catalog: CurrencyCatalog, code: string): number | undefined {
+  if (code === 'USD') return amountUsd
+  const rate = displayRate(catalog, code)
+  return rate ? amountUsd * rate.unitsPerUnit : undefined
+}
+
+export function displayToUsd(amount: number, catalog: CurrencyCatalog, code: string): number | undefined {
+  if (code === 'USD') return amount
+  const rate = displayRate(catalog, code)
+  return rate ? amount / rate.unitsPerUnit : undefined
 }

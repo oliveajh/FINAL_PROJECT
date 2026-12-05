@@ -19,7 +19,10 @@ export async function geocodeLocation(query: string): Promise<SearchLocation[]> 
     const label = [properties.name, properties.street, properties.housenumber,
       properties.city ?? properties.locality, properties.state, properties.country]
       .filter((part): part is string => typeof part === 'string' && part.length > 0).join(', ')
-    return label ? [{ label, latitude, longitude }] : []
+    const countryCode = typeof properties.countrycode === 'string'
+      ? properties.countrycode.toUpperCase()
+      : undefined
+    return label ? [{ label, latitude, longitude, countryCode }] : []
   })
 }
 
@@ -33,13 +36,38 @@ export async function searchOpenStreetMap(request: PlaceSearchRequest): Promise<
       .map((tag) => `nwr(around:${Math.round(radius)},${request.center.latitude},${request.center.longitude})[${tag}];`).join('')
   const query = `[out:json][timeout:20];(${selectors});out center tags 100;`
   const endpoint = overpassBase + overpassRegion(request.center) + '/interpreter'
-  const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: new URLSearchParams({ data: query }) })
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 25_000)
+  let response: Response
+  try {
+    response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+      body: new URLSearchParams({ data: query }),
+      signal: controller.signal,
+    })
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error('Nearby place search took too long. Please retry.')
+    }
+    throw new Error('Nearby place search could not connect. Check your connection and retry.', { cause: error })
+  } finally {
+    clearTimeout(timeout)
+  }
   if (response.status === 429 || response.status === 502 || response.status === 503 || response.status === 504) {
     throw new Error('OpenStreetMap place search is temporarily busy. Please try again in a moment.')
   }
   if (!response.ok) throw new Error('Nearby place search returned an error. Please try again.')
-  const data: unknown = await response.json()
+  let data: unknown
+  try {
+    data = await response.json()
+  } catch (error) {
+    throw new Error('Nearby place search returned unreadable data. Please retry.', { cause: error })
+  }
   if (!isOverpassResponse(data)) throw new Error('Nearby place search returned an unexpected response.')
+  if ('remark' in data && typeof data.remark === 'string' && data.remark.trim()) {
+    throw new Error('Nearby place search failed. Please retry.')
+  }
   const places = data.elements.flatMap((element): PlaceSearchResult[] => {
     const coordinates = element.lat !== undefined && element.lon !== undefined
       ? { latitude: element.lat, longitude: element.lon }
@@ -52,6 +80,7 @@ export async function searchOpenStreetMap(request: PlaceSearchRequest): Promise<
     return [{
       providerPlaceId: `osm:${element.type}:${element.id}`,
       name: tags.name,
+      description: (tags.description ?? tags['description:en'] ?? tags['short_description'])?.slice(0, 500),
       category: category[0]?.toUpperCase() + category.slice(1),
       categoryId,
       address,
@@ -88,7 +117,10 @@ function isFeatureCollection(value: unknown): value is { features: Array<{ geome
       Array.isArray(feature.geometry.coordinates) && 'properties' in feature && !!feature.properties && typeof feature.properties === 'object')
 }
 
-function isOverpassResponse(value: unknown): value is { elements: Array<{ id: number; type: string; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags: Record<string, string> }> } {
+function isOverpassResponse(value: unknown): value is {
+  elements: Array<{ id: number; type: string; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags: Record<string, string> }>
+  remark?: string
+} {
   return !!value && typeof value === 'object' && 'elements' in value && Array.isArray(value.elements) &&
     value.elements.every((element) => !!element && typeof element === 'object' && typeof element.id === 'number' &&
       typeof element.type === 'string' && !!element.tags && typeof element.tags === 'object')

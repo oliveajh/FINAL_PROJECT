@@ -6,7 +6,7 @@ import { ExplorePage } from './pages/ExplorePage'
 import { PlanPage, type PlanningState } from './pages/PlanPage'
 import { CurrencyContext } from './components/currency-context'
 import { BackupRestorePanel } from './components/BackupRestorePanel'
-import { demoCurrencies, loadCurrencies, usdCurrency } from './services/pricing'
+import { demoCurrencies, displayRate, loadCurrencies, usdCurrency } from './services/pricing'
 import { SavedPage } from './pages/SavedPage'
 import { TripPage, type TripState } from './pages/TripPage'
 import {
@@ -70,8 +70,12 @@ function App() {
     : appState
   const currencies = appState.demoMode ? demoCurrencies : liveCurrencies
   const currencyNames = new Intl.DisplayNames(undefined, { type: 'currency' })
-  const currencyOptions = [...new Set([...currencies.currencies, appState.displayCurrency])].filter((code) =>
-    code === appState.displayCurrency || `${code} ${currencyNames.of(code)}`.toLowerCase().includes(currencyQuery.trim().toLowerCase()))
+  const currencyOptions = [...new Set([...currencies.currencies, appState.displayCurrency])]
+  const currencySearchMatches = currencyQuery.trim()
+    ? currencyOptions.filter((code) =>
+      `${code} ${currencyNames.of(code) ?? code}`.toLowerCase().includes(currencyQuery.trim().toLowerCase()),
+    ).slice(0, 6)
+    : []
   useEffect(() => {
     if (appState.demoMode) return
     let active = true
@@ -145,9 +149,25 @@ function App() {
   }
 
   function selectTab(tab: AppTab) {
-    if (appState.selectedTab !== tab) {
-      updateAppState({ ...appState, selectedTab: tab }, 'tab selection')
+    if (appState.selectedTab === tab && (tab !== 'Trip' ||
+      planning.plans.some((plan) => plan.id === planning.selectedPlanId))) return
+
+    const next = { ...appState, selectedTab: tab }
+    if (tab === 'Trip') {
+      const selectedPlan = planning.plans.find((plan) => plan.id === planning.selectedPlanId) ?? planning.plans[0]
+      if (selectedPlan) {
+        if (appState.demoMode) {
+          next.demoPlanning = {
+            plans: planning.plans,
+            selectedPlanId: selectedPlan.id,
+            selectedCalendarDate: planning.selectedCalendarDate,
+          }
+        } else {
+          next.selectedPlanId = selectedPlan.id
+        }
+      }
     }
+    updateAppState(next, 'tab selection')
   }
 
   function restoreSavedSearch(search: SavedSearch) {
@@ -204,6 +224,7 @@ function App() {
           timeFormat={appState.timeFormat}
           onSchedule={scheduleActivity}
           onNavigateToSaved={() => selectTab('Saved')}
+          onSelectCurrency={(code) => updateAppState({ ...appState, displayCurrency: code }, 'display currency preference')}
           onRestoreComplete={() => setPendingSavedSearch(null)}
           onUpdate={updateWorkspace}
           savedActivities={workspace.savedActivities}
@@ -241,7 +262,8 @@ function App() {
     if (!trip) {
       return (
         <section className="trip-empty" role="status">
-          <h2>No trip plan selected</h2>
+          <h2>No trip plan yet</h2>
+          <p>Create a plan in Plan to schedule activities and see it here.</p>
           <button type="button" onClick={() => selectTab('Plan')}>Open Plan</button>
         </section>
       )
@@ -318,13 +340,37 @@ function App() {
           <p className="page-description">{currentPage.description}</p>
         </section>
         <div className="currency-controls">
-          <label>Find display currency<input type="search" value={currencyQuery} onChange={(event) => setCurrencyQuery(event.target.value)} placeholder="Name or code" /></label>
+          <label className="currency-search">
+            Find display currency
+            <input aria-controls="currency-search-results" aria-expanded={currencySearchMatches.length > 0}
+              aria-autocomplete="list" type="search" value={currencyQuery}
+              onChange={(event) => setCurrencyQuery(event.target.value)} placeholder="Name or code" />
+          </label>
+          {currencySearchMatches.length > 0 && (
+            <div className="currency-search-results" id="currency-search-results" role="listbox" aria-label="Currency matches">
+              {currencySearchMatches.map((code) => (
+                <button key={code} role="option" aria-selected={appState.displayCurrency === code}
+                  onClick={() => {
+                    updateAppState({ ...appState, displayCurrency: code }, 'display currency preference')
+                    setCurrencyQuery('')
+                  }} type="button">
+                  {code} · {currencyNames.of(code) ?? code}
+                </button>
+              ))}
+            </div>
+          )}
           <label>Display currency<select value={appState.displayCurrency} onChange={(event) => {
             updateAppState({ ...appState, displayCurrency: event.target.value }, 'display currency preference')
             setCurrencyQuery('')
-          }}>{currencyOptions.map((code) => <option value={code} key={code}>{code} · {currencyNames.of(code)}</option>)}</select></label>
+          }}>{currencyOptions.map((code) => <option value={code} key={code}>{code} · {currencyNames.of(code) ?? code}</option>)}</select></label>
         </div>
         {!appState.demoMode && currencyMessage && <p className="storage-message" role="status">{currencyMessage}</p>}
+        {!appState.demoMode && appState.displayCurrency !== 'USD' &&
+          !displayRate(currencies, appState.displayCurrency) && (
+            <p className="storage-message" role="status">
+              Exchange-rate conversion to {appState.displayCurrency} is unavailable. Original currency amounts remain visible.
+            </p>
+          )}
         <BackupRestorePanel
           canExportCurrent={loadResult.status === 'ready'}
           onReset={resetAppData}

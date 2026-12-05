@@ -6,11 +6,13 @@ test('Photon resolves typed location searches without an API key', async () => {
   const originalFetch = globalThis.fetch
   globalThis.fetch = async () => new Response(JSON.stringify({
     type: 'FeatureCollection',
-    features: [{ geometry: { coordinates: [-111.6585, 40.2338] }, properties: { name: 'Provo', state: 'Utah', country: 'United States' } }],
+    features: [{ geometry: { coordinates: [-111.6585, 40.2338] }, properties: {
+      name: 'Provo', state: 'Utah', country: 'United States', countrycode: 'us',
+    } }],
   }), { status: 200 })
   try {
     assert.deepEqual(await geocodeLocation('Provo, Utah'), [{
-      label: 'Provo, Utah, United States', latitude: 40.2338, longitude: -111.6585,
+      label: 'Provo, Utah, United States', latitude: 40.2338, longitude: -111.6585, countryCode: 'US',
     }])
   } finally { globalThis.fetch = originalFetch }
 })
@@ -33,6 +35,50 @@ test('Overpass returns nearby named places and uses the regional no-key endpoint
     assert.equal(result.places[0].providerPlaceId, 'osm:node:123')
     assert.equal(result.coveragePartial, false)
   } finally { globalThis.fetch = originalFetch }
+})
+
+test('place search returns provider descriptions with each result', async () => {
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async () => Response.json({ elements: [
+    { type: 'node', id: 123, lat: 40.234, lon: -111.659,
+      tags: { name: 'City Museum', tourism: 'museum', description: 'A local history museum.' } },
+  ] })
+  try {
+    const result = await searchOpenStreetMap({
+      center: { latitude: 40.2338, longitude: -111.6585 }, radiusMeters: 1000,
+    })
+    assert.equal(result.places[0].description, 'A local history museum.')
+  } finally { globalThis.fetch = originalFetch }
+})
+
+test('place search does not treat an Overpass error response as an empty result', async () => {
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async () => Response.json({ elements: [], remark: 'runtime error: timeout' })
+  try {
+    await assert.rejects(searchOpenStreetMap({
+      center: { latitude: 40.2338, longitude: -111.6585 }, radiusMeters: 1000,
+    }), /failed.*retry/i)
+  } finally { globalThis.fetch = originalFetch }
+})
+
+test('place search gives a retryable timeout error when the provider stalls', async () => {
+  const originalFetch = globalThis.fetch
+  const originalSetTimeout = globalThis.setTimeout
+  globalThis.setTimeout = (callback) => {
+    queueMicrotask(callback)
+    return 1
+  }
+  globalThis.fetch = async (_input, init) => new Promise((_resolve, reject) => {
+    init.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+  })
+  try {
+    await assert.rejects(searchOpenStreetMap({
+      center: { latitude: 40.2338, longitude: -111.6585 }, radiusMeters: 1000,
+    }), /took too long.*retry/i)
+  } finally {
+    globalThis.fetch = originalFetch
+    globalThis.setTimeout = originalSetTimeout
+  }
 })
 
 test('activity text matches OSM category tags as well as names', async () => {

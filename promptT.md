@@ -87,4 +87,9 @@
 - Asked: "have all 5 phases been run"
 - Changed: Reviewed the specification, prompt logs, implementation commits, test files, and Phase 3/4 handoffs without changing project files.
 - Worked: Phases 1-4 have implementation evidence. Phase 5 hardening and verification is not fully complete or signed off: live provider/currency and Google credentials, cross-browser/accessibility, `.ics` import, and broader verification remain outstanding.
+
+## 2026-12-05
+- Asked: Improve Explore search errors and retry, phone layouts, inline activity details, destination-aware currency conversion and selection, and Trip plan selection without replacing existing features.
+- Changed: Updated the Explore search and responsive map/list experience, kept activity details with their selected cards, added country-based currency defaults and live exchange-rate conversion for displayed prices and budget/filter inputs, improved Trip plan selection and empty-state guidance, aligned the phone return checkbox, and updated the specification and focused tests.
+- Worked: All 32 Node tests, lint, TypeScript/build, and whitespace checks passed. Browser checks verified search failure/retry/success, French EUR default, manual JPY selection persistence, unavailable-rate messaging, EUR ticket-filter and JPY budget conversion, Trip plan selection, phone Map/List behavior, and no horizontal overflow across Explore, Saved, Plan, and Trip.
 *** End of File

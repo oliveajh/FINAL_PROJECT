@@ -12,10 +12,10 @@ import { activityDraft } from '../domain/planning'
 import type { PlaceSearchResult } from '../services/contracts'
 
 export const DEMO_LOCATIONS: SearchLocation[] = [
-  { label: 'Provo, Utah', latitude: 40.2338, longitude: -111.6585 },
-  { label: 'Salt Lake City, Utah', latitude: 40.7608, longitude: -111.891 },
-  { label: 'Springfield, Illinois', latitude: 39.7817, longitude: -89.6501 },
-  { label: 'Springfield, Missouri', latitude: 37.209, longitude: -93.2923 },
+  { label: 'Provo, Utah', latitude: 40.2338, longitude: -111.6585, countryCode: 'US' },
+  { label: 'Salt Lake City, Utah', latitude: 40.7608, longitude: -111.891, countryCode: 'US' },
+  { label: 'Springfield, Illinois', latitude: 39.7817, longitude: -89.6501, countryCode: 'US' },
+  { label: 'Springfield, Missouri', latitude: 37.209, longitude: -93.2923, countryCode: 'US' },
 ]
 
 export const DEMO_PLACES: Record<string, PlaceSearchResult[]> = {
@@ -190,6 +190,7 @@ export function toSavedActivity(placeResult: PlaceSearchResult): SavedActivity {
     name: placeResult.name,
     category: placeResult.category,
     address: placeResult.address,
+    description: placeResult.description,
     coordinates: placeResult.coordinates,
     rating: placeResult.rating,
     priceLevel: placeResult.priceLevel,

@@ -48,7 +48,8 @@ export function TripPage({ state, demo, onChange, onViewPlan }: Props) {
   if (!plan) {
     return (
       <section className="trip-empty" role="status">
-        <h2>No trip plan selected</h2>
+        <h2>No trip plan yet</h2>
+        <p>Create a plan in Plan to schedule activities and see it here.</p>
         <button type="button" onClick={onViewPlan}>Open Plan</button>
       </section>
     )

@@ -16,7 +16,7 @@ export function QuoteDetails({ offer, count = 1 }: { offer: ProviderOffer; count
       ? 'Cost unknown' : <>{money(offer.originalAmount, offer.originalCurrency ?? 'USD')} per person
         {count > 1 && <> · {money(offer.originalAmount * count, offer.originalCurrency ?? 'USD')} for {count} travelers</>}</>}</div>
     {offer.originalCurrency !== 'USD' && <div>{usd === undefined ? 'USD equivalent unavailable' :
-      <>Estimated USD equivalent <DisplayPrice usd={usd * count} /> ({offer.usdConversion?.source}, {offer.usdConversion?.rate} USD per {offer.originalCurrency}, {offer.usdConversion?.rateTimestamp})</>}</div>}
+      <>Stored quote conversion ({offer.usdConversion?.source}, {offer.usdConversion?.rate} USD per {offer.originalCurrency}, {offer.usdConversion?.rateTimestamp}): <DisplayPrice usd={usd * count} /></>}</div>}
     {offer.originalCurrency === 'USD' && usd !== undefined && <div><DisplayPrice usd={usd * count} /></div>}
     <small>{offer.priceStatus === 'exact' ? 'Exact quote' : offer.priceStatus === 'starting' ? 'Starting price' : 'Unavailable'} · Date and traveler applicability {offer.applicability}
       {offer.applicableDate && ` for ${offer.applicableDate}`} · Fees {offer.taxesAndFees} · Quoted {offer.quotedAt}</small>

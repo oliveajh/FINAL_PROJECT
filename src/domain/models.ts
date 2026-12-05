@@ -24,6 +24,7 @@ export interface Coordinates {
 
 export interface SearchLocation extends Coordinates {
   label: string
+  countryCode?: string
 }
 
 export interface WeatherDay {
@@ -81,6 +82,7 @@ export interface SavedSearch {
   id: string
   name: string
   locationText: string
+  countryCode?: string
   coordinates: Coordinates
   activitySearchText?: string
   otherCategoryText?: string
@@ -109,6 +111,7 @@ export interface SavedActivity {
   name: string
   category: string
   address: string
+  description?: string
   coordinates: Coordinates
   rating?: {
     value: number

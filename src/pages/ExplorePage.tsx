@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type {
   DistanceUnit,
   TimeFormatPreference,
@@ -22,10 +22,13 @@ import {
 import { DEMO_LOCATIONS, DEMO_PLACES, DEMO_WEATHER, searchDemoLocations, toSavedActivity } from '../demo/demo-data'
 import { ActivityMap } from '../components/ActivityMap'
 import { DisplayPrice } from '../components/DisplayPrice'
+import { CurrencyContext } from '../components/currency-context'
 import { QuoteDetails } from '../components/ActivityEditor'
 import { WeatherPanel } from '../components/WeatherPanel'
 import { geocodeLocation, searchOpenStreetMap } from '../services/openstreetmap'
 import { loadWeatherForecast } from '../services/open-meteo'
+import { currencyForCountry, formatCurrencyInput } from '../domain/currency'
+import { displayRate, displayToUsd, usdToDisplay } from '../services/pricing'
 import type { PlaceSearchResult } from '../services/contracts'
 
 interface ExplorePageProps {
@@ -45,6 +48,7 @@ interface ExplorePageProps {
   timeFormat: TimeFormatPreference
   onSchedule: (activity: SavedActivity) => void
   onNavigateToSaved: () => void
+  onSelectCurrency: (code: string) => void
 }
 
 const defaultFilters: SearchFilters = {
@@ -74,13 +78,16 @@ export function ExplorePage({
   timeFormat,
   onSchedule,
   onNavigateToSaved,
+  onSelectCurrency,
 }: ExplorePageProps) {
+  const { code: displayCurrency, catalog: currencies } = useContext(CurrencyContext)
   const [locationQuery, setLocationQuery] = useState(initialSearch?.locationText ?? '')
   const [location, setLocation] = useState<SearchLocation | null>(
     initialSearch
       ? {
           ...initialSearch.coordinates,
           label: initialSearch.locationText,
+          countryCode: initialSearch.countryCode,
         }
       : null,
   )
@@ -96,6 +103,7 @@ export function ExplorePage({
   const [places, setPlaces] = useState<PlaceSearchResult[]>([])
   const [coveragePartial, setCoveragePartial] = useState(false)
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null)
+  const [mobileResultsView, setMobileResultsView] = useState<'map' | 'list'>('map')
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [weather, setWeather] = useState<WeatherForecast | null>(null)
   const [weatherLoading, setWeatherLoading] = useState(false)
@@ -147,7 +155,6 @@ export function ExplorePage({
     return filterAndSortPlaces(places, location, expandedFilters)
       .filter((place) => place.distanceMeters > radiusMeters)
   }, [demoMode, expansionMeters, expandedRadius, filters, hasSearched, location, places, radiusMeters])
-  const selectedPlace = filteredPlaces.find((place) => place.providerPlaceId === selectedPlaceId) ?? null
   const providerNames = [...new Set(places.flatMap((place) => place.providerOffers.map((offer) => offer.providerName)))]
   const openingTimeError =
     filters.openOnDate && !isValidTimeRange(filters.openFromTime, filters.openUntilTime)
@@ -182,7 +189,7 @@ export function ExplorePage({
 
   const runSearch = useCallback(async (savedSearch?: SavedSearch, selectedLocation?: SearchLocation, selectedFilters?: SearchFilters) => {
     const activeLocation = selectedLocation ?? (savedSearch
-      ? { ...savedSearch.coordinates, label: savedSearch.locationText }
+      ? { ...savedSearch.coordinates, label: savedSearch.locationText, countryCode: savedSearch.countryCode }
       : location)
     const activeFilters = selectedFilters ?? (savedSearch ? filtersFromSavedSearch(savedSearch) : filters)
     if (!activeLocation) {
@@ -211,6 +218,9 @@ export function ExplorePage({
     setSearchError(null)
     setHasSearched(true)
     setIsSearching(true)
+    setPlaces([])
+    setSelectedPlaceId(null)
+    setCoveragePartial(false)
 
     try {
       if (demoMode) {
@@ -228,8 +238,7 @@ export function ExplorePage({
         setCoveragePartial(response.coveragePartial)
       }
 
-      setSelectedPlaceId(null)
-      await fetchWeather(activeLocation)
+      void fetchWeather(activeLocation)
     } catch (error) {
       setSearchError(error instanceof Error ? error.message : 'Nearby activities could not be loaded.')
     } finally {
@@ -242,8 +251,10 @@ export function ExplorePage({
       return
     }
     restoredSearchId.current = initialSearch.id
+    const localCurrency = currencyForCountry(initialSearch.countryCode)
+    if (localCurrency) onSelectCurrency(localCurrency)
     void Promise.resolve().then(() => runSearch(initialSearch)).finally(() => onRestoreComplete?.())
-  }, [initialSearch, onRestoreComplete, runSearch])
+  }, [initialSearch, onRestoreComplete, onSelectCurrency, runSearch])
 
   async function resolveLocation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -280,6 +291,8 @@ export function ExplorePage({
   function chooseLocation(match: SearchLocation) {
     setLocationMatches([])
     setLocationError(null)
+    const localCurrency = currencyForCountry(match.countryCode)
+    if (localCurrency) onSelectCurrency(localCurrency)
     void runSearch(undefined, match)
   }
 
@@ -326,6 +339,7 @@ export function ExplorePage({
       id: crypto.randomUUID(),
       name,
       locationText: location.label,
+      countryCode: location.countryCode,
       coordinates: { latitude: location.latitude, longitude: location.longitude },
       activitySearchText: filters.activitySearchText.trim() || undefined,
       radius: filters.radius,
@@ -349,11 +363,13 @@ export function ExplorePage({
   }
 
   function restoreSearch(search: SavedSearch) {
-    setLocation({ ...search.coordinates, label: search.locationText })
+    setLocation({ ...search.coordinates, label: search.locationText, countryCode: search.countryCode })
     setLocationQuery(search.locationText)
     setFilters(filtersFromSavedSearch(search))
     setRadiusDraft(String(search.radius))
     setRadiusError(null)
+    const localCurrency = currencyForCountry(search.countryCode)
+    if (localCurrency) onSelectCurrency(localCurrency)
     void runSearch(search)
   }
 
@@ -378,6 +394,7 @@ export function ExplorePage({
       listIds,
       providerOfferIds: placeToSave.providerOffers.map((offer) => offer.id),
       providerOffers: placeToSave.providerOffers,
+      description: placeToSave.description,
       regularOpeningHours: placeToSave.regularOpeningHours,
       openingHoursByDate: placeToSave.openingHoursByDate,
       openingHoursStatusByDate: placeToSave.openingHoursStatusByDate,
@@ -536,7 +553,13 @@ export function ExplorePage({
           </section>
         </aside>
 
-        <section className="map-column" aria-label="Activity map and results">
+        <section className={`map-column${mobileResultsView === 'list' ? ' is-list-view' : ''}`} aria-label="Activity map and results">
+          <div className="explore-mobile-view-controls" role="group" aria-label="Explore map and list view">
+            <button type="button" aria-pressed={mobileResultsView === 'map'}
+              onClick={() => setMobileResultsView('map')}>Map</button>
+            <button type="button" aria-pressed={mobileResultsView === 'list'}
+              onClick={() => setMobileResultsView('list')}>List</button>
+          </div>
           <div className="map-display">
             <ActivityMap
               center={location}
@@ -570,6 +593,12 @@ export function ExplorePage({
               <p className="field-note">Numbered pins match the activity results below.</p>
             )}
             {searchError && <p className="inline-error" role="alert">{searchError}</p>}
+            {searchError && location && (
+              <button className="secondary-button" disabled={isSearching}
+                onClick={() => void runSearch(undefined, location, filters)} type="button">
+                Retry activity search
+              </button>
+            )}
             {coveragePartial && (
               <p className="partial-coverage" role="status">
                 Some areas could not be searched or a provider result limit was reached. Results show partial coverage.
@@ -633,6 +662,7 @@ export function ExplorePage({
                       {place.rating && (
                         <span>{place.rating.value.toFixed(1)} out of 5 stars · {place.rating.source}</span>
                       )}
+                      {place.description && <span>{place.description}</span>}
                     </button>
                     <button
                       className="save-place-button"
@@ -645,45 +675,41 @@ export function ExplorePage({
                       Save
                     </button>
                   </article>
+                  {selectedPlaceId === place.providerPlaceId && (
+                    <section className="activity-detail-panel" aria-labelledby={`activity-detail-${index}`}>
+                      <div className="section-heading-row">
+                        <div>
+                          <p className="eyebrow">PLACE DETAILS</p>
+                          <h3 id={`activity-detail-${index}`}>{place.name}</h3>
+                        </div>
+                        <button className="text-button" onClick={() => setSelectedPlaceId(null)} type="button">Close</button>
+                      </div>
+                      <p>{place.description ?? 'No description supplied by OpenStreetMap.'}</p>
+                      <p>{place.category} · {place.address}</p>
+                      <p>Distance: {formatDistance(place.distanceMeters, filters.distanceUnit)}</p>
+                      <p>Rating: {place.rating
+                        ? `${place.rating.value.toFixed(1)} out of 5 stars from ${place.rating.source}`
+                        : 'Rating unknown'}</p>
+                      <p>Price level: {priceLevelLabel(place.priceLevel)}</p>
+                      <p>Opening hours: {openingStatus(place, filters.openOnDate)}</p>
+                      <p>{place.reservationRequirement ?? 'Reservation information unavailable'}</p>
+                      <h4>Activity offers</h4>
+                      {place.providerOffers.length === 0 ? (
+                        <p>No authorized activity-price provider is connected for live searches. Provider coverage is not exhaustive.</p>
+                      ) : (
+                        <ul className="offer-list">
+                          {place.providerOffers.map((offer) => <li key={offer.id}><QuoteDetails offer={offer} /></li>)}
+                        </ul>
+                      )}
+                      <p className="disclosure-copy">Offers shown are not exhaustive. Quotes may change and are not a checkout guarantee.</p>
+                      <button className="secondary-button" onClick={() => onSchedule(savedActivities.find((item) =>
+                        item.placesProviderId === place.providerPlaceId) ?? toSavedActivity(place))} type="button">Add to a plan</button>
+                    </section>
+                  )}
                 </li>
               ))}
               </ul>
             </div>
-
-            {selectedPlace && (
-              <section className="activity-detail-panel" aria-labelledby="activity-detail-heading">
-                <div className="section-heading-row">
-                  <div>
-                    <p className="eyebrow">PLACE DETAILS</p>
-                    <h3 id="activity-detail-heading">{selectedPlace.name}</h3>
-                  </div>
-                  <button className="text-button" onClick={() => setSelectedPlaceId(null)} type="button">Close</button>
-                </div>
-                <p>{selectedPlace.category} · {selectedPlace.address}</p>
-                <p>Distance: {formatDistance(selectedPlace.distanceMeters, filters.distanceUnit)}</p>
-                <p>Rating: {selectedPlace.rating
-                  ? `${selectedPlace.rating.value.toFixed(1)} out of 5 stars from ${selectedPlace.rating.source}`
-                  : 'Rating unknown'}</p>
-                <p>Price level: {priceLevelLabel(selectedPlace.priceLevel)}</p>
-                <p>Opening hours: {openingStatus(selectedPlace, filters.openOnDate)}</p>
-                <p>{selectedPlace.reservationRequirement ?? 'Reservation information unavailable'}</p>
-                <h4>Activity offers</h4>
-                {selectedPlace.providerOffers.length === 0 ? (
-                  <p>No authorized activity-price provider is connected for live searches. Provider coverage is not exhaustive.</p>
-                ) : (
-                  <ul className="offer-list">
-                    {selectedPlace.providerOffers.map((offer) => (
-                      <li key={offer.id}>
-                        <QuoteDetails offer={offer} />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <p className="disclosure-copy">Offers shown are not exhaustive. Quotes may change and are not a checkout guarantee.</p>
-                <button className="secondary-button" onClick={() => onSchedule(savedActivities.find((item) =>
-                  item.placesProviderId === selectedPlace.providerPlaceId) ?? toSavedActivity(selectedPlace))} type="button">Add to a plan</button>
-              </section>
-            )}
           </section>
         </section>
 
@@ -791,18 +817,30 @@ export function ExplorePage({
                 {[0, 1, 2, 3, 4].map((level) => <option key={level} value={level}>{priceLevelLabel(level as 0 | 1 | 2 | 3 | 4)}</option>)}
               </select>
 
-              <label htmlFor="maximum-exact-price">Maximum exact ticket price per person (USD)</label>
+              <label htmlFor="maximum-exact-price">Maximum exact ticket price per person ({displayRate(currencies, displayCurrency) ? displayCurrency : 'USD'})</label>
               <input
                 id="maximum-exact-price"
-                max="1000"
+                max={displayRate(currencies, displayCurrency)
+                  ? 1000 * (displayRate(currencies, displayCurrency)?.unitsPerUnit ?? 1)
+                  : 1000}
                 min="0"
                 onChange={(event) => setFilters((current) => ({
                   ...current,
-                  maximumExactPriceUsdPerPerson: event.target.value === '' ? null : Number(event.target.value),
+                  maximumExactPriceUsdPerPerson: event.target.value === '' ? null :
+                    displayToUsd(Number(event.target.value), currencies, displayCurrency) ?? Number(event.target.value),
                 }))}
                 placeholder="No limit"
+                step={10 ** -(new Intl.NumberFormat(undefined, {
+                  style: 'currency',
+                  currency: displayRate(currencies, displayCurrency) ? displayCurrency : 'USD',
+                }).resolvedOptions().maximumFractionDigits ?? 2)}
                 type="number"
-                value={filters.maximumExactPriceUsdPerPerson ?? ''}
+                value={filters.maximumExactPriceUsdPerPerson === null ? '' :
+                  formatCurrencyInput(
+                    usdToDisplay(filters.maximumExactPriceUsdPerPerson, currencies, displayCurrency) ??
+                      filters.maximumExactPriceUsdPerPerson,
+                    displayRate(currencies, displayCurrency) ? displayCurrency : 'USD',
+                  )}
               />
               {filters.maximumExactPriceUsdPerPerson !== null && <p className="field-note"><DisplayPrice usd={filters.maximumExactPriceUsdPerPerson} /> per person</p>}
               <p className="field-note">Starting prices and unknown offers follow the unknown-price setting.</p>

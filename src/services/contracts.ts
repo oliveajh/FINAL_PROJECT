@@ -11,6 +11,7 @@ import type {
 export interface PlaceSearchResult {
   providerPlaceId: string
   name: string
+  description?: string
   category: string
   categoryId: string
   address: string

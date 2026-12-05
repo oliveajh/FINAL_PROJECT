@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from 'react'
+import { useContext, useEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from 'react'
 import { ActivityEditor, QuoteDetails } from '../components/ActivityEditor'
 import { DisplayPrice } from '../components/DisplayPrice'
+import { CurrencyContext } from '../components/currency-context'
 import { DEMO_WEATHER, demoTravelMinutes } from '../demo/demo-data'
 import type { AppState, Plan, SavedActivity, ScheduledActivity } from '../domain/models'
 import { activityCost, activityDraft, activityEnd, budgetStatus, clockLabel, dateKey, dateLabel, localOccurrences,
   newPlan, openingStatus, planWeather, shiftDate, ticketKey, totals, weatherFit } from '../domain/planning'
 import { loadWeatherForecast, type WeatherLoadResult } from '../services/open-meteo'
+import { displayRate, displayToUsd, usdToDisplay } from '../services/pricing'
+import { formatCurrencyInput } from '../domain/currency'
 
 export type PlanningState = Pick<AppState, 'plans' | 'selectedPlanId' | 'selectedCalendarDate' | 'calendarView' | 'timeFormat'>
 
@@ -77,6 +80,7 @@ function Budget({ plan }: { plan: Plan }) {
 }
 
 export function PlanPage({ state, activities, lists, demo, pendingActivity, onPendingHandled, onChange, onViewTrip }: Props) {
+  const { code: displayCurrency, catalog: currencies } = useContext(CurrencyContext)
   const [message, setMessage] = useState('')
   const [query, setQuery] = useState('')
   const [comparison, setComparison] = useState(false)
@@ -176,9 +180,19 @@ export function PlanPage({ state, activities, lists, demo, pendingActivity, onPe
         .filter(([type, count]) => count !== plan.travelerCounts[type] &&
           (activity.ticketCounts[type] ?? 0) === (plan.travelerCounts[type] ?? 0))) },
     }))
+    const budgetInput = data.get('budget')
+    const budgetCurrency = displayCurrency === 'USD' || displayRate(currencies, displayCurrency)
+      ? displayCurrency
+      : 'USD'
+    const tripBudgetUsd = budgetInput === '' ? undefined
+      : displayToUsd(Number(budgetInput), currencies, budgetCurrency)
+    if (budgetInput !== '' && tripBudgetUsd === undefined) {
+      setMessage('Exchange-rate conversion is unavailable. Enter the trip budget in USD.')
+      return
+    }
     writePlan({ ...plan, name, dateRange, travelerCounts, scheduledActivities,
       weatherProfile: data.get('profile') as Plan['weatherProfile'],
-      tripBudgetUsd: data.get('budget') === '' ? undefined : Number(data.get('budget')) }, 'Plan settings saved. Customized activity traveler counts were kept.')
+      tripBudgetUsd }, 'Plan settings saved. Customized activity traveler counts were kept.')
   }
 
   function closeDrawer() {
@@ -328,7 +342,7 @@ export function PlanPage({ state, activities, lists, demo, pendingActivity, onPe
         <p><Budget plan={item} /></p>
       </article>)}</div>
     </section>}
-    <form className="plan-card" key={JSON.stringify([plan.id, plan.name, plan.dateRange, plan.weatherProfile, plan.tripBudgetUsd, plan.travelerCounts])} onSubmit={saveSettings}>
+    <form className="plan-card" key={JSON.stringify([plan.id, plan.name, plan.dateRange, plan.weatherProfile, plan.tripBudgetUsd, plan.travelerCounts, displayCurrency, currencies.timestamp])} onSubmit={saveSettings}>
       <h2>Plan settings</h2><p className="field-note">Traveler changes apply to new activities and matching counts on existing activities.</p>
       <div className="plan-fields">
         <label>Plan name<input name="name" required maxLength={40} defaultValue={plan.name} /></label>
@@ -336,7 +350,19 @@ export function PlanPage({ state, activities, lists, demo, pendingActivity, onPe
         <label>Trip length (days)<input name="length" required type="number" min={1} max={30} defaultValue={plan.dateRange.lengthDays} /></label>
         <label>Weather profile<select name="profile" defaultValue={plan.weatherProfile}>{Object.entries(profiles).map(([value, label]) =>
           <option key={value} value={value}>{label}</option>)}</select></label>
-        <label>Trip budget (USD)<input name="budget" type="number" min={0} max={100000} step=".01" defaultValue={plan.tripBudgetUsd} />
+        <label>Trip budget ({displayCurrency === 'USD' || displayRate(currencies, displayCurrency) ? displayCurrency : 'USD'})
+          <input name="budget" type="number" min={0}
+            max={100000 * (displayRate(currencies, displayCurrency)?.unitsPerUnit ?? 1)}
+            step={10 ** -(new Intl.NumberFormat(undefined, {
+              style: 'currency',
+              currency: displayRate(currencies, displayCurrency) ? displayCurrency : 'USD',
+            }).resolvedOptions().maximumFractionDigits ?? 2)}
+            defaultValue={plan.tripBudgetUsd === undefined ? undefined : formatCurrencyInput(
+              usdToDisplay(plan.tripBudgetUsd, currencies, displayCurrency) ?? plan.tripBudgetUsd,
+              displayRate(currencies, displayCurrency) ? displayCurrency : 'USD',
+            )} />
+          {displayCurrency !== 'USD' && !displayRate(currencies, displayCurrency) &&
+            <small>Conversion unavailable; enter the budget in USD.</small>}
           {plan.tripBudgetUsd !== undefined && <small><DisplayPrice usd={plan.tripBudgetUsd} /></small>}</label>
         {ticketTypes.map((type) => <label key={type}>Plan {type} travelers<input required name={'ticket-' + type} type="number" min={0} defaultValue={plan.travelerCounts[type] ?? 0} /></label>)}
       </div>
