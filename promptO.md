@@ -135,3 +135,9 @@
 - Asked: “okay try now” after discussing getting the GitHub Pages fix built and published.
 - Changed: Rechecked available tooling and validated the committed Vite base-path fix. Node.js and npm are now available in this environment.
 - Worked: Production build, lint, and all 24 existing Node tests passed. Preparing to push commit 55b6f11; no new app-code edits were made for this request.
+
+## 2026-12-04
+- Prompting GitHub user: oliveajh (inferred from the active promptO.md context).
+- Asked: “please do everything all of the things that we need to do to make it start working on the webpage from github”
+- Changed: Added a GitHub Actions workflow that installs the locked dependencies, builds the Vite app, uploads `dist`, and deploys to GitHub Pages when `main` is updated or manually dispatched.
+- Worked: `npm run build`, `npm run lint`, and all 24 existing Node tests passed. Pushing the workflow should trigger deployment; GitHub Pages must use the GitHub Actions source if it was previously configured for branch publishing.
