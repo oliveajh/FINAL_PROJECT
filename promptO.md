@@ -195,3 +195,9 @@
 - Asked: Add a box beside the activity list that explains how many more activities a radius increase would find.
 - Changed: Live searches now fetch a small extra band beyond the selected radius. When that band contains additional matching results, a box appears to the left of the list with the added count and radius increase; its button expands the selected radius and reruns the search. Added the behavior to spec.md.
 - Worked: Production build, lint, all 27 Node tests, and diff checks passed. Pushing the radius suggestion.
+
+## 2026-12-04
+- Prompting GitHub user: oliveajh (inferred from the active promptO.md context).
+- Asked: “also the map should load fully loaded with a real map. it shouldnt wait for you to search soemthing for it to laod”
+- Changed: The Explore map now loads immediately with OpenStreetMap tiles centered on Provo, Utah. Searching a location recenters it; the radius circle and result markers still appear only after a location/search is set. Updated the UI text and spec.
+- Worked: Production build, lint, all 27 tests, and diff checks passed. Pushing the map-on-load update.

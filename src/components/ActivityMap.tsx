@@ -15,16 +15,16 @@ interface ActivityMapProps {
 }
 
 export function ActivityMap({ center, radiusMeters, distanceUnit, places, selectedPlaceId, onSelectPlace }: ActivityMapProps) {
-  if (!center) return <div className="map-empty" role="status">Search for a location to see nearby activities on the map.</div>
+  const mapCenter = center ?? { label: 'Provo, Utah', latitude: 40.2338, longitude: -111.6585 }
   const radius = distanceUnit === 'miles' ? `${(radiusMeters / 1609.344).toFixed(1)} miles` : `${(radiusMeters / 1000).toFixed(1)} kilometers`
   return <div className="google-map-frame osm-map-frame">
-    <MapContainer center={[center.latitude, center.longitude]} zoom={zoomForRadius(radiusMeters)} scrollWheelZoom className="openstreetmap-map">
+    <MapContainer center={[mapCenter.latitude, mapCenter.longitude]} zoom={center ? zoomForRadius(radiusMeters) : 11} scrollWheelZoom className="openstreetmap-map">
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
-      <MapViewport center={center} radiusMeters={radiusMeters} />
-      <Circle center={[center.latitude, center.longitude]} radius={radiusMeters} pathOptions={{ color: '#be6243', fillOpacity: 0.08 }} />
+      <MapViewport center={mapCenter} radiusMeters={center ? radiusMeters : 0} />
+      {center && <Circle center={[center.latitude, center.longitude]} radius={radiusMeters} pathOptions={{ color: '#be6243', fillOpacity: 0.08 }} />}
       {places.map((place, index) => <Marker
         key={place.providerPlaceId}
         position={[place.coordinates.latitude, place.coordinates.longitude]}
@@ -32,14 +32,14 @@ export function ActivityMap({ center, radiusMeters, distanceUnit, places, select
         eventHandlers={{ click: () => onSelectPlace(place.providerPlaceId) }}
       ><Popup><strong>{index + 1}. {place.name}</strong><br />{place.category}</Popup></Marker>)}
     </MapContainer>
-    <div className="osm-map-caption">Search area: {radius} · © OpenStreetMap contributors</div>
+    <div className="osm-map-caption">{center ? `Search area: ${radius} around ${center.label}` : 'Map ready · Search a location to find nearby activities'} · © OpenStreetMap contributors</div>
   </div>
 }
 
 function MapViewport({ center, radiusMeters }: { center: SearchLocation; radiusMeters: number }) {
   const map = useMap()
   useEffect(() => {
-    map.setView([center.latitude, center.longitude], zoomForRadius(radiusMeters))
+    map.setView([center.latitude, center.longitude], radiusMeters > 0 ? zoomForRadius(radiusMeters) : 11)
   }, [center.latitude, center.longitude, map, radiusMeters])
   return null
 }

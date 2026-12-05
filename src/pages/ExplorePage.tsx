@@ -549,7 +549,7 @@ export function ExplorePage({
             <p className="map-caption">
               {location
                 ? `Search area: ${filters.radius} ${filters.distanceUnit} around ${location.label}`
-                : 'Your map will appear after you choose a location.'}
+                : 'Map centered on Provo, Utah. Search a location to move the map and find activities.'}
             </p>
             {places.length > 0 && (
               <p className="provider-disclosure">
