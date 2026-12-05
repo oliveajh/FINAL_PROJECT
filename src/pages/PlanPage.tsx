@@ -10,7 +10,8 @@ import { loadWeatherForecast, type WeatherLoadResult } from '../services/open-me
 import { displayRate, displayToUsd, usdToDisplay } from '../services/pricing'
 import { formatCurrencyInput } from '../domain/currency'
 
-export type PlanningState = Pick<AppState, 'plans' | 'selectedPlanId' | 'selectedCalendarDate' | 'calendarView' | 'timeFormat'>
+export type PlanningState = Pick<AppState, 'plans' | 'selectedPlanId' | 'selectedCalendarDate' |
+  'calendarView' | 'timeFormat' | 'calendarTombstones'>
 
 interface Props {
   state: PlanningState
@@ -173,6 +174,15 @@ export function PlanPage({ state, activities, lists, demo, pendingActivity, onPe
     const name = String(data.get('name') ?? '').trim()
     if (!name) { setMessage('Enter a plan name.'); return }
     const dateRange = { startDate: String(data.get('start')), lengthDays: Number(data.get('length')) }
+    const availableTripDays = Array.from({ length: dateRange.lengthDays }, (_, index) =>
+      shiftDate(dateRange.startDate, index))
+    const retainedTripDays = plan.tripPreferences.selectedDays.filter((date) => availableTripDays.includes(date))
+    const tripPreferences = {
+      ...plan.tripPreferences,
+      selectedDays: plan.tripPreferences.selectedDays.length && retainedTripDays.length
+        ? retainedTripDays
+        : [],
+    }
     const travelerCounts = Object.fromEntries(ticketTypes.map((type) => [type, Number(data.get('ticket-' + type))]))
     const scheduledActivities = plan.scheduledActivities.map((activity) => ({
       ...activity,
@@ -190,7 +200,7 @@ export function PlanPage({ state, activities, lists, demo, pendingActivity, onPe
       setMessage('Exchange-rate conversion is unavailable. Enter the trip budget in USD.')
       return
     }
-    writePlan({ ...plan, name, dateRange, travelerCounts, scheduledActivities,
+    writePlan({ ...plan, name, dateRange, tripPreferences, travelerCounts, scheduledActivities,
       weatherProfile: data.get('profile') as Plan['weatherProfile'],
       tripBudgetUsd }, 'Plan settings saved. Customized activity traveler counts were kept.')
   }
@@ -322,8 +332,25 @@ export function PlanPage({ state, activities, lists, demo, pendingActivity, onPe
         if (!window.confirm(`Delete ${plan.name} and its scheduled activities?`)) return
         const next = plans.filter((item) => item.id !== plan.id)
         if (!next.length) next.push(newPlan('Plan A'))
-        selectPlan(next[0], next)
-        setMessage(`${plan.name} deleted.`)
+        const unresolvedEvents: AppState['calendarTombstones'] = Object.entries(plan.calendarEvents)
+          .filter(([, mapping]) => mapping.syncStatus !== 'kept-outside-plan')
+          .map(([activityId, mapping]) => ({
+            id: crypto.randomUUID(),
+            planName: plan.name,
+            activityName: plan.scheduledActivities.find((activity) => activity.id === activityId)?.name ??
+              'Removed activity',
+            eventId: mapping.eventId,
+            syncStatus: mapping.syncStatus === 'deletion-failed' ? 'deletion-failed' : 'decision-required',
+          }))
+        onChange({
+          plans: next,
+          selectedPlanId: next[0].id,
+          selectedCalendarDate: next[0].dateRange.startDate,
+          calendarTombstones: [...state.calendarTombstones, ...unresolvedEvents],
+        })
+        setMessage(unresolvedEvents.length
+          ? `${plan.name} deleted. ${unresolvedEvents.length} Google Calendar event${unresolvedEvents.length === 1 ? '' : 's'} need a decision in Trip.`
+          : `${plan.name} deleted.`)
       }}>Delete plan</button>
       <button type="button" aria-expanded={comparison} onClick={() => setComparison(!comparison)}>{comparison ? 'Close comparison' : 'Compare Plans'}</button>
       <button type="button" onClick={() => {

@@ -175,6 +175,14 @@ export interface CalendarEventMapping {
   syncStatus: CalendarSyncStatus
 }
 
+export interface CalendarTombstone {
+  id: string
+  planName: string
+  activityName: string
+  eventId: string
+  syncStatus: 'decision-required' | 'deletion-failed'
+}
+
 export interface ScheduledActivity {
   id: string
   savedActivityId?: string
@@ -205,6 +213,10 @@ export interface Plan {
   id: string
   name: string
   dateRange: DateRange
+  tripPreferences: {
+    selectedDays: string[]
+    travelMode: TravelMode
+  }
   weatherProfile: WeatherProfile
   travelerCounts: Record<string, number>
   scheduledActivities: ScheduledActivity[]
@@ -215,15 +227,14 @@ export interface Plan {
 }
 
 export interface AppState {
-  schemaVersion: 2
+  schemaVersion: 3
   selectedTab: AppTab
   selectedPlanId: string | null
   selectedCalendarDate: string | null
-  selectedTripDays: string[]
-  selectedTravelMode: TravelMode
   displayCurrency: string
   timeFormat: TimeFormatPreference
   calendarAuthorizationState: CalendarAuthorizationState
+  calendarTombstones: CalendarTombstone[]
   demoMode: boolean
   calendarView?: 'seven' | 'week' | 'month'
   demoPlanning?: { plans: Plan[]; selectedPlanId: string | null; selectedCalendarDate: string | null }

@@ -5,7 +5,7 @@ import { clock, coordinates, dateTime, inRange, isRecord, nonempty, oneOf, optio
   validAges, validCounts, validOffer, whole } from '../domain/validation.ts'
 
 export const APP_STATE_STORAGE_KEY = 'near-me.app-state'
-export const APP_STATE_SCHEMA_VERSION = 2
+export const APP_STATE_SCHEMA_VERSION = 3
 
 export type AppStateLoadResult =
   | { status: 'ready'; state: AppState }
@@ -29,11 +29,10 @@ export function createInitialAppState(): AppState {
     selectedTab: 'Explore',
     selectedPlanId: null,
     selectedCalendarDate: null,
-    selectedTripDays: [],
-    selectedTravelMode: 'driving',
     displayCurrency: 'USD',
     timeFormat: 'device',
     calendarAuthorizationState: 'unauthorized',
+    calendarTombstones: [],
     demoMode: false,
     measurementSystem: 'us',
     savedSearches: [],
@@ -139,13 +138,50 @@ export function validateAppStateValue(value: unknown): AppStateValidationResult 
     }
   }
 
-  const migrated = value.schemaVersion === 1
-    ? {
-        ...value,
-        schemaVersion: APP_STATE_SCHEMA_VERSION,
-        measurementSystem: value.measurementSystem === undefined ? 'us' : value.measurementSystem,
+  let migrated: Record<string, unknown> = value
+  if (migrated.schemaVersion === 1) {
+    migrated = {
+      ...migrated,
+      schemaVersion: 2,
+      measurementSystem: migrated.measurementSystem === undefined ? 'us' : migrated.measurementSystem,
+    }
+  }
+  if (migrated.schemaVersion === 2) {
+    const legacySelectedDays = isStringArray(migrated.selectedTripDays) ? migrated.selectedTripDays : []
+    const legacyTravelMode = oneOf(migrated.selectedTravelMode, ['driving', 'walking', 'bicycling', 'transit'])
+      ? migrated.selectedTravelMode
+      : 'driving'
+    const migratePlanning = (planning: unknown, applyLegacyPreferences: boolean) => {
+      if (!isRecord(planning) || !Array.isArray(planning.plans)) return planning
+      return {
+        ...planning,
+        plans: planning.plans.map((plan, index) => {
+          if (!isRecord(plan) || 'tripPreferences' in plan) return plan
+          const isSelected = plan.id === planning.selectedPlanId ||
+            (planning.selectedPlanId === null && index === 0)
+          return {
+            ...plan,
+            tripPreferences: applyLegacyPreferences && isSelected
+              ? { selectedDays: legacySelectedDays, travelMode: legacyTravelMode }
+              : { selectedDays: [], travelMode: 'driving' },
+          }
+        }),
       }
-    : value
+    }
+    const migratedPlanning = migratePlanning(migrated, migrated.demoMode !== true)
+    const migratedDemoPlanning = migrated.demoPlanning === undefined
+      ? undefined
+      : migratePlanning(migrated.demoPlanning, migrated.demoMode === true)
+    migrated = {
+      ...migrated,
+      schemaVersion: APP_STATE_SCHEMA_VERSION,
+      plans: isRecord(migratedPlanning) ? migratedPlanning.plans : migrated.plans,
+      demoPlanning: migratedDemoPlanning,
+      calendarTombstones: [],
+    }
+    delete migrated.selectedTripDays
+    delete migrated.selectedTravelMode
+  }
 
   if (migrated.schemaVersion !== APP_STATE_SCHEMA_VERSION) {
     return {
@@ -166,7 +202,7 @@ export function validateAppStateValue(value: unknown): AppStateValidationResult 
   return {
     status: 'ready',
     state: migrated,
-    migrated: value.schemaVersion === 1,
+    migrated: value.schemaVersion !== APP_STATE_SCHEMA_VERSION,
   }
 }
 
@@ -177,11 +213,10 @@ function isAppState(value: unknown): value is AppState {
     isAppTab(value.selectedTab) &&
     isNullableString(value.selectedPlanId) &&
     (value.selectedCalendarDate === null || isDateKey(value.selectedCalendarDate)) &&
-    isStringArray(value.selectedTripDays) &&
-    ['driving', 'walking', 'bicycling', 'transit'].includes(String(value.selectedTravelMode)) &&
     isCurrencyCode(value.displayCurrency) &&
     ['device', '12-hour', '24-hour'].includes(String(value.timeFormat)) &&
     ['unauthorized', 'authorized'].includes(String(value.calendarAuthorizationState)) &&
+    Array.isArray(value.calendarTombstones) && value.calendarTombstones.every(validCalendarTombstone) &&
     typeof value.demoMode === 'boolean' &&
     (value.measurementSystem === 'us' || value.measurementSystem === 'metric') &&
     isRecordArray(value.savedSearches) &&
@@ -222,6 +257,9 @@ function validPlanning(value: Record<string, unknown>) {
 function validPlan(value: unknown) {
   return isRecord(value) && nonempty(value.id) && nonempty(value.name) && value.name.length <= 40 &&
     isRecord(value.dateRange) && isDateKey(value.dateRange.startDate) && whole(value.dateRange.lengthDays, 1, 30) &&
+    isRecord(value.tripPreferences) && isStringArray(value.tripPreferences.selectedDays) &&
+    value.tripPreferences.selectedDays.every(isDateKey) &&
+    oneOf(value.tripPreferences.travelMode, ['driving', 'walking', 'bicycling', 'transit']) &&
     oneOf(value.weatherProfile, ['any', 'sunny-outdoor', 'rainy-indoor']) && validCounts(value.travelerCounts) &&
     optional(value.tripBudgetUsd, (budget) => inRange(budget, 0, 100_000)) &&
     oneOf(value.budgetWarningState, ['none', 'over-budget', 'incomplete', 'over-budget-incomplete']) &&
@@ -231,6 +269,12 @@ function validPlan(value: unknown) {
       isRecord(event) && nonempty(event.eventId) &&
       oneOf(event.syncStatus, ['current', 'decision-required', 'kept-outside-plan', 'deletion-failed'])) &&
     Array.isArray(value.scheduledActivities) && value.scheduledActivities.every(validActivity)
+}
+
+function validCalendarTombstone(value: unknown) {
+  return isRecord(value) && nonempty(value.id) && nonempty(value.planName) &&
+    nonempty(value.activityName) && nonempty(value.eventId) &&
+    oneOf(value.syncStatus, ['decision-required', 'deletion-failed'])
 }
 
 function validHours(value: unknown) {

@@ -573,8 +573,8 @@ In Filter and Sort, type a radius directly into the number box. Use controlled p
 |---|---|---|
 | Type 3,000 miles, then switch to kilometers | The value is accepted and shown as 4,828.032 km after switching. The map covers the same area | Pass: the radius and map label show 4,828.032 km; live map coverage was not tested |
 | Type 3,000.1 miles or 4,828.033 km | The number box reports the limit in the selected unit. The last valid radius is preserved and the invalid entry sends no search request | Pass: 4,828.033 km shows the 4,828.032 km limit, preserves the last valid map radius, and disables search |
-| Submit 3,000 miles with places in multiple provider query areas | Each Nearby Search request stays at or below 50,000 meters. In-radius results from different areas are shown once per provider place ID, and results outside the selected radius are excluded | Pending: requires a configured Google Maps key and controlled live-provider responses |
-| Simulate a request limit that leaves part of the selected area unsearched | The full selected radius remains on the map and the results are labeled as partial coverage | Pending: partial provider coverage was not simulated |
+| Submit 3,000 miles with places in multiple provider query areas | Each place-search request stays within provider limits. In-radius results from different areas are shown once per provider place ID, and results outside the selected radius are excluded | Pending: large-radius multi-area Overpass behavior and controlled live-provider responses have not been verified; no Google Maps key is required |
+| Simulate a request limit that leaves part of the selected area unsearched | The full selected radius remains on the map and the results are labeled as partial coverage | Pending: partial Overpass coverage was not simulated |
 
 ### Case 2: Weather Plans Stay Separate
 
@@ -618,9 +618,9 @@ Expected total travel time: **2 + 3 + 4 = 9 minutes**
 
 | Output | Expected result | Actual result |
 |---|---|---|
-| Suggested stop order after H | A, B, C | Fill in after implementation |
-| Total travel time | 9 minutes | Fill in after implementation |
-| Saved itinerary before applying suggestion | Remains C, B, A | Fill in after implementation |
+| Suggested stop order after H | A, B, C | Blocked: the current OSRM adapter has no controlled travel-time table fixture for this case |
+| Total travel time | 9 minutes | Blocked: the current OSRM adapter has no controlled travel-time table fixture for this case |
+| Saved itinerary before applying suggestion | Remains C, B, A | Not verified in the browser |
 
 ### Case 4: Save One Plan to Google Calendar
 
@@ -628,9 +628,9 @@ Create Plan A with one activity and Plan B with a different activity. Select Pla
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Events added | Plan B’s scheduled activities only | Fill in after implementation |
-| Plan A activities | Not added | Fill in after implementation |
-| Save Plan B again | Existing event updates; no duplicate is created | Fill in after implementation |
+| Events added | Plan B’s scheduled activities only | Blocked: no authorized Calendar test account was available |
+| Plan A activities | Not added | Blocked: no authorized Calendar test account was available |
+| Save Plan B again | Existing event updates; no duplicate is created | Provider fixture tests verify deterministic-ID conflict reconciliation; live Calendar behavior is blocked pending authorization |
 
 ### Case 5: Trip Date Range Does Not Reschedule Activities
 
@@ -640,7 +640,7 @@ Create a plan starting January 1 with a trip length of 3 days. Add Activity A on
 |---|---|---|
 | Trip Map before changing the date range | Activities A and B are shown; Activity C is outside the range | Fill in after implementation |
 | Trip Map after changing the date range | Only Activity B is shown | Fill in after implementation |
-| Calendar activities after changing the date range | All three activities retain their original dates and times | Pending: the full date-range workflow awaits the Trip implementation. |
+| Calendar activities after changing the date range | All three activities retain their original dates and times | Not verified in the browser |
 
 ### Case 6: Trip Budget
 
@@ -682,7 +682,7 @@ Inputs:
 | Missing hours | The place is labeled `Hours unknown`, not incorrectly marked closed | Calculation test passed for the Hours unknown label; the Explore date-filter result was previously verified. |
 | Reservation label | Reservation required is shown | Pass: shown in the Provo Activity Center demo details |
 | Demo map and plans | Sample locations and Plan A/Plan B are available | Chrome showed bundled Demo plans and found Museum of Art within the 10-mile Explore search. |
-| Demo Calendar action | No real Google Calendar event is created | Pending: Calendar integration is part of a later build step |
+| Demo Calendar action | No real Google Calendar event is created | Not reverified in this Phase 5 pass; live Calendar authorization remains unavailable |
 
 ### Case 9: Saved Activities Available While Planning
 
@@ -704,8 +704,9 @@ Save a plan containing two activities to Google Calendar, then remove one activi
 | Removed activity event | The app asks whether to keep or delete its Google Calendar event | Fill in after implementation |
 | Keep choice | The event is not deleted, its mapping remains, and later saves do not prompt again | Fill in after implementation |
 | Later plan save | Kept-outside-plan event is not updated | Fill in after implementation |
-| Confirmed delete | The event mapping is removed only after Google Calendar confirms deletion | Fill in after implementation |
-| Delete failure | The mapping remains and the failure is shown | Fill in after implementation |
+| Confirmed delete | The event mapping is removed only after Google Calendar confirms deletion | Provider fixture test confirms an already-absent event is treated as completed; live deletion was not verified |
+| Delete failure | The mapping remains and the failure is shown | Not verified against an authorized Calendar account |
+| Whole-plan deletion | Unresolved mappings remain available for a user decision or retry | Code and storage validation added; browser deletion/retry flow not verified |
 
 ### Case 11: Device Time Format, Activity Time Zones, and Daylight-Saving Changes
 
@@ -740,7 +741,7 @@ Load valid data from a supported older schema version, then test a failed migrat
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Supported older version | Data migrates and remains intact | Pass: schema version 1 migrated to version 2; missing measurement units defaulted to US customary, and migrated data was stored only after validation |
+| Supported older version | Data migrates and remains intact | Automated tests pass for version 1 and version 2 migration to schema version 3; legacy Trip settings move to the active plan, other plans receive defaults, and migrated data is stored only after validation |
 | Migration failure | Original data remains available and is not overwritten | Pass: simulated quota failure returned a migration error and left the original stored value unchanged |
 | Malformed data | Recoverable error is shown with export or reset options | Pass: malformed JSON remained untouched; the error was shown and the recovery panel opened with Reset app data available |
 | Unknown future version | Data is reported as unsupported and is not overwritten | Pass: future-version data remained untouched, was reported as unsupported, and Reset app data was available |
@@ -826,8 +827,10 @@ Create Plan A and Plan B with different dates, activities, and route orders. Swi
 | Check | Expected result | Actual result |
 |---|---|---|
 | Switch in Plan | The calendar and plan summary reflect Plan B | Fill in after implementation |
-| Open Trip and switch plans | Trip opens on Plan B and shows its itinerary. Selecting Plan A refreshes the map, trip dates, itinerary, and route order for Plan A | Fill in after implementation |
-| Return to Plan | Plan A remains selected. Switching back to Plan B shows its original dates, activities, and route order | Fill in after implementation |
+| Open Trip and switch plans | Trip opens on Plan B and shows its itinerary. Selecting Plan A refreshes the map, trip dates, itinerary, and route order for Plan A | Not verified in the browser; per-plan preference migration has automated coverage |
+| Return to Plan | Plan A remains selected. Switching back to Plan B shows its original dates, activities, and route order | Not verified in the browser |
+| Per-plan Trip preferences | Changing selected days or travel mode on one plan does not change another plan | Automated test confirms new plans have independent day arrays and travel-mode preferences; browser switching was not verified |
+| No saved plans | Trip explains how to create a plan instead of presenting a broken or misleading selection | Pass: with no persisted plans, Trip displayed “No trip plan yet” and directed the user to Plan |
 
 ### Case 21: Explore Filter Controls and Layout Switcher
 

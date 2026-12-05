@@ -102,7 +102,7 @@ function App() {
       return
     }
 
-    const result = saveAppState(nextState)
+    const result = saveAppState(nextState.demoMode ? { ...nextState, demoMode: false } : nextState)
     setStorageMessage(result.success ? null : `Could not save ${action}. ${result.message}`)
   }
 
@@ -182,6 +182,7 @@ function App() {
     }
     updateAppState({ ...appState, calendarView: patch.calendarView ?? appState.calendarView,
       timeFormat: patch.timeFormat ?? appState.timeFormat,
+      calendarTombstones: patch.calendarTombstones ?? appState.calendarTombstones,
       demoPlanning: {
         plans: patch.plans ?? planning.plans,
         selectedPlanId: patch.selectedPlanId ?? planning.selectedPlanId,
@@ -197,8 +198,7 @@ function App() {
     }
     updateAppState({
       ...appState,
-      selectedTripDays: patch.selectedTripDays ?? appState.selectedTripDays,
-      selectedTravelMode: patch.selectedTravelMode ?? appState.selectedTravelMode,
+      calendarTombstones: patch.calendarTombstones ?? appState.calendarTombstones,
       demoPlanning: {
         plans: patch.plans ?? planning.plans,
         selectedPlanId: patch.selectedPlanId ?? planning.selectedPlanId,
@@ -272,8 +272,7 @@ function App() {
       state={{
         plans: planning.plans,
         selectedPlanId: planning.selectedPlanId,
-        selectedTripDays: appState.selectedTripDays,
-        selectedTravelMode: appState.selectedTravelMode,
+        calendarTombstones: appState.calendarTombstones,
         timeFormat: appState.timeFormat,
       }}
       demo={appState.demoMode}
@@ -299,6 +298,14 @@ function App() {
           </span>
         </button>
         <div className="header-actions">
+          <button
+            aria-pressed={appState.demoMode}
+            className="demo-toggle"
+            onClick={() => setAppState((current) => ({ ...current, demoMode: !current.demoMode }))}
+            type="button"
+          >
+            {appState.demoMode ? 'Exit Demo' : 'Try Demo'}
+          </button>
           <span className="local-first-badge">
             <span aria-hidden="true" className="status-dot" />
             Local-first planning

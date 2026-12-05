@@ -98,4 +98,7 @@
 - Asked: Push the latest changes.
 - Changed: Confirmed `main` was already synchronized with `origin/main`; recorded this request in the correct prompt log.
 - Worked: No pending project changes were present; this prompt-log update is being pushed.
+- Asked: Review remaining specification and Phase 5 gaps (excluding Google Maps), retain OSM/OSRM and Google Calendar scope, and implement per-plan Trip preferences.
+- Changed: Added per-plan Trip preferences and schema migration, stale-route invalidation, Calendar create/delete reconciliation and whole-plan tombstones, focused tests, documentation updates, and the missing Try Demo / Exit Demo control.
+- Worked: All 38 Node tests, lint, TypeScript/build, and whitespace checks passed. Browser checks confirmed Trip's no-plan guidance and that Try Demo opens the Plan A itinerary; live Calendar/supplier access, cold-offline Demo, broad browser/accessibility, and controlled routing scenarios remain unverified or externally blocked.
 *** End of File

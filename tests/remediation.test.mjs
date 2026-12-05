@@ -46,6 +46,15 @@ test('adult price cap rejects child, stale, unconfirmed, and unusable quotes', (
   assert.equal(search([{ ...adult, originalAmount: 40 }]).length, 1)
 })
 
+test('new plans keep their Trip preferences independent', () => {
+  const planA = newPlan('Plan A')
+  const planB = newPlan('Plan B')
+  planA.tripPreferences.selectedDays.push(date)
+  planA.tripPreferences.travelMode = 'walking'
+
+  assert.deepEqual(planB.tripPreferences, { selectedDays: [], travelMode: 'driving' })
+})
+
 test('invalid nested live and Demo plans are rejected without rewriting storage', () => {
   const valid = createInitialAppState()
   for (const patch of [{ plans: [{}] }, { plans: [{ ...newPlan('Broken'), scheduledActivities: [{}] }] },
@@ -60,8 +69,14 @@ test('invalid nested live and Demo plans are rejected without rewriting storage'
   assert.equal(loadAppState().status, 'ready')
 })
 
-test('version-one data migrates to version two with US customary defaults', () => {
+test('version-one data migrates to version three with US customary and plan Trip defaults', () => {
   const legacyState = createInitialAppState()
+  const plan = newPlan('Legacy plan')
+  delete plan.tripPreferences
+  legacyState.plans = [plan]
+  legacyState.selectedPlanId = plan.id
+  legacyState.selectedTripDays = ['2026-12-05']
+  legacyState.selectedTravelMode = 'walking'
   delete legacyState.measurementSystem
   legacyState.schemaVersion = 1
   const storage = new Map([[APP_STATE_STORAGE_KEY, JSON.stringify(legacyState)]])
@@ -75,8 +90,74 @@ test('version-one data migrates to version two with US customary defaults', () =
   const result = loadAppState()
   assert.equal(result.status, 'ready')
   assert.equal(result.state.measurementSystem, 'us')
-  assert.equal(result.state.schemaVersion, 2)
-  assert.equal(JSON.parse(storage.get(APP_STATE_STORAGE_KEY)).schemaVersion, 2)
+  assert.equal(result.state.schemaVersion, 3)
+  assert.deepEqual(result.state.plans[0].tripPreferences, {
+    selectedDays: ['2026-12-05'],
+    travelMode: 'walking',
+  })
+  assert.equal('selectedTripDays' in result.state, false)
+  assert.equal(JSON.parse(storage.get(APP_STATE_STORAGE_KEY)).schemaVersion, 3)
+})
+
+test('version-two global Trip settings migrate only to the active plan', () => {
+  const legacyState = createInitialAppState()
+  const planA = newPlan('Plan A')
+  const planB = newPlan('Plan B')
+  delete planA.tripPreferences
+  delete planB.tripPreferences
+  legacyState.schemaVersion = 2
+  legacyState.plans = [planA, planB]
+  legacyState.selectedPlanId = planB.id
+  legacyState.selectedTripDays = ['2026-12-06']
+  legacyState.selectedTravelMode = 'bicycling'
+  delete legacyState.calendarTombstones
+  const storage = new Map([[APP_STATE_STORAGE_KEY, JSON.stringify(legacyState)]])
+  globalThis.window = {
+    localStorage: {
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, value),
+    },
+  }
+
+  const result = loadAppState()
+  assert.equal(result.status, 'ready')
+  assert.deepEqual(result.state.plans[0].tripPreferences, { selectedDays: [], travelMode: 'driving' })
+  assert.deepEqual(result.state.plans[1].tripPreferences, {
+    selectedDays: ['2026-12-06'],
+    travelMode: 'bicycling',
+  })
+  assert.deepEqual(result.state.calendarTombstones, [])
+  assert.equal(JSON.parse(storage.get(APP_STATE_STORAGE_KEY)).schemaVersion, 3)
+  assert.equal('selectedTravelMode' in JSON.parse(storage.get(APP_STATE_STORAGE_KEY)), false)
+})
+
+test('Calendar tombstones accept only decision and retry states', () => {
+  const originalWindow = globalThis.window
+  const state = createInitialAppState()
+  const tombstone = {
+    id: 'deleted-plan:activity',
+    planName: 'Deleted plan',
+    activityName: 'Museum visit',
+    eventId: 'calendar-event-id',
+    syncStatus: 'decision-required',
+  }
+  try {
+    globalThis.window = { localStorage: { getItem: () => JSON.stringify({
+      ...state,
+      calendarTombstones: [tombstone],
+    }) } }
+    const valid = loadAppState()
+    assert.equal(valid.status, 'ready')
+    assert.deepEqual(valid.state.calendarTombstones, [tombstone])
+
+    globalThis.window = { localStorage: { getItem: () => JSON.stringify({
+      ...state,
+      calendarTombstones: [{ ...tombstone, syncStatus: 'current' }],
+    }) } }
+    assert.equal(loadAppState().status, 'error')
+  } finally {
+    globalThis.window = originalWindow
+  }
 })
 
 test('failed migration preserves the original and malformed or future data is not rewritten', () => {
@@ -96,7 +177,7 @@ test('failed migration preserves the original and malformed or future data is no
 
   for (const savedValue of [
     '{invalid json',
-    JSON.stringify({ ...createInitialAppState(), schemaVersion: 3 }),
+    JSON.stringify({ ...createInitialAppState(), schemaVersion: 4 }),
   ]) {
     let writes = 0
     globalThis.window = {

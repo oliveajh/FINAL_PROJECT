@@ -234,6 +234,7 @@ export function planWeather(labels: string[]) {
 export function newPlan(name: string): Plan {
   return {
     id: crypto.randomUUID(), name, dateRange: { startDate: dateKey(), lengthDays: 7 }, weatherProfile: 'any',
+    tripPreferences: { selectedDays: [], travelMode: 'driving' },
     travelerCounts: { adult: 1 }, scheduledActivities: [], routeOrderByDate: {}, calendarEvents: {}, budgetWarningState: 'none',
   }
 }
