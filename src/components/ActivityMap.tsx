@@ -1,3 +1,7 @@
+import { useEffect } from 'react'
+import { Circle, MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
 import type { DistanceUnit, SearchLocation } from '../domain/models'
 import type { ExploreResult } from '../domain/explore'
 
@@ -7,21 +11,48 @@ interface ActivityMapProps {
   distanceUnit: DistanceUnit
   places: ExploreResult[]
   selectedPlaceId: string | null
-  demoMode: boolean
   onSelectPlace: (placeId: string) => void
-  onEnableDemo: () => void
 }
 
-export function ActivityMap({ center, radiusMeters, distanceUnit }: ActivityMapProps) {
-  if (!center) return <div className="map-empty" role="status">Search for a location to see the area on the map.</div>
-  const latitudeDelta = Math.max(0.025, radiusMeters / 111_000 * 1.25)
-  const longitudeDelta = Math.max(0.025, latitudeDelta / Math.max(0.15, Math.cos(center.latitude * Math.PI / 180)))
-  const bbox = [center.longitude - longitudeDelta, center.latitude - latitudeDelta,
-    center.longitude + longitudeDelta, center.latitude + latitudeDelta].join('%2C')
-  const embedUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${center.latitude}%2C${center.longitude}`
+export function ActivityMap({ center, radiusMeters, distanceUnit, places, selectedPlaceId, onSelectPlace }: ActivityMapProps) {
+  if (!center) return <div className="map-empty" role="status">Search for a location to see nearby activities on the map.</div>
   const radius = distanceUnit === 'miles' ? `${(radiusMeters / 1609.344).toFixed(1)} miles` : `${(radiusMeters / 1000).toFixed(1)} kilometers`
   return <div className="google-map-frame osm-map-frame">
-    <iframe title={`OpenStreetMap near ${center.label}`} src={embedUrl} loading="lazy" />
+    <MapContainer center={[center.latitude, center.longitude]} zoom={zoomForRadius(radiusMeters)} scrollWheelZoom className="openstreetmap-map">
+      <TileLayer
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+      />
+      <MapViewport center={center} radiusMeters={radiusMeters} />
+      <Circle center={[center.latitude, center.longitude]} radius={radiusMeters} pathOptions={{ color: '#be6243', fillOpacity: 0.08 }} />
+      {places.map((place, index) => <Marker
+        key={place.providerPlaceId}
+        position={[place.coordinates.latitude, place.coordinates.longitude]}
+        icon={activityIcon(index + 1, selectedPlaceId === place.providerPlaceId)}
+        eventHandlers={{ click: () => onSelectPlace(place.providerPlaceId) }}
+      ><Popup><strong>{index + 1}. {place.name}</strong><br />{place.category}</Popup></Marker>)}
+    </MapContainer>
     <div className="osm-map-caption">Search area: {radius} · © OpenStreetMap contributors</div>
   </div>
+}
+
+function MapViewport({ center, radiusMeters }: { center: SearchLocation; radiusMeters: number }) {
+  const map = useMap()
+  useEffect(() => {
+    map.setView([center.latitude, center.longitude], zoomForRadius(radiusMeters))
+  }, [center.latitude, center.longitude, map, radiusMeters])
+  return null
+}
+
+function activityIcon(number: number, selected: boolean) {
+  return L.divIcon({
+    className: `osm-activity-marker${selected ? ' is-selected' : ''}`,
+    html: `<span>${number}</span>`,
+    iconSize: [30, 30],
+    iconAnchor: [15, 15],
+  })
+}
+
+function zoomForRadius(radiusMeters: number) {
+  return Math.max(2, Math.min(16, Math.round(15 - Math.log2(Math.max(radiusMeters / 1000, 1)))))
 }

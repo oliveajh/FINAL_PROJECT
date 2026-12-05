@@ -201,7 +201,6 @@ function App() {
           key={appState.demoMode ? 'demo' : 'live'}
           lists={workspace.lists}
           measurementSystem={workspace.measurementSystem ?? 'us'}
-          onEnableDemo={() => updateAppState({ ...appState, demoMode: true })}
           timeFormat={appState.timeFormat}
           onSchedule={scheduleActivity}
           onNavigateToSaved={() => selectTab('Saved')}

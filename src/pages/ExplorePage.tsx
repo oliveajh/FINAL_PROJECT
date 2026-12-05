@@ -44,7 +44,6 @@ interface ExplorePageProps {
   timeFormat: TimeFormatPreference
   onSchedule: (activity: SavedActivity) => void
   onNavigateToSaved: () => void
-  onEnableDemo: () => void
 }
 
 const defaultFilters: SearchFilters = {
@@ -74,7 +73,6 @@ export function ExplorePage({
   timeFormat,
   onSchedule,
   onNavigateToSaved,
-  onEnableDemo,
 }: ExplorePageProps) {
   const [locationQuery, setLocationQuery] = useState(initialSearch?.locationText ?? '')
   const [location, setLocation] = useState<SearchLocation | null>(
@@ -530,9 +528,7 @@ export function ExplorePage({
           <div className="map-display">
             <ActivityMap
               center={location}
-              demoMode={demoMode}
               distanceUnit={filters.distanceUnit}
-              onEnableDemo={onEnableDemo}
               onSelectPlace={setSelectedPlaceId}
               places={filteredPlaces}
               radiusMeters={radiusMeters}
@@ -571,7 +567,6 @@ export function ExplorePage({
             {!location && (
               <div className="empty-panel">
                 <p>Choose a location and search for activities in Filter and Sort.</p>
-                <button className="text-button" onClick={onEnableDemo} type="button">Try offline Demo data</button>
               </div>
             )}
             {location && places.length === 0 && !isSearching && !searchError && (

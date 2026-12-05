@@ -1052,12 +1052,14 @@ button:disabled {
   background: #e7e5d5;
 }
 
-.google-map {
+.openstreetmap-map {
   width: 100%;
   height: min(68vh, 46rem);
   min-height: 28rem;
 }
-.osm-map-frame iframe { width: 100%; height: 100%; min-height: 26rem; border: 0; }
+.osm-activity-marker { background: transparent; border: 0; }
+.osm-activity-marker span { display: grid; width: 28px; height: 28px; place-items: center; border: 2px solid #fff; border-radius: 50%; background: #be6243; color: #fff; font-weight: 800; box-shadow: 0 1px 5px #17232c80; }
+.osm-activity-marker.is-selected span { background: #28333d; transform: scale(1.15); }
 .osm-map-caption { position: absolute; inset: auto 0 0; padding: .35rem .6rem; background: #fff; font-size: .75rem; }
 
 .map-empty,
@@ -1486,7 +1488,7 @@ button:disabled {
 
   .demo-map-frame,
   .google-map-frame,
-  .google-map {
+  .openstreetmap-map {
     height: 50vh;
     min-height: 22rem;
   }
@@ -1521,7 +1523,7 @@ button:disabled {
 
   .google-map-frame,
   .demo-map-frame,
-  .google-map {
+  .openstreetmap-map {
     min-height: 18rem;
   }
 
@@ -1655,7 +1657,7 @@ button:disabled {
 
 .app-shell.layout-mode-phone .demo-map-frame,
 .app-shell.layout-mode-phone .google-map-frame,
-.app-shell.layout-mode-phone .google-map {
+.app-shell.layout-mode-phone .openstreetmap-map {
   height: 50vh;
   min-height: 18rem;
 }
@@ -1702,7 +1704,7 @@ button:disabled {
 
   .app-shell.layout-mode-computer .demo-map-frame,
   .app-shell.layout-mode-computer .google-map-frame,
-  .app-shell.layout-mode-computer .google-map {
+  .app-shell.layout-mode-computer .openstreetmap-map {
     height: min(68vh, 42rem);
     min-height: 28rem;
   }

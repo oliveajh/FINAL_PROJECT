@@ -322,9 +322,7 @@ export function TripPage({ state, demo, onChange, onViewPlan }: Props) {
             distanceUnit="miles"
             places={mapPlaces}
             selectedPlaceId={null}
-            demoMode={demo}
             onSelectPlace={() => undefined}
-            onEnableDemo={() => undefined}
           />
         </div>
         <aside className="trip-itinerary" aria-label="Trip itinerary">
