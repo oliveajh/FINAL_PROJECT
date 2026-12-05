@@ -90,6 +90,9 @@
 - Asked: Commit and push.
 - Changed: Verified the Phase Five implementation commit `f84ad07` was already on `origin/main`; recorded this request in the correct prompt log.
 - Worked: The pull succeeded and no project-code changes were pending. This prompt-log entry is being committed and pushed separately.
+- Asked: Keep the Filter and Sort dropdown above the map.
+- Changed: Raised the fixed filter panel above Leaflet layers and controls, while keeping dialogs above the panel.
+- Worked: Lint, TypeScript, and production build passed. Browser stacking checks confirmed the panel stays above the map on desktop and phone. The existing bundle-size warning remains.
 
 ## 2026-12-05
 - Asked: Improve Explore search errors and retry, phone layouts, inline activity details, destination-aware currency conversion and selection, and Trip plan selection without replacing existing features.

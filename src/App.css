@@ -1182,7 +1182,7 @@ button:disabled {
   position: fixed;
   top: 7rem;
   right: max(1.5rem, calc((100vw - 76rem) / 2));
-  z-index: 4;
+  z-index: 1001;
   display: grid;
   gap: 0.65rem;
   width: min(25rem, calc(100vw - 3rem));
@@ -1291,7 +1291,7 @@ button:disabled {
 .dialog-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 6;
+  z-index: 1002;
   display: grid;
   place-items: center;
   padding: 1rem;
