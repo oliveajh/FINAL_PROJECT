@@ -103,3 +103,29 @@
 - Assistant implementation choices: Added automatic expansion of the recovery panel when saved data cannot be loaded so recovery actions are immediately visible.
 - Changed: Added validated schema version 1-to-2 migration, versioned backup export/import with credential-field stripping, restore preview and confirmation, reset confirmation, explicit currency-loading errors, and focused migration/backup tests. Updated README and Step Five validation results.
 - Worked: Typecheck, lint, production build, and all 24 Node tests passed. Browser checks passed for migration, corrupted/future-data preservation and recovery, valid backup preview/confirmation/restore/reload, invalid-backup preservation, and reset. OAuth authorization remained blocked because no authorized Calendar test account was available; live credentials were not used.
+
+## 2026-12-04
+- Prompting GitHub user: oliveajh.
+- Asked: “fix those issues?” following questions about removing scheduled activities and whether the map works.
+- User ideas and decisions: Asked to address the Plan removal and map usability issues; no request was made to change providers or make removal delete saved activities.
+- Assistant implementation choices: Exposed a clearly named **Remove from plan** action on each scheduled card while preserving confirmation and saved records; clear stale location errors when a valid saved search is restored.
+- Changed: Added the direct removal control and responsive styling, cleared old location lookup errors during valid searches/restores, and clarified in README/spec that Demo maps are illustrative. Added and recorded removal and stale-error validation checks.
+- Worked: Pull confirmed the branch was up to date. Typecheck, lint, production build, and all 24 Node tests passed. Browser checks confirmed that a failed location lookup is cleared by restoring Provo weekend and that canceling/confirming removal behaves as expected. The live Google Map still requires the user's restricted API key configured locally; the Demo map and its activity markers render without it.
+
+## 2026-12-04
+- Prompting GitHub user: oliveajh (inferred from the active promptO.md context).
+- Asked: “pick up where copilot left off, make sure to read agents.md and find all the errors or things that need to be fixed. currently the webpage does not function out of this tab”
+- Changed: Read AGENTS.md and spec.md, pulled the latest branch, reviewed the working tree, the startup files, project scripts, and recent edits. No code change was made because this environment has no `node` or `npm` executable, so the project cannot be built or validated here and the reported in-tab failure could not be reproduced.
+- Worked: Pull succeeded and `git diff --check` passed. Build validation was blocked because `npm` is unavailable. Existing README instructions require running `npm install` then `npm run dev`; no running dev server or browser tab connection is available from this shell.
+
+## 2026-12-04
+- Prompting GitHub user: oliveajh (inferred from the active promptO.md context).
+- Asked: Fix the blank page at https://oliveajh.github.io/FINAL_PROJECT/ and authorized needed changes.
+- Changed: Set Vite's production base path to `/FINAL_PROJECT/` in vite.config.ts so built asset URLs resolve under the GitHub Pages project path.
+- Worked: Source inspection confirmed the deployment uses a project subpath while Vite had its default root base. `git diff --check` passed. Could not run the production build because Node.js/npm are unavailable in this environment; the public page could not be fetched by the available web reader. Deployment still needs the changed build published to GitHub Pages.
+
+## 2026-12-04
+- Prompting GitHub user: oliveajh (inferred from the active promptO.md context).
+- Asked: “make sure to commit after each time”
+- Changed: Committed the GitHub Pages base-path correction and its related request log entry. Left other existing working-tree changes unstaged.
+- Worked: Build and validation were intentionally not run at the user's direction. Commit records the source and log change only.
