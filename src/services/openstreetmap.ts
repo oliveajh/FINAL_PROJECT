@@ -1,9 +1,9 @@
 import type { SearchLocation } from '../domain/models'
 import type { PlaceSearchRequest, PlaceSearchResponse, PlaceSearchResult } from './contracts'
-import { haversineMeters, isValidCoordinates } from '../domain/explore'
+import { haversineMeters, isValidCoordinates } from '../domain/explore.ts'
 
 const photonUrl = 'https://photon.komoot.io/api/'
-const overpassUrls = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']
+const overpassBase = 'https://ovp.dresel.systems/api-'
 const maximumOverpassRadius = 50_000
 
 export async function geocodeLocation(query: string): Promise<SearchLocation[]> {
@@ -28,18 +28,12 @@ export async function searchOpenStreetMap(request: PlaceSearchRequest): Promise<
   const queryText = request.activityQuery?.trim()
   const nameFilter = queryText ? `['name'~"${escapeOverpassRegex(queryText)}",i]` : ''
   const query = `[out:json][timeout:20];(nwr(around:${Math.round(radius)},${request.center.latitude},${request.center.longitude})[amenity]${nameFilter};nwr(around:${Math.round(radius)},${request.center.latitude},${request.center.longitude})[tourism]${nameFilter};nwr(around:${Math.round(radius)},${request.center.latitude},${request.center.longitude})[leisure]${nameFilter};nwr(around:${Math.round(radius)},${request.center.latitude},${request.center.longitude})[natural]${nameFilter};);out center tags 100;`
-  let response: Response | undefined
-  for (const url of overpassUrls) {
-    try {
-      const candidate = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: new URLSearchParams({ data: query }) })
-      if (candidate.ok) { response = candidate; break }
-      if (candidate.status === 429 || candidate.status === 502 || candidate.status === 503 || candidate.status === 504) continue
-      throw new Error('Nearby place search returned an error. Please try again.')
-    } catch (error) {
-      if (error instanceof Error && error.message.includes('returned an error')) throw error
-    }
+  const endpoint = overpassBase + overpassRegion(request.center) + '/interpreter'
+  const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: new URLSearchParams({ data: query }) })
+  if (response.status === 429 || response.status === 502 || response.status === 503 || response.status === 504) {
+    throw new Error('OpenStreetMap place search is temporarily busy. Please try again in a moment.')
   }
-  if (!response) throw new Error('OpenStreetMap place search is temporarily busy. Please try again in a moment.')
+  if (!response.ok) throw new Error('Nearby place search returned an error. Please try again.')
   const data: unknown = await response.json()
   if (!isOverpassResponse(data)) throw new Error('Nearby place search returned an unexpected response.')
   const places = data.elements.flatMap((element): PlaceSearchResult[] => {
@@ -67,6 +61,16 @@ export async function searchOpenStreetMap(request: PlaceSearchRequest): Promise<
     coveragePartial: request.radiusMeters > maximumOverpassRadius,
     failedQueryCount: 0,
   }
+}
+
+function overpassRegion(center: { latitude: number; longitude: number }) {
+  if (center.longitude < -30 && center.longitude > -170) return 'na'
+  if (center.longitude <= -170 || center.longitude >= 150) return 'oc'
+  if (center.longitude >= 110) return 'as'
+  if (center.longitude >= 20 && center.longitude < 110) return 'as'
+  if (center.longitude >= -30 && center.longitude < 60 && center.latitude < 35) return 'af'
+  if (center.longitude >= -30 && center.longitude < 60) return 'eu'
+  return 'sa'
 }
 
 function escapeOverpassRegex(value: string) {

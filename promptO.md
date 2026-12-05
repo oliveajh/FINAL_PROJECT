@@ -165,3 +165,9 @@
 - Asked: “okay lets make all thsoe replacements” to remove Google Maps/Places/Routes and make real search work without Demo mode.
 - Changed: Replaced Google location lookup with Photon, nearby activity lookup with OpenStreetMap Overpass, map display with an attributed OSM embed, and driving route requests with OSRM. Restored normal non-Demo startup, removed Google Maps key wiring and its loader dependency, and updated README/spec references. Google Calendar remains separate and optional.
 - Worked: Production build, lint, all 24 existing tests, and diff checks passed. Photon and OSRM live smoke checks responded; Overpass primary was at capacity and the alternate endpoint returned a server-side database error during smoke checks, so live place search availability remains dependent on those public services recovering. Pushing the fallback integration for deployment.
+
+## 2026-12-04
+- Prompting GitHub user: oliveajh (inferred from the active promptO.md context).
+- Asked: “great the map works, but how to get the activity results to work? we cna change what apis we are using, we just need it to work”
+- Changed: Replaced the overloaded global Overpass endpoint with regional, no-key Overpass endpoints; the app now selects a region based on the search coordinates. Added tests for Photon geocoding and regional Overpass result mapping.
+- Worked: A live nearby-place query to the North America regional endpoint returned OSM elements. Production build, lint, all 26 Node tests, and diff checks passed. Public shared-service availability can still vary.

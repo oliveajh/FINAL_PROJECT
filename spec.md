@@ -910,7 +910,7 @@ In Demo mode, remove a scheduled activity from the Plan calendar. Check cancella
 
 - Photon geocoder: https://github.com/komoot/photon
 - OpenStreetMap tile policy: https://operations.osmfoundation.org/policies/tiles/
-- Overpass API: https://wiki.openstreetmap.org/wiki/Overpass_API
+- Regional Overpass services: https://wiki.openstreetmap.org/wiki/Overpass_API
 - OSRM API: https://project-osrm.org/docs/v5.24.0/api/
 - Open-Meteo Forecast API: https://open-meteo.com/en/docs
 - Tripadvisor Terra platform: https://docs.terra.tripadvisor.com/docs/overview

@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { geocodeLocation, searchOpenStreetMap } from '../src/services/openstreetmap.ts'
+
+test('Photon resolves typed location searches without an API key', async () => {
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    type: 'FeatureCollection',
+    features: [{ geometry: { coordinates: [-111.6585, 40.2338] }, properties: { name: 'Provo', state: 'Utah', country: 'United States' } }],
+  }), { status: 200 })
+  try {
+    assert.deepEqual(await geocodeLocation('Provo, Utah'), [{
+      label: 'Provo, Utah, United States', latitude: 40.2338, longitude: -111.6585,
+    }])
+  } finally { globalThis.fetch = originalFetch }
+})
+
+test('Overpass returns nearby named places and uses the regional no-key endpoint', async () => {
+  const originalFetch = globalThis.fetch
+  let requestedUrl = ''
+  globalThis.fetch = async (input) => {
+    requestedUrl = String(input)
+    return new Response(JSON.stringify({ elements: [
+      { type: 'node', id: 123, lat: 40.234, lon: -111.659, tags: { name: 'City Museum', tourism: 'museum' } },
+      { type: 'node', id: 456, lat: 41, lon: -111, tags: { tourism: 'museum' } },
+    ] }), { status: 200 })
+  }
+  try {
+    const result = await searchOpenStreetMap({ center: { latitude: 40.2338, longitude: -111.6585 }, radiusMeters: 1000 })
+    assert.match(requestedUrl, /ovp\.dresel\.systems\/api-na\/interpreter/)
+    assert.equal(result.places.length, 1)
+    assert.equal(result.places[0].name, 'City Museum')
+    assert.equal(result.places[0].providerPlaceId, 'osm:node:123')
+    assert.equal(result.coveragePartial, false)
+  } finally { globalThis.fetch = originalFetch }
+})
