@@ -141,3 +141,9 @@
 - Asked: “please do everything all of the things that we need to do to make it start working on the webpage from github”
 - Changed: Added a GitHub Actions workflow that installs the locked dependencies, builds the Vite app, uploads `dist`, and deploys to GitHub Pages when `main` is updated or manually dispatched.
 - Worked: `npm run build`, `npm run lint`, and all 24 existing Node tests passed. Pushing the workflow should trigger deployment; GitHub Pages must use the GitHub Actions source if it was previously configured for branch publishing.
+
+## 2026-12-04
+- Prompting GitHub user: oliveajh (inferred from the active promptO.md context).
+- Asked: “okay. let me know whe you are finished” after I found the live page still serving source HTML.
+- Changed: Triggering a fresh Pages build after the repository's Pages source was switched to GitHub Actions; the earlier successful workflow ran before that switch.
+- Worked: Pending fresh Actions deployment and live asset-path verification.
