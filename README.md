@@ -6,7 +6,7 @@ Near Me is a local-first trip-planning web app for discovering nearby activities
 
 Explore uses OpenStreetMap data for location lookup and nearby place search, with no API key or sign-in required. The map scrolls with the page; activity search lives in Filter and Sort, and results appear below the map. Open-Meteo provides forecasts. Public geocoding, place-search, routing, and map-tile services require an internet connection and may throttle requests or be temporarily unavailable. The map displays OpenStreetMap attribution.
 
-Google Maps and Places are no longer used. Google Calendar remains an optional separate integration. No authorized activity-price provider is configured, so live results do not show fabricated supplier offers. Demo mode remains available for bundled offline examples.
+Google Maps and Places are no longer used. Google Calendar remains an optional separate integration. No authorized activity-price provider is configured, so live results do not show fabricated supplier offers. The application always starts in live search mode.
 
 User searches, saved activities, and lists are stored in the browser's `localStorage`; they are not synchronized between devices. Demo workspace changes are temporary and separate from user data.
 

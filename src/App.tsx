@@ -47,7 +47,7 @@ const pageContent: Record<AppTab, { eyebrow: string; title: string; description:
 function App() {
   const [loadResult, setLoadResult] = useState(loadAppState)
   const [appState, setAppState] = useState<AppState>(() =>
-    loadResult.status === 'ready' ? loadResult.state : createInitialAppState(),
+    loadResult.status === 'ready' ? { ...loadResult.state, demoMode: false } : createInitialAppState(),
   )
   const [storageMessage, setStorageMessage] = useState(
     loadResult.status === 'error' ? loadResult.message : null,
@@ -282,14 +282,6 @@ function App() {
             <span aria-hidden="true" className="status-dot" />
             Local-first planning
           </span>
-          <button
-            aria-pressed={appState.demoMode}
-            className={appState.demoMode ? 'demo-toggle is-active' : 'demo-toggle'}
-            onClick={() => updateAppState({ ...appState, demoMode: !appState.demoMode }, 'Demo setting')}
-            type="button"
-          >
-            {appState.demoMode ? 'Exit Demo' : 'Try Demo'}
-          </button>
         </div>
       </header>
 

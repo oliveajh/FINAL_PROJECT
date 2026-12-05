@@ -171,3 +171,9 @@
 - Asked: “great the map works, but how to get the activity results to work? we cna change what apis we are using, we just need it to work”
 - Changed: Replaced the overloaded global Overpass endpoint with regional, no-key Overpass endpoints; the app now selects a region based on the search coordinates. Added tests for Photon geocoding and regional Overpass result mapping.
 - Worked: A live nearby-place query to the North America regional endpoint returned OSM elements. Production build, lint, all 26 Node tests, and diff checks passed. Public shared-service availability can still vary.
+
+## 2026-12-04
+- Prompting GitHub user: oliveajh (inferred from the active promptO.md context).
+- Asked: “okay i searched roosevelt utah and no activities came up”
+- Changed: Found and corrected a stale Demo-mode preference from the previous no-key build: the app now always starts in live search mode, and the Demo mode switch was removed from the header. README now describes the live-only startup.
+- Worked: Photon returned Roosevelt, Utah coordinates; the correct 10-mile Overpass query returned nearby OSM activity records; production build, lint, all 26 tests, and diff checks passed. Publishing this fix.
