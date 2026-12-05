@@ -177,3 +177,9 @@
 - Asked: “okay i searched roosevelt utah and no activities came up”
 - Changed: Found and corrected a stale Demo-mode preference from the previous no-key build: the app now always starts in live search mode, and the Demo mode switch was removed from the header. README now describes the live-only startup.
 - Worked: Photon returned Roosevelt, Utah coordinates; the correct 10-mile Overpass query returned nearby OSM activity records; production build, lint, all 26 tests, and diff checks passed. Publishing this fix.
+
+## 2026-12-04
+- Prompting GitHub user: oliveajh (inferred from the active promptO.md context).
+- Asked: “still no working activities” after the Roosevelt live-search fix.
+- Changed: Reproduced Roosevelt search: Photon resolved the location and Overpass returned 40 nearby places; the app's normal distance/filter pipeline retained all 40. Changed location selection to immediately run nearby search, and expanded activity text matching to OSM name/category tags.
+- Worked: Production build, lint, all 27 tests, and diff checks passed. Publishing the interaction fix.

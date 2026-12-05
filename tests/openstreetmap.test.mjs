@@ -34,3 +34,18 @@ test('Overpass returns nearby named places and uses the regional no-key endpoint
     assert.equal(result.coveragePartial, false)
   } finally { globalThis.fetch = originalFetch }
 })
+
+test('activity text matches OSM category tags as well as names', async () => {
+  const originalFetch = globalThis.fetch
+  let query = ''
+  globalThis.fetch = async (_input, init) => {
+    query = new URLSearchParams(init.body).get('data')
+    return new Response(JSON.stringify({ elements: [] }), { status: 200 })
+  }
+  try {
+    await searchOpenStreetMap({ center: { latitude: 40.3, longitude: -110 }, radiusMeters: 1000, activityQuery: 'museum' })
+    assert.match(query, /\[name~/)
+    assert.match(query, /\[tourism~/)
+    assert.match(query, /\[leisure~/)
+  } finally { globalThis.fetch = originalFetch }
+})

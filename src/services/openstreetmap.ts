@@ -26,8 +26,12 @@ export async function geocodeLocation(query: string): Promise<SearchLocation[]> 
 export async function searchOpenStreetMap(request: PlaceSearchRequest): Promise<PlaceSearchResponse> {
   const radius = Math.min(request.radiusMeters, maximumOverpassRadius)
   const queryText = request.activityQuery?.trim()
-  const nameFilter = queryText ? `['name'~"${escapeOverpassRegex(queryText)}",i]` : ''
-  const query = `[out:json][timeout:20];(nwr(around:${Math.round(radius)},${request.center.latitude},${request.center.longitude})[amenity]${nameFilter};nwr(around:${Math.round(radius)},${request.center.latitude},${request.center.longitude})[tourism]${nameFilter};nwr(around:${Math.round(radius)},${request.center.latitude},${request.center.longitude})[leisure]${nameFilter};nwr(around:${Math.round(radius)},${request.center.latitude},${request.center.longitude})[natural]${nameFilter};);out center tags 100;`
+  const selectors = queryText
+    ? ['name', 'amenity', 'tourism', 'leisure', 'natural', 'sport']
+      .map((tag) => `nwr(around:${Math.round(radius)},${request.center.latitude},${request.center.longitude})[${tag}~"${escapeOverpassRegex(queryText)}",i];`).join('')
+    : ['amenity', 'tourism', 'leisure', 'natural']
+      .map((tag) => `nwr(around:${Math.round(radius)},${request.center.latitude},${request.center.longitude})[${tag}];`).join('')
+  const query = `[out:json][timeout:20];(${selectors});out center tags 100;`
   const endpoint = overpassBase + overpassRegion(request.center) + '/interpreter'
   const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: new URLSearchParams({ data: query }) })
   if (response.status === 429 || response.status === 502 || response.status === 503 || response.status === 504) {

@@ -170,10 +170,10 @@ export function ExplorePage({
     }
   }, [demoMode])
 
-  const runSearch = useCallback(async (savedSearch?: SavedSearch) => {
-    const activeLocation = savedSearch
+  const runSearch = useCallback(async (savedSearch?: SavedSearch, selectedLocation?: SearchLocation) => {
+    const activeLocation = selectedLocation ?? (savedSearch
       ? { ...savedSearch.coordinates, label: savedSearch.locationText }
-      : location
+      : location)
     const activeFilters = savedSearch ? filtersFromSavedSearch(savedSearch) : filters
     if (!activeLocation) {
       setSearchError('Choose a location before searching for activities.')
@@ -268,13 +268,9 @@ export function ExplorePage({
   }
 
   function chooseLocation(match: SearchLocation) {
-    setLocation(match)
-    setLocationQuery(match.label)
-    setPlaces([])
-    setSelectedPlaceId(null)
-    setHasSearched(false)
     setLocationMatches([])
     setLocationError(null)
+    void runSearch(undefined, match)
   }
 
   function updateRadiusDraft(value: string) {
