@@ -92,4 +92,7 @@
 - Asked: Improve Explore search errors and retry, phone layouts, inline activity details, destination-aware currency conversion and selection, and Trip plan selection without replacing existing features.
 - Changed: Updated the Explore search and responsive map/list experience, kept activity details with their selected cards, added country-based currency defaults and live exchange-rate conversion for displayed prices and budget/filter inputs, improved Trip plan selection and empty-state guidance, aligned the phone return checkbox, and updated the specification and focused tests.
 - Worked: All 32 Node tests, lint, TypeScript/build, and whitespace checks passed. Browser checks verified search failure/retry/success, French EUR default, manual JPY selection persistence, unavailable-rate messaging, EUR ticket-filter and JPY budget conversion, Trip plan selection, phone Map/List behavior, and no horizontal overflow across Explore, Saved, Plan, and Trip.
+- Asked: Commit the completed usability changes.
+- Changed: Confirmed the feature work was already committed and pushed as `b01af91`; added this request to the correct prompt log.
+- Worked: The repository was clean and up to date before this prompt-log entry.
 *** End of File
