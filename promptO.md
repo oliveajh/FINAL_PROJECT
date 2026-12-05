@@ -207,3 +207,6 @@
 - Asked: "run the terminal"
 - Changed: Pulled the latest repository state and started the Vite development terminal.
 - Worked: The server launched successfully at `http://127.0.0.1:5173/` and returned HTTP 200.
+- Asked: "open the app"
+- Changed: Restored dependencies after finding the running app was showing a Vite import error, restarted the development server, and opened the app in the browser.
+- Worked: The app rendered its Explore page and interactive map successfully at `http://127.0.0.1:5173/FINAL_PROJECT/`.
