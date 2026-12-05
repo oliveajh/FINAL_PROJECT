@@ -9,6 +9,7 @@ import { BackupRestorePanel } from './components/BackupRestorePanel'
 import { demoCurrencies, loadCurrencies, usdCurrency } from './services/pricing'
 import { SavedPage } from './pages/SavedPage'
 import { TripPage, type TripState } from './pages/TripPage'
+import { isGoogleMapsConfigured } from './services/google-maps'
 import {
   createInitialAppState,
   loadAppState,
@@ -47,7 +48,9 @@ const pageContent: Record<AppTab, { eyebrow: string; title: string; description:
 function App() {
   const [loadResult, setLoadResult] = useState(loadAppState)
   const [appState, setAppState] = useState<AppState>(() =>
-    loadResult.status === 'ready' ? loadResult.state : createInitialAppState(),
+    loadResult.status === 'ready'
+      ? { ...loadResult.state, demoMode: loadResult.state.demoMode || !isGoogleMapsConfigured }
+      : { ...createInitialAppState(), demoMode: !isGoogleMapsConfigured },
   )
   const [storageMessage, setStorageMessage] = useState(
     loadResult.status === 'error' ? loadResult.message : null,

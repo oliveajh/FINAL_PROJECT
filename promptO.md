@@ -153,3 +153,9 @@
 - Asked: “okay so we should add that so it runs correctly” referring to the Google Maps API key needed for live location search.
 - Changed: Updated the GitHub Pages workflow to pass the restricted Maps API key and optional Map ID from GitHub repository secrets into the Vite production build. No credential was added to the repository.
 - Worked: Production build, lint, and all 24 existing Node tests passed. Workflow is ready to use after the repository secrets are configured; without a key, the live location message remains expected and Demo mode works.
+
+## 2026-12-04
+- Prompting GitHub user: oliveajh (inferred from the active promptO.md context).
+- Asked: “still not working, is there another way to do this that is easier?”
+- Changed: Made the app start in Demo mode whenever no Google Maps API key is built in, including when browser storage contains an earlier live-mode preference. The visible mode switch still allows users to try live mode.
+- Worked: Production build, lint, and all 24 existing Node tests passed. Pushing to publish the no-key Demo startup.
