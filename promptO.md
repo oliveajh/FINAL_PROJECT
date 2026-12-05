@@ -129,3 +129,9 @@
 - Asked: “make sure to commit after each time”
 - Changed: Committed the GitHub Pages base-path correction and its related request log entry. Left other existing working-tree changes unstaged.
 - Worked: Build and validation were intentionally not run at the user's direction. Commit records the source and log change only.
+
+## 2026-12-04
+- Prompting GitHub user: oliveajh (inferred from the active promptO.md context).
+- Asked: “okay try now” after discussing getting the GitHub Pages fix built and published.
+- Changed: Rechecked available tooling and validated the committed Vite base-path fix. Node.js and npm are now available in this environment.
+- Worked: Production build, lint, and all 24 existing Node tests passed. Preparing to push commit 55b6f11; no new app-code edits were made for this request.
