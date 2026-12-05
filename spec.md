@@ -733,10 +733,10 @@ Load valid data from a supported older schema version, then test a failed migrat
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Supported older version | Data migrates and remains intact | Fill in after implementation |
-| Migration failure | Original data remains available and is not overwritten | Fill in after implementation |
-| Malformed data | Recoverable error is shown with export or reset options | Fill in after implementation |
-| Unknown future version | Data is reported as unsupported and is not overwritten | Fill in after implementation |
+| Supported older version | Data migrates and remains intact | Pass: schema version 1 migrated to version 2; missing measurement units defaulted to US customary, and migrated data was stored only after validation |
+| Migration failure | Original data remains available and is not overwritten | Pass: simulated quota failure returned a migration error and left the original stored value unchanged |
+| Malformed data | Recoverable error is shown with export or reset options | Pass: malformed JSON remained untouched; the error was shown and the recovery panel opened with Reset app data available |
+| Unknown future version | Data is reported as unsupported and is not overwritten | Pass: future-version data remained untouched, was reported as unsupported, and Reset app data was available |
 
 ### Case 14: Keyboard and Assistive Technology
 
@@ -805,10 +805,10 @@ Export valid local data, inspect the backup, then restore it. Also test an inval
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Export | Versioned JSON includes saved app data but no API secrets or OAuth tokens | Fill in after implementation |
-| Restore preview | Valid backup is validated and previewed before replacement | Fill in after implementation |
-| Invalid backup | Current local data remains intact and an error is shown | Fill in after implementation |
-| OAuth authorization | Access and refresh tokens are not persisted in local storage or exported backup | Fill in after implementation |
+| Export | Versioned JSON includes saved app data but no API secrets or OAuth tokens | Pass: backup serialization produced a versioned JSON round-trip and stripped injected API-key and access-token fields; source inspection found no Calendar token persistence in app storage |
+| Restore preview | Valid backup is validated and previewed before replacement | Pass: browser preview showed saved-record counts; replacement was disabled until confirmation, then restored data survived reload |
+| Invalid backup | Current local data remains intact and an error is shown | Pass: malformed backup showed a validation error and the current saved search remained unchanged |
+| OAuth authorization | Access and refresh tokens are not persisted in local storage or exported backup | Blocked: no authorized Calendar test account was available; code inspection confirmed tokens are held transiently, and backup tests confirmed credential fields are stripped |
 
 ### Case 20: Switch Between Trips
 

@@ -212,7 +212,7 @@ export interface Plan {
 }
 
 export interface AppState {
-  schemaVersion: 1
+  schemaVersion: 2
   selectedTab: AppTab
   selectedPlanId: string | null
   selectedCalendarDate: string | null
@@ -224,7 +224,7 @@ export interface AppState {
   demoMode: boolean
   calendarView?: 'seven' | 'week' | 'month'
   demoPlanning?: { plans: Plan[]; selectedPlanId: string | null; selectedCalendarDate: string | null }
-  measurementSystem?: 'us' | 'metric'
+  measurementSystem: 'us' | 'metric'
   savedSearches: SavedSearch[]
   savedActivities: SavedActivity[]
   lists: SavedList[]

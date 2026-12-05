@@ -2,7 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { activityDraft, budgetStatus, localOccurrences, newPlan, openingStatus, totals } from '../src/domain/planning.ts'
 import { filterAndSortPlaces } from '../src/domain/explore.ts'
-import { createInitialAppState, loadAppState } from '../src/storage/app-state.ts'
+import {
+  APP_STATE_STORAGE_KEY,
+  createInitialAppState,
+  loadAppState,
+  saveAppState,
+} from '../src/storage/app-state.ts'
+import { createAppBackup, readAppBackup } from '../src/storage/app-backup.ts'
 
 const date = '2026-12-04'
 const adult = { id: 'adult', providerName: 'Fixture', providerActivityId: 'activity', providerOfferId: 'adult',
@@ -52,6 +58,100 @@ test('invalid nested live and Demo plans are rejected without rewriting storage'
   const plan = newPlan('Valid')
   globalThis.window = { localStorage: { getItem: () => JSON.stringify({ ...valid, plans: [plan] }) } }
   assert.equal(loadAppState().status, 'ready')
+})
+
+test('version-one data migrates to version two with US customary defaults', () => {
+  const legacyState = createInitialAppState()
+  delete legacyState.measurementSystem
+  legacyState.schemaVersion = 1
+  const storage = new Map([[APP_STATE_STORAGE_KEY, JSON.stringify(legacyState)]])
+  globalThis.window = {
+    localStorage: {
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, value),
+    },
+  }
+
+  const result = loadAppState()
+  assert.equal(result.status, 'ready')
+  assert.equal(result.state.measurementSystem, 'us')
+  assert.equal(result.state.schemaVersion, 2)
+  assert.equal(JSON.parse(storage.get(APP_STATE_STORAGE_KEY)).schemaVersion, 2)
+})
+
+test('failed migration preserves the original and malformed or future data is not rewritten', () => {
+  const legacyState = createInitialAppState()
+  delete legacyState.measurementSystem
+  legacyState.schemaVersion = 1
+  const legacy = JSON.stringify(legacyState)
+  const storage = new Map([[APP_STATE_STORAGE_KEY, legacy]])
+  globalThis.window = {
+    localStorage: {
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: () => { throw new DOMException('Storage full', 'QuotaExceededError') },
+    },
+  }
+  assert.equal(loadAppState().kind, 'migration')
+  assert.equal(storage.get(APP_STATE_STORAGE_KEY), legacy)
+
+  for (const savedValue of [
+    '{invalid json',
+    JSON.stringify({ ...createInitialAppState(), schemaVersion: 3 }),
+  ]) {
+    let writes = 0
+    globalThis.window = {
+      localStorage: {
+        getItem: () => savedValue,
+        setItem: () => { writes += 1 },
+      },
+    }
+    assert.equal(loadAppState().status, 'error')
+    assert.equal(writes, 0)
+  }
+})
+
+test('failed saves report storage errors without overwriting existing data', () => {
+  const original = JSON.stringify(createInitialAppState())
+  globalThis.window = {
+    localStorage: {
+      getItem: () => original,
+      setItem: () => { throw new DOMException('Storage full', 'QuotaExceededError') },
+    },
+  }
+  const result = saveAppState(createInitialAppState())
+  assert.equal(result.success, false)
+  assert.match(result.message, /could not save/i)
+  assert.equal(window.localStorage.getItem(APP_STATE_STORAGE_KEY), original)
+})
+
+test('backup round-trip excludes credential fields and invalid data cannot be saved', () => {
+  const state = {
+    ...createInitialAppState(),
+    accessToken: 'oauth-test-token',
+    provider: { apiKey: 'provider-test-secret' },
+  }
+  const backup = createAppBackup(state, '2026-12-04T12:00:00.000Z')
+  assert.equal(backup.includes('oauth-test-token'), false)
+  assert.equal(backup.includes('provider-test-secret'), false)
+  assert.equal(readAppBackup(backup).status, 'ready')
+
+  const invalidBackup = JSON.stringify({
+    format: 'near-me-app-backup',
+    backupVersion: 1,
+    exportedAt: '2026-12-04T12:00:00.000Z',
+    appState: { ...createInitialAppState(), selectedTab: 'Unknown' },
+  })
+  const storage = new Map([[APP_STATE_STORAGE_KEY, JSON.stringify(createInitialAppState())]])
+  const original = storage.get(APP_STATE_STORAGE_KEY)
+  globalThis.window = {
+    localStorage: {
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, value),
+    },
+  }
+  assert.equal(readAppBackup(invalidBackup).status, 'error')
+  assert.equal(saveAppState({ ...createInitialAppState(), selectedTab: 'Unknown' }).success, false)
+  assert.equal(storage.get(APP_STATE_STORAGE_KEY), original)
 })
 
 test('IANA-only resolution and continuous overnight hours', () => {

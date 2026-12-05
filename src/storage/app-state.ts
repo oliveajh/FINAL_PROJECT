@@ -5,19 +5,23 @@ import { clock, coordinates, dateTime, inRange, isRecord, nonempty, oneOf, optio
   validAges, validCounts, validOffer, whole } from '../domain/validation.ts'
 
 export const APP_STATE_STORAGE_KEY = 'near-me.app-state'
-export const APP_STATE_SCHEMA_VERSION = 1
+export const APP_STATE_SCHEMA_VERSION = 2
 
 export type AppStateLoadResult =
   | { status: 'ready'; state: AppState }
   | {
       status: 'error'
-      kind: 'unavailable' | 'corrupt' | 'unsupported'
+      kind: 'unavailable' | 'corrupt' | 'unsupported' | 'migration'
       message: string
     }
 
 export type AppStateSaveResult =
   | { success: true }
   | { success: false; message: string }
+
+export type AppStateValidationResult =
+  | { status: 'ready'; state: AppState; migrated: boolean }
+  | Extract<AppStateLoadResult, { status: 'error' }>
 
 export function createInitialAppState(): AppState {
   return {
@@ -73,34 +77,37 @@ export function loadAppState(): AppStateLoadResult {
     throw error
   }
 
-  if (!isRecord(value) || typeof value.schemaVersion !== 'number') {
-    return {
-      status: 'error',
-      kind: 'corrupt',
-      message: 'Saved data has an invalid format. Existing browser data has not been overwritten.',
+  const validation = validateAppStateValue(value)
+  if (validation.status === 'error') {
+    return validation
+  }
+
+  if (validation.migrated) {
+    try {
+      window.localStorage.setItem(APP_STATE_STORAGE_KEY, JSON.stringify(validation.state))
+    } catch (error) {
+      if (error instanceof DOMException) {
+        return {
+          status: 'error',
+          kind: 'migration',
+          message: 'Saved data could not be migrated. The original data remains unchanged; export or reset it to continue.',
+        }
+      }
+      throw error
     }
   }
 
-  if (value.schemaVersion !== APP_STATE_SCHEMA_VERSION) {
-    return {
-      status: 'error',
-      kind: 'unsupported',
-      message: 'This saved-data version is not supported yet. Existing browser data has not been overwritten.',
-    }
-  }
-
-  if (!isAppState(value)) {
-    return {
-      status: 'error',
-      kind: 'corrupt',
-      message: 'Saved data does not match the app format. Existing browser data has not been overwritten.',
-    }
-  }
-
-  return { status: 'ready', state: value }
+  return { status: 'ready', state: validation.state }
 }
 
 export function saveAppState(state: AppState): AppStateSaveResult {
+  if (!isAppState(state)) {
+    return {
+      success: false,
+      message: 'App data did not pass validation and was not saved.',
+    }
+  }
+
   try {
     window.localStorage.setItem(APP_STATE_STORAGE_KEY, JSON.stringify(state))
     return { success: true }
@@ -115,10 +122,57 @@ export function saveAppState(state: AppState): AppStateSaveResult {
   }
 }
 
-function isAppState(
-  value: Record<string, unknown>,
-): value is Record<string, unknown> & AppState {
+export function validateAppStateValue(value: unknown): AppStateValidationResult {
+  if (!isRecord(value) || typeof value.schemaVersion !== 'number') {
+    return {
+      status: 'error',
+      kind: 'corrupt',
+      message: 'Saved data has an invalid format. Existing browser data has not been overwritten.',
+    }
+  }
+
+  if (value.schemaVersion > APP_STATE_SCHEMA_VERSION || value.schemaVersion < 1) {
+    return {
+      status: 'error',
+      kind: 'unsupported',
+      message: 'This saved-data version is not supported yet. Existing browser data has not been overwritten.',
+    }
+  }
+
+  const migrated = value.schemaVersion === 1
+    ? {
+        ...value,
+        schemaVersion: APP_STATE_SCHEMA_VERSION,
+        measurementSystem: value.measurementSystem === undefined ? 'us' : value.measurementSystem,
+      }
+    : value
+
+  if (migrated.schemaVersion !== APP_STATE_SCHEMA_VERSION) {
+    return {
+      status: 'error',
+      kind: 'unsupported',
+      message: 'This saved-data version is not supported yet. Existing browser data has not been overwritten.',
+    }
+  }
+
+  if (!isAppState(migrated)) {
+    return {
+      status: 'error',
+      kind: 'corrupt',
+      message: 'Saved data does not match the app format. Existing browser data has not been overwritten.',
+    }
+  }
+
+  return {
+    status: 'ready',
+    state: migrated,
+    migrated: value.schemaVersion === 1,
+  }
+}
+
+function isAppState(value: unknown): value is AppState {
   return (
+    isRecord(value) &&
     value.schemaVersion === APP_STATE_SCHEMA_VERSION &&
     isAppTab(value.selectedTab) &&
     isNullableString(value.selectedPlanId) &&
@@ -129,9 +183,7 @@ function isAppState(
     ['device', '12-hour', '24-hour'].includes(String(value.timeFormat)) &&
     ['unauthorized', 'authorized'].includes(String(value.calendarAuthorizationState)) &&
     typeof value.demoMode === 'boolean' &&
-    (value.measurementSystem === undefined ||
-      value.measurementSystem === 'us' ||
-      value.measurementSystem === 'metric') &&
+    (value.measurementSystem === 'us' || value.measurementSystem === 'metric') &&
     isRecordArray(value.savedSearches) &&
     isRecordArray(value.savedActivities) &&
     isRecordArray(value.lists) &&

@@ -5,6 +5,7 @@ import { createDemoPlans, createDemoWorkspace } from './demo/demo-data'
 import { ExplorePage } from './pages/ExplorePage'
 import { PlanPage, type PlanningState } from './pages/PlanPage'
 import { CurrencyContext } from './components/currency-context'
+import { BackupRestorePanel } from './components/BackupRestorePanel'
 import { demoCurrencies, loadCurrencies, usdCurrency } from './services/pricing'
 import { SavedPage } from './pages/SavedPage'
 import { TripPage, type TripState } from './pages/TripPage'
@@ -44,7 +45,7 @@ const pageContent: Record<AppTab, { eyebrow: string; title: string; description:
 }
 
 function App() {
-  const [loadResult] = useState(loadAppState)
+  const [loadResult, setLoadResult] = useState(loadAppState)
   const [appState, setAppState] = useState<AppState>(() =>
     loadResult.status === 'ready' ? loadResult.state : createInitialAppState(),
   )
@@ -62,6 +63,7 @@ function App() {
   const [pendingActivity, setPendingActivity] = useState<SavedActivity | null>(null)
   const [demoPlans] = useState(createDemoPlans)
   const [liveCurrencies, setLiveCurrencies] = useState(usdCurrency)
+  const [currencyMessage, setCurrencyMessage] = useState<string | null>(null)
   const [currencyQuery, setCurrencyQuery] = useState('')
   const planning = appState.demoMode
     ? { ...appState, ...(appState.demoPlanning ?? { plans: demoPlans, selectedPlanId: null, selectedCalendarDate: null }) }
@@ -73,20 +75,61 @@ function App() {
   useEffect(() => {
     if (appState.demoMode) return
     let active = true
-    void loadCurrencies().then((result) => { if (active) setLiveCurrencies(result) }).catch(() => undefined)
+    void loadCurrencies().then((result) => {
+      if (active) {
+        setLiveCurrencies(result)
+        setCurrencyMessage(null)
+      }
+    }).catch((error: unknown) => {
+      if (active) {
+        setCurrencyMessage(error instanceof Error
+          ? `Display currency rates could not be loaded: ${error.message}`
+          : 'Display currency rates could not be loaded.')
+      }
+    })
     return () => { active = false }
   }, [appState.demoMode])
   const currentPage = pageContent[appState.selectedTab]
   const workspace = appState.demoMode ? demoWorkspace : appState
 
-  function updateAppState(nextState: AppState) {
+  function updateAppState(nextState: AppState, action = 'app data') {
     setAppState(nextState)
     if (loadResult.status !== 'ready') {
       return
     }
 
     const result = saveAppState(nextState)
-    setStorageMessage(result.success ? null : result.message)
+    setStorageMessage(result.success ? null : `Could not save ${action}. ${result.message}`)
+  }
+
+  function restoreAppState(nextState: AppState) {
+    const result = saveAppState(nextState)
+    if (!result.success) {
+      setStorageMessage(`Could not restore the backup. ${result.message}`)
+      return result
+    }
+
+    setAppState(nextState)
+    setLoadResult({ status: 'ready', state: nextState })
+    setStorageMessage(null)
+    return result
+  }
+
+  function resetAppData() {
+    const initialState = createInitialAppState()
+    const result = saveAppState(initialState)
+    if (!result.success) {
+      setStorageMessage(`Could not reset app data. ${result.message}`)
+      return result
+    }
+
+    setAppState(initialState)
+    setLoadResult({ status: 'ready', state: initialState })
+    setDemoWorkspace({ ...createDemoWorkspace(), measurementSystem: 'us' })
+    setPendingSavedSearch(null)
+    setPendingActivity(null)
+    setStorageMessage(null)
+    return result
   }
 
   function updateWorkspace(patch: Partial<Pick<
@@ -98,12 +141,12 @@ function App() {
       return
     }
 
-    updateAppState({ ...appState, ...patch })
+    updateAppState({ ...appState, ...patch }, 'saved data and preferences')
   }
 
   function selectTab(tab: AppTab) {
     if (appState.selectedTab !== tab) {
-      updateAppState({ ...appState, selectedTab: tab })
+      updateAppState({ ...appState, selectedTab: tab }, 'tab selection')
     }
   }
 
@@ -114,7 +157,7 @@ function App() {
 
   function updatePlanning(patch: Partial<PlanningState>) {
     if (!appState.demoMode) {
-      updateAppState({ ...appState, ...patch })
+      updateAppState({ ...appState, ...patch }, 'plan changes')
       return
     }
     updateAppState({ ...appState, calendarView: patch.calendarView ?? appState.calendarView,
@@ -141,7 +184,7 @@ function App() {
         selectedPlanId: patch.selectedPlanId ?? planning.selectedPlanId,
         selectedCalendarDate: planning.selectedCalendarDate,
       },
-    })
+    }, 'trip changes')
   }
 
   function scheduleActivity(activity: SavedActivity) {
@@ -242,7 +285,7 @@ function App() {
           <button
             aria-pressed={appState.demoMode}
             className={appState.demoMode ? 'demo-toggle is-active' : 'demo-toggle'}
-            onClick={() => updateAppState({ ...appState, demoMode: !appState.demoMode })}
+            onClick={() => updateAppState({ ...appState, demoMode: !appState.demoMode }, 'Demo setting')}
             type="button"
           >
             {appState.demoMode ? 'Exit Demo' : 'Try Demo'}
@@ -286,10 +329,17 @@ function App() {
         <div className="currency-controls">
           <label>Find display currency<input type="search" value={currencyQuery} onChange={(event) => setCurrencyQuery(event.target.value)} placeholder="Name or code" /></label>
           <label>Display currency<select value={appState.displayCurrency} onChange={(event) => {
-            updateAppState({ ...appState, displayCurrency: event.target.value })
+            updateAppState({ ...appState, displayCurrency: event.target.value }, 'display currency preference')
             setCurrencyQuery('')
           }}>{currencyOptions.map((code) => <option value={code} key={code}>{code} · {currencyNames.of(code)}</option>)}</select></label>
         </div>
+        {!appState.demoMode && currencyMessage && <p className="storage-message" role="status">{currencyMessage}</p>}
+        <BackupRestorePanel
+          canExportCurrent={loadResult.status === 'ready'}
+          onReset={resetAppData}
+          onRestore={restoreAppState}
+          state={appState}
+        />
         {renderActivePage()}
       </main>
       <button

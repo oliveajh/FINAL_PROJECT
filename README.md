@@ -10,6 +10,8 @@ Live Google Maps and Places features require a Google Maps JavaScript API key re
 
 User searches, saved activities, and lists are stored in the browser's `localStorage`; they are not synchronized between devices. Demo workspace changes are temporary and separate from user data.
 
+App data uses versioned local storage with validated migrations. Use **Backup and restore** near the top of the app to download a JSON backup, preview and confirm an import, or reset saved app data. Backups exclude credential-named fields; Google Calendar access tokens are not stored in app data. If saved data cannot be loaded or migrated, the recovery panel opens automatically and preserves the original data until reset or successful restore.
+
 ## Development
 
 Requirements: Node.js and npm.

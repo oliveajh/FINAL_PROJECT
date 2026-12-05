@@ -95,3 +95,11 @@
 - User ideas and decisions: The user specified the date-filter group, its date selector, and the placement of the unknown-price option, weather title, map, and saved searches.
 - Changed: Added an outlined Opening date fieldset containing the date toggle, date selector, and optional time range; moved the unknown-price checkbox into Pricing; restored “Weather” as the forecast-box title; removed sticky positioning from the map; moved Saved searches beneath the location and weather card in the sidebar. Updated the spec, README, and validation results.
 - Worked: Pull confirmed the branch was up to date. Typecheck, lint, production build, and diff checks passed. Browser checks confirmed the date selector and both time controls appear inside the outlined group, the unknown-price option is operable inside Pricing, the Weather title appears above the seven-day forecast, and scrolling moves the map with the page. Saved searches appeared directly below the location/weather card.
+
+## 2026-12-04
+- Prompting GitHub user: oliveajh.
+- Asked: “pull, and then run step 5.”
+- User ideas and decisions: Asked to follow Step Five of the agreed build sequence; no new product behavior was specified for this hardening pass.
+- Assistant implementation choices: Added automatic expansion of the recovery panel when saved data cannot be loaded so recovery actions are immediately visible.
+- Changed: Added validated schema version 1-to-2 migration, versioned backup export/import with credential-field stripping, restore preview and confirmation, reset confirmation, explicit currency-loading errors, and focused migration/backup tests. Updated README and Step Five validation results.
+- Worked: Typecheck, lint, production build, and all 24 Node tests passed. Browser checks passed for migration, corrupted/future-data preservation and recovery, valid backup preview/confirmation/restore/reload, invalid-backup preservation, and reset. OAuth authorization remained blocked because no authorized Calendar test account was available; live credentials were not used.
