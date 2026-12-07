@@ -1,6 +1,9 @@
+import { safeWebsite } from '../domain/place-fields.ts'
+
 import type { SearchLocation } from '../domain/models'
 import type { PlaceSearchRequest, PlaceSearchResponse, PlaceSearchResult } from './contracts'
 import { haversineMeters, isValidCoordinates } from '../domain/explore.ts'
+import { pilotCategories, pilotCategoryForOsm } from '../domain/pilot-categories.ts'
 import { requestJson } from './request-json.ts'
 
 const photonUrl = 'https://photon.komoot.io/api/'
@@ -40,7 +43,7 @@ export async function searchOpenStreetMap(request: PlaceSearchRequest, signal?: 
   let data
   let limitedSearch = false
   try {
-    data = await fetchNearby(endpoint, overpassBounds(request.center, radius), queryText, false, signal)
+    data = await fetchNearby(endpoint, overpassBounds(request.center, radius), queryText, false, request, signal)
   } catch (error) {
     if (signal?.aborted || !(error instanceof SearchCapacityError ||
       (error instanceof Error && error.cause instanceof DOMException && error.cause.name === 'TimeoutError'))) throw error
@@ -49,7 +52,7 @@ export async function searchOpenStreetMap(request: PlaceSearchRequest, signal?: 
     // A smaller live query can still show useful places during provider load.
     searchedRadius = Math.min(radius, 3_200)
     limitedSearch = true
-    data = await fetchNearby(endpoint, overpassBounds(request.center, searchedRadius), queryText, true, signal)
+    data = await fetchNearby(endpoint, overpassBounds(request.center, searchedRadius), queryText, true, request, signal)
   }
   const incomplete = Boolean(data.remark?.trim())
   const places = data.elements.filter(isOverpassElement).flatMap((element): PlaceSearchResult[] => {
@@ -58,14 +61,20 @@ export async function searchOpenStreetMap(request: PlaceSearchRequest, signal?: 
       : element.center ? { latitude: element.center.lat, longitude: element.center.lon } : null
     if (!coordinates || !isValidCoordinates(coordinates) || !element.tags.name) return []
     const tags = element.tags
-    const categoryId = tags.amenity ?? tags.tourism ?? tags.leisure ?? tags.natural ?? 'activity'
+    const pilotCategory = request.pilotCategories ? pilotCategoryForOsm(tags) : undefined
+    if (request.pilotCategories && !pilotCategory) return []
+    const categoryId = pilotCategory?.id ?? tags.amenity ?? tags.tourism ?? tags.leisure ?? tags.natural ?? 'activity'
     const category = categoryId.replaceAll('_', ' ')
     const address = [tags['addr:housenumber'], tags['addr:street'], tags['addr:city']].filter(Boolean).join(' ') || 'Address unavailable'
     return [{
       providerPlaceId: `osm:${element.type}:${element.id}`,
       name: tags.name,
       description: (tags.description ?? tags['description:en'] ?? tags['short_description'])?.slice(0, 500),
-      category: category[0]?.toUpperCase() + category.slice(1),
+      category: pilotCategory?.label ?? category[0]?.toUpperCase() + category.slice(1),
+      website: safeWebsite(tags.website ?? tags['contact:website']),
+      openingHoursText: tags.opening_hours,
+      wikidataId: /^Q[1-9]\d*$/.test(tags.wikidata ?? '') ? tags.wikidata : undefined,
+      streetAddress: Boolean(tags['addr:street'] && tags['addr:housenumber']),
       categoryId,
       address,
       coordinates,
@@ -77,21 +86,29 @@ export async function searchOpenStreetMap(request: PlaceSearchRequest, signal?: 
   if ((incomplete || limitedSearch) && !nearby.length) throw new Error('Nearby place search failed to complete. Please retry.')
   return {
     places: nearby,
-    coveragePartial: limitedSearch || incomplete || request.radiusMeters > maximumOverpassRadius || data.elements.length >= 100,
+    coveragePartial: limitedSearch || incomplete || request.radiusMeters > maximumOverpassRadius || data.elements.length >= (limitedSearch ? 40 : request.limit ?? 100),
+    effectiveRadiusMeters: searchedRadius,
+    scope: limitedSearch ? (request.pilotCategories ? 'Named nodes in pilot categories' : 'Tourism nodes for nearby discovery; named nodes for text searches') : undefined,
+    duplicateCount: places.length - unique.size,
     failedQueryCount: limitedSearch || incomplete ? 1 : 0,
   }
 }
 
 class SearchCapacityError extends Error {}
 
-async function fetchNearby(endpoint: string, bounds: string, queryText: string | undefined, limited: boolean, signal?: AbortSignal) {
+async function fetchNearby(endpoint: string, bounds: string, queryText: string | undefined, limited: boolean, request: PlaceSearchRequest, signal?: AbortSignal) {
   const element = limited ? 'node' : 'nwr'
   const tags = limited ? ['tourism'] : ['amenity', 'tourism', 'leisure', 'natural']
-  const selectors = queryText
+  const benchmark = request.pilotCategories ? [...new Set(pilotCategories.flatMap((category) => category.osm))]
+    .map((selector) => {
+      const [key, value] = selector.split('=')
+      return `${element}[${key}${value ? '=' + JSON.stringify(value) : ''}][name](${bounds});`
+    }).join('') : null
+  const selectors = benchmark ?? (queryText
     ? ['name', ...tags, 'sport'].map((tag) =>
       `${element}[${tag}~${JSON.stringify(escapeOverpassRegex(queryText))},i][name](${bounds});`).join('')
-    : tags.map((tag) => `${element}[${tag}][name](${bounds});`).join('')
-  const limit = limited ? 40 : 100
+    : tags.map((tag) => `${element}[${tag}][name](${bounds});`).join(''))
+  const limit = limited ? Math.min(request.limit ?? 40, 40) : request.limit ?? 100
   const query = `[out:json][timeout:${limited ? 8 : 10}];(${selectors});out body center ${limit};`
   const data = await requestJson(endpoint, {
     method: 'POST',

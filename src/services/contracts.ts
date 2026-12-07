@@ -12,6 +12,10 @@ export interface PlaceSearchResult {
   providerPlaceId: string
   name: string
   description?: string
+  website?: string
+  openingHoursText?: string
+  wikidataId?: string
+  streetAddress?: boolean
   category: string
   categoryId: string
   address: string
@@ -31,12 +35,18 @@ export interface PlaceSearchResponse {
   places: PlaceSearchResult[]
   coveragePartial: boolean
   failedQueryCount: number
+  effectiveRadiusMeters: number
+  scope?: string
+  duplicateCount?: number
+  requestedCredits?: number
 }
 
 export interface PlaceSearchRequest {
   center: Coordinates
   radiusMeters: number
   activityQuery?: string
+  pilotCategories?: boolean
+  limit?: number
   openOnDate?: string
 }
 

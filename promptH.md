@@ -195,3 +195,8 @@
 - Asked for an assessment of activity data providers after Safari testing showed sparse and partial live results.
 - Audited the live OSM integration, measured payload and displayed-field completeness in Salt Lake City, New York, and London, and compared provider capabilities, costs, licensing, and credential architecture.
 - All three live samples returned partial coverage. The assessment separates missing source data from app mapping and filter issues. This entry is documentation only. No provider, credential, subscription, or application change was introduced.
+
+- Asked to run a zero-cost Geoapify versus Overpass activity pilot and improve Explore without replacing the default provider.
+- Added a local opt-in adapter, a shared six-category benchmark, requested versus effective radius labels, provider-supplied detail fields, and filter availability messaging. Existing map, saved activities, planning, and Calendar data were preserved.
+- Both providers returned usable results in all 12 benchmark scenarios, with capped or partial coverage on every request. Median times were 1.20 seconds for Geoapify and 15.19 seconds for Overpass. Street-and-number completeness was 62.1% versus 48.3% for sampled venue rows, below the 80% target. Geoapify benchmark usage was estimated at 24 free-tier credits.
+- All 46 automated tests, TypeScript, lint, build, and whitespace checks passed. Chromium passed the controlled default and pilot tests plus a real Geoapify city-switch smoke test. Safari WebDriver again timed out before opening a session. The default production bundle was checked for the local pilot key, and Overpass remains the default.

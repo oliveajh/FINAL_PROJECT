@@ -1,7 +1,10 @@
 // Run against a production preview with Chrome DevTools Protocol or Safari WebDriver enabled.
 import assert from 'node:assert/strict'
+import { writeFile } from 'node:fs/promises'
 
-const baseUrl = process.env.NEAR_ME_TEST_URL ?? 'http://127.0.0.1:4191/FINAL_PROJECT/'
+const baseUrl = new URL(process.env.NEAR_ME_TEST_URL ?? 'http://127.0.0.1:4191/FINAL_PROJECT/')
+const geoapify = process.argv.includes('--geoapify')
+if (geoapify) baseUrl.searchParams.set('places', 'geoapify')
 const webdriver = process.env.NEAR_ME_WEBDRIVER
 const baseline = process.argv.includes('--baseline')
 const baselineLock = process.argv.includes('--baseline-lock')
@@ -28,6 +31,7 @@ async function connect() {
     return {
       navigate: (url) => request(path + '/url', 'POST', { url }),
       evaluate: (expression) => request(path + '/execute/sync', 'POST', { script: 'return (' + expression + ')', args: [] }),
+      screenshot: () => request(path + '/screenshot', 'GET'),
       close: () => request(path, 'DELETE'),
     }
   }
@@ -59,6 +63,7 @@ async function connect() {
       if (result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text)
       return result.result.value
     },
+    screenshot: async () => (await send('Page.captureScreenshot', { format: 'png' })).data,
     async close() {
       socket.close()
       await fetch(origin + '/json/close/' + target.id)
@@ -84,6 +89,20 @@ function installFixtures(points) {
       return Response.json({ features: point ? [{
         geometry: { coordinates: [point[1], point[0]] }, properties: { name: query },
       }] : [] })
+    }
+    if (url.hostname === 'api.geoapify.com') {
+      const [, lat, radius] = url.searchParams.get('filter').slice('circle:'.length).split(',').map(Number)
+      const city = Object.keys(points).find((name) => points[name][0] === lat)
+      state.calls.push(['geoapify', city, radius])
+      if (state.fail === 'activities') return new Response('', { status: 503 })
+      const [latitude, longitude] = points[city]
+      return Response.json({ type: 'FeatureCollection', features: [
+        { properties: { place_id: city + '-museum', name: city + ' Museum', lat: latitude,
+          lon: longitude, categories: ['entertainment.museum'], formatted: '1 Museum Street',
+          datasource: { raw: { opening_hours: 'Mo-Fr 09:00-17:00' } } } },
+        { properties: { place_id: city + '-park', name: city + ' Park', lat: latitude,
+          lon: longitude, categories: ['leisure.park'] } },
+      ] })
     }
     if (url.hostname.includes('dresel')) {
       const query = options.body.get('data')
@@ -126,6 +145,7 @@ async function waitFor(code, ms = 8000) {
   throw Error('Timed out: ' + code + '\n' + (await evaluate('document.body.innerText')).slice(-1800))
 }
 async function input(selector, value) {
+  await waitFor(`document.querySelector(${JSON.stringify(selector)})`)
   await evaluate(`(() => {
     const el = document.querySelector(${JSON.stringify(selector)})
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, ${JSON.stringify(String(value))})
@@ -147,7 +167,7 @@ async function filters() {
   if (!await evaluate("Boolean(document.querySelector('.filter-panel'))")) await click('Filter and Sort')
 }
 try {
-  await browser.navigate(baseUrl)
+  await browser.navigate(baseUrl.href)
   await waitFor("document.querySelector('#location-query')")
   if (live) {
     for (const city of ['Salt Lake City', 'New York', 'London', 'Salt Lake City']) {
@@ -158,9 +178,44 @@ try {
       await waitFor("document.querySelector('.activity-result-title strong') || document.querySelector('.activity-results [role=alert]') || document.body.innerText.includes('No activities found') || document.body.innerText.includes('Please retry') || document.body.innerText.includes('temporarily busy') || document.body.innerText.includes('could not connect') || document.querySelector('.location-search-panel [role=alert]')", 30000)
       console.log(city, await evaluate("({ location: document.querySelector('.selected-location')?.innerText, alerts: [...document.querySelectorAll('[role=alert]')].map(x=>x.innerText), results: document.querySelectorAll('.activity-result-title strong').length })"))
     }
+    if (process.env.NEAR_ME_SCREENSHOT_FILE) {
+      await evaluate("document.querySelector('.activity-results').scrollIntoView()")
+      await writeFile(process.env.NEAR_ME_SCREENSHOT_FILE, Buffer.from(await browser.screenshot(), 'base64'))
+    }
   } else {
     await evaluate(`(${installFixtures.toString()})(${JSON.stringify(cities)})`)
-    if (baselineLock) {
+    if (geoapify) {
+      await search('Salt Lake City')
+      await waitFor(result('Salt Lake City Museum'))
+      await waitFor(visible('Provider query radius'))
+      assert.ok(await evaluate(visible('Geoapify pilot')))
+      const attempts = await evaluate("window.searchFixture.calls.filter(([stage]) => stage === 'geoapify').length")
+      await filters()
+      assert.equal(await evaluate("document.querySelector('#minimum-rating').disabled"), true)
+      assert.equal(await evaluate("document.querySelector('#maximum-exact-price').disabled"), true)
+      await input('#activity-category', 'museum')
+      await waitFor('!' + result('Salt Lake City Park'))
+      await input('#activity-category', '')
+      await waitFor(result('Salt Lake City Park'))
+      await input('#radius-input', '2')
+      await click('Search activities')
+      await waitFor(result('Salt Lake City Museum'))
+      assert.equal(await evaluate("window.searchFixture.calls.filter(([stage]) => stage === 'geoapify').length"), attempts)
+      if (await evaluate("Boolean(document.querySelector('.filter-panel'))")) await click('Close')
+      await evaluate("window.searchFixture.fail = 'activities'")
+      await search('New York')
+      await waitFor(visible('Geoapify search is unavailable'))
+      await evaluate('window.searchFixture.fail = null')
+      await click('Retry activity search')
+      await waitFor(result('New York Museum'))
+      await search('London')
+      await waitFor(result('London Museum'))
+      if (process.env.NEAR_ME_SCREENSHOT_FILE) {
+        await evaluate("document.querySelector('.activity-results').scrollIntoView()")
+        await writeFile(process.env.NEAR_ME_SCREENSHOT_FILE, Buffer.from(await browser.screenshot(), 'base64'))
+      }
+      console.log('Controlled Geoapify browser acceptance passed in ' + (webdriver ? 'Safari' : 'Chromium'))
+    } else if (baselineLock) {
       await evaluate("window.searchFixture.slow = 'New York'")
       await search('New York')
       await waitFor("document.querySelector('.location-search-form button').disabled")

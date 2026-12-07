@@ -32,7 +32,7 @@ export function ActivityMap({ center, radiusMeters, distanceUnit, places, select
         eventHandlers={{ click: () => onSelectPlace(place.providerPlaceId) }}
       ><Popup><strong>{index + 1}. {place.name}</strong><br />{place.category}</Popup></Marker>)}
     </MapContainer>
-    <div className="osm-map-caption">{center ? `Search area: ${radius} around ${center.label}` : 'Map ready · Search a location to find nearby activities'} · © OpenStreetMap contributors</div>
+    <div className="osm-map-caption">{center ? `Requested search area: ${radius} around ${center.label}` : 'Map ready · Search a location to find nearby activities'} · © OpenStreetMap contributors</div>
   </div>
 }
 

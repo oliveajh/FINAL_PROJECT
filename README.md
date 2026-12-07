@@ -76,3 +76,31 @@ Explore logs request outcomes, durations, and HTTP statuses at debug level with
 the `[near-me search]` label. If the provider cannot complete the full nearby
 query, Explore can show clearly labeled partial live results from a smaller
 area. Search errors and partial results can be retried from Explore.
+
+### Local Geoapify place-discovery pilot
+
+Overpass is the default. To opt into the Geoapify pilot, create a **Free**
+project in [Geoapify MyProjects](https://myprojects.geoapify.com/), keep billing
+disabled, and restrict the browser key to the exact local origin you will use
+(for example, `http://localhost:5173`). Geoapify's
+[API key guide](https://myprojects.geoapify.com/help/api-keys/) describes origin
+and referrer restrictions. Don't use an unrestricted key or add the key to a
+commit, screenshot, or public Pages build.
+
+Put `VITE_GEOAPIFY_API_KEY` in the ignored `.env.local` file and restart Vite.
+Open `http://localhost:5173/FINAL_PROJECT/?places=geoapify`. Remove the query
+parameter to return to Overpass. Normal production builds exclude the key and
+disable the pilot. A local production-style pilot build can use
+`npm run build -- --mode pilot` and preview on a separately allowed local
+origin. Keep that build local because the restricted browser key is visible in it.
+
+- `node tests/places-pilot.mjs` runs the live Overpass benchmark with three city
+  centers, four radii, a shared category crosswalk, and a cap of 40 records.
+- On the approved local Vite origin, run the same Geoapify benchmark in the
+  browser console with
+  `await import('/FINAL_PROJECT/tests/places-pilot.mjs').then(m => m.runPilot('geoapify'))`.
+  It makes 12 sequential searches and prints counts and estimated credits only.
+- For controlled Geoapify browser tests, use
+  `NEAR_ME_TEST_URL=http://localhost:5173/FINAL_PROJECT/ node tests/explore.browser.mjs --geoapify`.
+  Set `NEAR_ME_WEBDRIVER` as above for Safari, or add `--live` for real provider
+  smoke checks. The controlled test intercepts provider requests in the browser.

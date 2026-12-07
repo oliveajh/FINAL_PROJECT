@@ -27,6 +27,7 @@ import { CurrencyContext } from '../components/currency-context'
 import { QuoteDetails } from '../components/ActivityEditor'
 import { WeatherPanel } from '../components/WeatherPanel'
 import { geocodeLocation, maximumOverpassRadius, searchOpenStreetMap } from '../services/openstreetmap'
+import { geoapifyPilotEnabled, geoapifyPilotKey, searchGeoapify } from '../services/geoapify'
 import { loadWeatherForecast } from '../services/open-meteo'
 import { currencyForCountry, formatCurrencyInput } from '../domain/currency'
 import { displayRate, displayToUsd, usdToDisplay } from '../services/pricing'
@@ -93,6 +94,7 @@ export function ExplorePage({
   onNavigateToSaved,
   onSelectCurrency,
 }: ExplorePageProps) {
+  const geoapifyPilot = geoapifyPilotEnabled && !demoMode && new URLSearchParams(window.location.search).get('places') === 'geoapify'
   const { code: displayCurrency, catalog: currencies } = useContext(CurrencyContext)
   const [locationQuery, setLocationQuery] = useState(initialSearch?.locationText ?? '')
   const [location, setLocation] = useState<SearchLocation | null>(
@@ -163,27 +165,40 @@ export function ExplorePage({
     }
   }, [filtersOpen])
 
+  const hasRatings = places.some((place) => place.rating !== undefined)
+  const hasPriceLevels = places.some((place) => place.priceLevel !== undefined)
+  const hasQuotes = places.some((place) => place.providerOffers.some((offer) =>
+    offer.priceStatus === 'exact' && offer.applicability === 'confirmed' && offer.originalAmount !== null &&
+    (offer.originalCurrency === 'USD' || Boolean(offer.usdConversion?.rate))))
+  const hasConfirmedHours = places.some((place) => Object.keys(place.openingHoursByDate ?? {}).length > 0)
+  const applicableFilters = useMemo(() => ({
+    ...filters,
+    activitySearchText: demoMode || geoapifyPilot ? filters.activitySearchText : '',
+    minimumRating: hasRatings ? filters.minimumRating : null,
+    maximumPriceLevel: hasPriceLevels ? filters.maximumPriceLevel : null,
+    maximumExactPriceUsdPerPerson: hasQuotes ? filters.maximumExactPriceUsdPerPerson : null,
+    openOnDate: hasConfirmedHours ? filters.openOnDate : null,
+    sortBy: ((filters.sortBy === 'highest-rated' && !hasRatings) ||
+      (filters.sortBy === 'lowest-price-level' && !hasPriceLevels) ||
+      (filters.sortBy === 'lowest-exact-price' && !hasQuotes)) ? 'closest' as const : filters.sortBy,
+  }), [demoMode, filters, geoapifyPilot, hasConfirmedHours, hasPriceLevels, hasQuotes, hasRatings])
   const filteredPlaces = useMemo(() => {
     if (!location) {
       return []
     }
 
-    const resultFilters = demoMode
-      ? filters
-      : { ...filters, activitySearchText: '' }
-    return filterAndSortPlaces(places, location, resultFilters)
-  }, [demoMode, filters, location, places])
+    return filterAndSortPlaces(places, location, applicableFilters)
+  }, [applicableFilters, location, places])
   const additionalPlaces = useMemo(() => {
     if (!location || demoMode || expansionMeters < 100 || dataset?.center !== locationKey(location)) return []
-    const expandedFilters = { ...filters, radius: expandedRadius, activitySearchText: '' }
-    return filterAndSortPlaces(places, location, expandedFilters)
+    return filterAndSortPlaces(places, location, { ...applicableFilters, radius: expandedRadius })
       .filter((place) => place.distanceMeters > radiusMeters)
-  }, [dataset, demoMode, expansionMeters, expandedRadius, filters, location, places, radiusMeters])
+  }, [applicableFilters, dataset, demoMode, expansionMeters, expandedRadius, location, places, radiusMeters])
   const categories = [...new Map(places.map((place) => [place.categoryId, place.category])).entries()]
     .sort((left, right) => left[1].localeCompare(right[1]))
   const providerNames = [...new Set(places.flatMap((place) => place.providerOffers.map((offer) => offer.providerName)))]
   const openingTimeError =
-    filters.openOnDate && !isValidTimeRange(filters.openFromTime, filters.openUntilTime)
+    hasConfirmedHours && filters.openOnDate && !isValidTimeRange(filters.openFromTime, filters.openUntilTime)
       ? 'Enter both times and choose an end time after the start time.'
       : null
 
@@ -218,7 +233,7 @@ export function ExplorePage({
     }
   }, [demoMode])
 
-  const runSearch = useCallback(async (savedSearch?: SavedSearch, selectedLocation?: SearchLocation, selectedFilters?: SearchFilters) => {
+  const runSearch = useCallback(async (savedSearch?: SavedSearch, selectedLocation?: SearchLocation, selectedFilters?: SearchFilters, forceRefresh = false) => {
     const activeLocation = selectedLocation ?? (savedSearch
       ? { ...savedSearch.coordinates, label: savedSearch.locationText, countryCode: savedSearch.countryCode }
       : location)
@@ -227,7 +242,7 @@ export function ExplorePage({
       setSearchError('Choose a location before searching for activities.')
       return
     }
-    if (activeFilters.openOnDate && !isValidTimeRange(activeFilters.openFromTime, activeFilters.openUntilTime)) {
+    if (hasConfirmedHours && activeFilters.openOnDate && !isValidTimeRange(activeFilters.openFromTime, activeFilters.openUntilTime)) {
       setSearchError('Enter both opening-hours filter times and choose an end time after the start time.')
       return
     }
@@ -248,10 +263,11 @@ export function ExplorePage({
     const center = locationKey(activeLocation)
     const newLocation = !location || locationKey(location) !== center
     const query = activeFilters.activitySearchText.trim()
-    const cacheKey = JSON.stringify([center, query.toLocaleLowerCase()])
+    const cacheKey = JSON.stringify([center, geoapifyPilot ? '' : query.toLocaleLowerCase()])
     const requestRadius = radiusToMeters(activeFilters.radius, activeFilters.distanceUnit) + milesToMeters(5)
     const cached = activityCache.current.get(cacheKey)
-    const cacheCoversSearch = cached && cached.failedQueryCount === 0 && cached.requestRadius >= Math.min(requestRadius, maximumOverpassRadius)
+    const requiredRadius = Math.min(radiusToMeters(activeFilters.radius, activeFilters.distanceUnit), maximumOverpassRadius)
+    const cacheCoversSearch = cached && cached.effectiveRadiusMeters >= requiredRadius && cached.failedQueryCount === 0
 
     setLocationError(null)
     setLocationMatches([])
@@ -267,11 +283,13 @@ export function ExplorePage({
 
     if (demoMode) {
       setDataset({ query, center, requestRadius, places: DEMO_PLACES[activeLocation.label] ?? [],
-        coveragePartial: false, failedQueryCount: 0 })
+        coveragePartial: false, failedQueryCount: 0, effectiveRadiusMeters: requestRadius })
       setIsSearching(false)
       return
     }
-    if (cacheCoversSearch) {
+    const shrinkingCachedSearch = cached && dataset === cached &&
+      requiredRadius < cached.requestRadius - milesToMeters(5) && requiredRadius <= cached.effectiveRadiusMeters
+    if (!forceRefresh && (cacheCoversSearch || shrinkingCachedSearch)) {
       setDataset(cached)
       setIsSearching(false)
       return
@@ -279,8 +297,9 @@ export function ExplorePage({
 
     setIsSearching(true)
     try {
-      const response = await searchOpenStreetMap({ center: activeLocation, radiusMeters: requestRadius,
-        activityQuery: query || undefined }, request.signal)
+      const search = geoapifyPilot ? searchGeoapify : searchOpenStreetMap
+      const response = await search({ center: activeLocation, radiusMeters: Math.min(requestRadius, maximumOverpassRadius),
+        activityQuery: geoapifyPilot ? undefined : query || undefined }, request.signal)
       if (request.signal.aborted) return
       const next = { ...response, center, query, requestRadius }
       const cache = activityCache.current
@@ -293,7 +312,7 @@ export function ExplorePage({
     } finally {
       if (!request.signal.aborted) setIsSearching(false)
     }
-  }, [demoMode, fetchWeather, filters, location, radiusError])
+  }, [dataset, demoMode, fetchWeather, filters, geoapifyPilot, hasConfirmedHours, location, radiusError])
 
   useEffect(() => {
     if (!initialSearch || restoredSearchId.current === initialSearch.id) {
@@ -632,12 +651,12 @@ export function ExplorePage({
             />
             <p className="map-caption">
               {location
-                ? `Search area: ${filters.radius} ${filters.distanceUnit} around ${location.label}`
+                ? `Requested search area: ${filters.radius} ${filters.distanceUnit} around ${location.label}`
                 : 'Map centered on Provo, Utah. Search a location to move the map and find activities.'}
             </p>
             {places.length > 0 && (
               <p className="provider-disclosure">
-                Google ratings are shown with their source. Results and provider offers may not include every activity or marketplace.
+                Ratings and prices are shown when a source provides them. Results and provider offers may be incomplete.
               </p>
             )}
           </div>
@@ -657,10 +676,19 @@ export function ExplorePage({
               {dataset && ' Showing results from the last successful search for this location.'}</p>}
             {(searchError || Boolean(dataset?.failedQueryCount)) && location && (
               <button className="secondary-button"
-                onClick={() => void runSearch(undefined, location, filters)} type="button">
+                onClick={() => void runSearch(undefined, location, filters, true)} type="button">
                 Retry activity search
               </button>
             )}
+            {geoapifyPilot && <p className="field-note">Geoapify pilot · <a href="https://www.geoapify.com/">Powered by Geoapify</a>
+              {' · '}<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>.
+              {geoapifyPilotKey ? ' Activity text filters the fetched records locally.' : ' Configure a restricted free-tier key for this pilot.'}
+            </p>}
+            {location && dataset && !demoMode && <p className="field-note">
+              Requested radius: {filters.radius} {filters.distanceUnit}. Provider query radius:{' '}
+              {formatDistance(dataset.effectiveRadiusMeters, filters.distanceUnit)}.
+              {dataset.scope && ` ${dataset.scope}.`} This radius describes the query area, not a complete inventory.
+            </p>}
             {coveragePartial && (
               <p className="partial-coverage" role="status">
                 {dataset?.failedQueryCount
@@ -678,8 +706,8 @@ export function ExplorePage({
               <div className="empty-panel">
                 {dataset ? (
                   <>
-                    <p>No activities found within {filters.radius} {filters.distanceUnit}.</p>
-                    <p>Active filters: {filterSummary(filters)}</p>
+                    <p>{coveragePartial ? 'No activities found in the returned coverage.' : `No activities found within ${filters.radius} ${filters.distanceUnit}.`}</p>
+                    <p>Active filters: {filterSummary(applicableFilters)}</p>
                   </>
                 ) : (
                   <p>Search for activities in Filter and Sort to see nearby places.</p>
@@ -750,6 +778,13 @@ export function ExplorePage({
                       </div>
                       <p>{place.description ?? 'No description supplied by OpenStreetMap.'}</p>
                       <p>{place.category} · {place.address}</p>
+                      {!place.rating && <p>Rating unavailable</p>}
+                      {!place.description && <p>Description unavailable</p>}
+                      {place.website ? <p><a href={place.website} target="_blank" rel="noreferrer">Place website</a></p> :
+                        <p>Website unavailable</p>}
+                      {place.openingHoursText && <p>Hours as listed by the source: {place.openingHoursText}</p>}
+                      {place.wikidataId && <p><a href={`https://www.wikidata.org/wiki/${place.wikidataId}`}
+                        target="_blank" rel="noreferrer">Linked Wikidata record</a></p>}
                       <p>Distance: {formatDistance(place.distanceMeters, filters.distanceUnit)}</p>
                       <p>Rating: {place.rating
                         ? `${place.rating.value.toFixed(1)} out of 5 stars from ${place.rating.source}`
@@ -805,7 +840,7 @@ export function ExplorePage({
                         setRadiusDraft(String(value))
                         setRadiusError(null)
                         if (location && !demoMode && radiusToMeters(value, filters.distanceUnit) >
-                          (dataset?.requestRadius ?? 0)) void runSearch(undefined, location, next)
+                          (dataset?.effectiveRadiusMeters ?? 0)) void runSearch(undefined, location, next)
                       }}
                       type="button"
                     >
@@ -853,9 +888,11 @@ export function ExplorePage({
 
             <fieldset className="filter-section">
               <legend>Rating</legend>
+              <p id="rating-availability" className="field-note">{hasRatings ? 'Unknown ratings are listed separately from known values.' :
+                'Rating filters and rating sort are unavailable because these results do not provide ratings.'}</p>
               <label htmlFor="minimum-rating">Minimum rating</label>
               <select
-                id="minimum-rating"
+                id="minimum-rating" disabled={!hasRatings} aria-describedby="rating-availability"
                 onChange={(event) => setFilters((current) => ({
                   ...current,
                   minimumRating: event.target.value ? Number(event.target.value) : null,
@@ -873,7 +910,7 @@ export function ExplorePage({
               <legend>Pricing</legend>
               <label htmlFor="maximum-price-level">Maximum price level</label>
               <select
-                id="maximum-price-level"
+                id="maximum-price-level" disabled={!hasPriceLevels}
                 onChange={(event) => setFilters((current) => ({
                   ...current,
                   maximumPriceLevel: event.target.value ? Number(event.target.value) as 0 | 1 | 2 | 3 | 4 : null,
@@ -886,7 +923,7 @@ export function ExplorePage({
 
               <label htmlFor="maximum-exact-price">Maximum exact ticket price per person ({displayRate(currencies, displayCurrency) ? displayCurrency : 'USD'})</label>
               <input
-                id="maximum-exact-price"
+                id="maximum-exact-price" disabled={!hasQuotes}
                 max={displayRate(currencies, displayCurrency)
                   ? 1000 * (displayRate(currencies, displayCurrency)?.unitsPerUnit ?? 1)
                   : 1000}
@@ -910,7 +947,9 @@ export function ExplorePage({
                   )}
               />
               {filters.maximumExactPriceUsdPerPerson !== null && <p className="field-note"><DisplayPrice usd={filters.maximumExactPriceUsdPerPerson} /> per person</p>}
-              <p className="field-note">Starting prices and unknown offers follow the unknown-price setting.</p>
+              <p className="field-note">{hasQuotes ? 'Starting prices and unknown offers follow the unknown-price setting.' :
+                'Exact ticket price filtering is unavailable. Unknown prices do not mean free.'}
+                {!hasPriceLevels && ' The source did not provide venue price levels.'}</p>
               <label className="filter-checkbox">
                 <input
                   checked={filters.includeUnknownPriceInformation}
@@ -958,9 +997,10 @@ export function ExplorePage({
 
             <fieldset className="filter-section">
               <legend>Opening date</legend>
+              {!hasConfirmedHours && <p className="field-note">Date filtering requires confirmed hours. Raw hours may still be shown in place details.</p>}
               <label className="filter-checkbox">
                 <input
-                  checked={filters.openOnDate !== null}
+                  checked={applicableFilters.openOnDate !== null} disabled={!hasConfirmedHours}
                   onChange={(event) => setFilters((current) => ({
                     ...current,
                     openOnDate: event.target.checked ? localDateKey(new Date()) : null,
@@ -1024,12 +1064,12 @@ export function ExplorePage({
                 ...current,
                 sortBy: event.target.value as SearchFilters['sortBy'],
               }))}
-              value={filters.sortBy}
+              value={applicableFilters.sortBy}
             >
               <option value="closest">Closest</option>
-              <option value="highest-rated">Highest rated</option>
-              <option value="lowest-price-level">Lowest price level</option>
-              <option value="lowest-exact-price">Lowest exact ticket price</option>
+              <option value="highest-rated" disabled={!hasRatings}>Highest rated</option>
+              <option value="lowest-price-level" disabled={!hasPriceLevels}>Lowest price level</option>
+              <option value="lowest-exact-price" disabled={!hasQuotes}>Lowest exact ticket price</option>
             </select>
             <button
               className="secondary-button"
