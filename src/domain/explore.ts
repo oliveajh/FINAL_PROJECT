@@ -47,6 +47,11 @@ export function isValidRadius(radius: number, unit: DistanceUnit): boolean {
   return Number.isFinite(radius) && radius >= 0.1 && radius <= maximum
 }
 
+export function withinRadius(distanceMeters: number, radiusMeters: number): boolean {
+  // Allow for floating-point roundoff when a place lies exactly on the circle.
+  return distanceMeters <= radiusMeters + 1e-6
+}
+
 export function haversineMeters(origin: Coordinates, destination: Coordinates): number {
   if (!isValidCoordinates(origin) || !isValidCoordinates(destination)) {
     return Number.POSITIVE_INFINITY
@@ -90,7 +95,7 @@ export function filterAndSortPlaces(
       ...place,
       distanceMeters: haversineMeters(center, place.coordinates),
     }))
-    .filter((place) => place.distanceMeters <= radiusMeters)
+    .filter((place) => withinRadius(place.distanceMeters, radiusMeters))
     .filter((place) => !filters.categoryIds?.length || filters.categoryIds.includes(place.categoryId))
     .filter((place) => matchesActivitySearch(place, filters.activitySearchText))
     .filter((place) => {

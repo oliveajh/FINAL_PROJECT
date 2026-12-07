@@ -94,3 +94,17 @@ test('an uncapped center uses one request including for an empty result', async 
   assert.equal(result.resultLimitReached, false)
   assert.equal(result.coveragePartial, false)
 })
+
+test('radius boundary survives rounding and outside or invalid coordinates are excluded', async (t) => {
+  const origin = { latitude: 0, longitude: 0 }
+  const radiusMeters = 16093.44
+  const latitudeAt = (meters) => meters / 6_371_008.8 * 180 / Math.PI
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ type: 'FeatureCollection', features: [
+    { properties: { ...sample, place_id: 'inside', lat: latitudeAt(radiusMeters - 0.01), lon: 0 } },
+    { properties: { ...sample, place_id: 'boundary', lat: latitudeAt(radiusMeters), lon: 0 } },
+    { properties: { ...sample, place_id: 'outside', lat: latitudeAt(radiusMeters + 0.01), lon: 0 } },
+    { properties: { ...sample, place_id: 'invalid', lat: 91, lon: 0 } },
+  ] }))
+  const result = await searchGeoapify({ center: origin, radiusMeters }, undefined, 'controlled-fixture')
+  assert.deepEqual(result.places.map((place) => place.providerPlaceId), ['geoapify:inside', 'geoapify:boundary'])
+})

@@ -1,4 +1,4 @@
-import type { RouteLeg, RouteResult } from '../domain/models'
+import type { Plan, RouteLeg, RouteResult } from '../domain/models'
 import type { RouteProvider, RouteRequest } from './contracts'
 import { requestJson } from './request-json.ts'
 
@@ -72,7 +72,7 @@ export class UnavailableRouteProvider implements RouteProvider {
 }
 
 export class OpenStreetMapRouteProvider implements RouteProvider {
-  async getRoute(request: RouteRequest): Promise<RouteResult> {
+  async getRoute(request: RouteRequest, signal?: AbortSignal): Promise<RouteResult> {
     if (request.travelMode !== 'driving') {
       throw new Error('Live OpenStreetMap directions currently support driving only.')
     }
@@ -82,7 +82,7 @@ export class OpenStreetMapRouteProvider implements RouteProvider {
     const coordinates = stops.map((stop) => `${stop.coordinates.longitude},${stop.coordinates.latitude}`).join(';')
     const data = await requestJson(
       `https://router.project-osrm.org/route/v1/driving/${coordinates}?overview=false&steps=false`,
-      {}, 'Driving route', 12_000, (response) => {
+      { signal }, 'Driving route', 12_000, (response) => {
         if (!response.ok) throw new Error('OpenStreetMap routing is temporarily unavailable. Try again later.')
       },
     )
@@ -163,4 +163,50 @@ export function haversineMeters(
   const first = Math.sin(latitude / 2) ** 2 +
     Math.cos(toRadians(a.latitude)) * Math.cos(toRadians(b.latitude)) * Math.sin(longitude / 2) ** 2
   return 2 * radiusMeters * Math.asin(Math.sqrt(first))
+}
+
+export function orderedActivities(plan: Plan, date: string) {
+  const activities = plan.scheduledActivities.filter((activity) => activity.date === date)
+  const order = plan.routeOrderByDate[date] ?? []
+  return [...activities].sort((a, b) => {
+    const rankA = order.indexOf(a.id)
+    const rankB = order.indexOf(b.id)
+    return (rankA < 0 ? Number.MAX_SAFE_INTEGER : rankA) -
+      (rankB < 0 ? Number.MAX_SAFE_INTEGER : rankB) || a.startTime.localeCompare(b.startTime)
+  })
+}
+
+export function routeStops(plan: Plan, date: string) {
+  return orderedActivities(plan, date)
+    .filter((activity) => activity.coordinates)
+    .map((activity) => ({
+      id: activity.id,
+      coordinates: activity.coordinates!,
+    }))
+}
+
+export async function calculateItineraryRoutes(provider: RouteProvider, requests: RouteRequest[], signal?: AbortSignal) {
+  const result: RouteResult & { unavailableLegs: NonNullable<RouteResult['unavailableLegs']> } = {
+    legs: [], unavailableLegs: [], totalDistanceMeters: 0, totalDurationSeconds: 0,
+  }
+  let error: string | undefined
+  for (const request of requests) {
+    signal?.throwIfAborted()
+    if (request.stops.length < 2) continue
+    try {
+      const day = await provider.getRoute(request, signal)
+      result.legs.push(...day.legs)
+      result.unavailableLegs.push(...(day.unavailableLegs ?? []))
+      result.totalDistanceMeters += day.totalDistanceMeters
+      result.totalDurationSeconds += day.totalDurationSeconds
+    } catch (failure) {
+      signal?.throwIfAborted()
+      error ??= failure instanceof Error ? failure.message : 'Route data could not be loaded.'
+      const stops = request.returnToOrigin ? [...request.stops, request.stops[0]] : request.stops
+      stops.slice(1).forEach((stop, index) => {
+        result.unavailableLegs.push({ fromStopId: stops[index].id, toStopId: stop.id })
+      })
+    }
+  }
+  return { result, error }
 }

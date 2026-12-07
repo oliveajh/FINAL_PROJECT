@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createIcs, escapeIcsText } from '../src/domain/calendar.ts'
 import { activityDraft, newPlan } from '../src/domain/planning.ts'
-import { DemoRouteProvider, OpenStreetMapRouteProvider } from '../src/services/routing.ts'
+import { calculateItineraryRoutes, DemoRouteProvider, OpenStreetMapRouteProvider } from '../src/services/routing.ts'
 
 test('ics export uses resolved activity instants and escapes text', () => {
   const plan = newPlan('Plan, one')
@@ -103,4 +103,22 @@ test('an unavailable driving leg is identified and excluded from totals', async 
   assert.equal(route.totalDurationSeconds, 150)
   assert.equal(route.totalDistanceMeters, 1200)
   assert.deepEqual(route.unavailableLegs, [{ fromStopId: 'A', toStopId: 'B' }])
+})
+
+test('aggregating day routes keeps successful estimates when a later day is unavailable', async () => {
+  const stops = ['start', 'end'].map((id, index) => ({
+    id, coordinates: { latitude: 40, longitude: -112 + index / 100 },
+  }))
+  const driving = { stops, travelMode: 'driving', returnToOrigin: false }
+  const provider = { async getRoute(request) {
+    if (request.travelMode !== 'driving') throw new Error('Fixture mode unavailable.')
+    return { legs: [{ fromStopId: 'start', toStopId: 'end', distanceMeters: 2000, durationSeconds: 300 }],
+      totalDistanceMeters: 2000, totalDurationSeconds: 300 }
+  } }
+  const { result, error } = await calculateItineraryRoutes(provider, [
+    driving, { ...driving, travelMode: 'walking', returnToOrigin: true },
+  ])
+  assert.equal(result.totalDurationSeconds, 300)
+  assert.deepEqual(result.unavailableLegs, [{ fromStopId: 'start', toStopId: 'end' }, { fromStopId: 'end', toStopId: 'start' }])
+  assert.equal(error, 'Fixture mode unavailable.')
 })

@@ -17,6 +17,7 @@ import {
   metersToKilometers,
   metersToMiles,
   radiusToMeters,
+  withinRadius,
   type ExploreResult,
   type SearchFilters,
 } from '../domain/explore'
@@ -66,6 +67,20 @@ interface ActivityDataset extends PlaceSearchResponse {
   requestRadius: number
 }
 
+function placeCacheKey(center: string, geoapify: boolean, query: string) {
+  return JSON.stringify([center, geoapify, geoapify ? '' : query.trim().toLocaleLowerCase()])
+}
+
+function validSearchRadius(radius: number, unit: DistanceUnit, demo: boolean) {
+  return isValidRadius(radius, unit) && (demo || withinRadius(radiusToMeters(radius, unit), maximumOverpassRadius))
+}
+
+function radiusLimitMessage(unit: DistanceUnit, demo: boolean) {
+  if (demo) return `Enter a radius from 0.1 to ${unit === 'miles' ? '3,000 miles' : '4,828.032 kilometers'}.`
+  return unit === 'miles' ? 'Enter at least 0.1 miles and no more than 50 kilometers (about 31.07 miles).' :
+    'Enter a radius from 0.1 to 50 kilometers.'
+}
+
 const defaultFilters: SearchFilters = {
   radius: 10,
   distanceUnit: 'miles',
@@ -109,7 +124,12 @@ export function ExplorePage({
         }
       : null,
   )
-  const [filters, setFilters] = useState<SearchFilters>(() => initialSearch ? filtersFromSavedSearch(initialSearch) : defaultFilters)
+  const [filters, setFilters] = useState<SearchFilters>(() => {
+    if (!initialSearch) return defaultFilters
+    const restored = filtersFromSavedSearch(initialSearch)
+    return validSearchRadius(restored.radius, restored.distanceUnit, demoMode) ? restored :
+      { ...restored, radius: restored.distanceUnit === 'miles' ? 10 : metersToKilometers(milesToMeters(10)) }
+  })
   const [radiusDraft, setRadiusDraft] = useState(String(filters.radius))
   const [radiusError, setRadiusError] = useState<string | null>(null)
   const [locationMatches, setLocationMatches] = useState<SearchLocation[]>(() => demoMode && !initialSearch ? DEMO_LOCATIONS : [])
@@ -119,7 +139,7 @@ export function ExplorePage({
   const [isSearching, setIsSearching] = useState(false)
   const [dataset, setDataset] = useState<ActivityDataset | null>(null)
   const places = dataset?.places ?? emptyPlaces
-  const coveragePartial = Boolean(dataset?.coveragePartial || (!demoMode && radiusToMeters(filters.radius, filters.distanceUnit) > maximumOverpassRadius))
+  const coveragePartial = Boolean(dataset?.coveragePartial)
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null)
   const [mobileResultsView, setMobileResultsView] = useState<'map' | 'list'>('map')
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -134,6 +154,8 @@ export function ExplorePage({
   const [chosenListIds, setChosenListIds] = useState<string[]>([])
   const [newListName, setNewListName] = useState('')
   const geocodeRequest = useRef<AbortController | null>(null)
+  const pendingLocationQuery = useRef('')
+  const pendingPlacesKey = useRef('')
   const activityRequest = useRef<AbortController | null>(null)
   const weatherRequest = useRef<AbortController | null>(null)
   const activityCache = useRef(new Map<string, ActivityDataset>())
@@ -249,8 +271,26 @@ export function ExplorePage({
       setSearchError('Enter both opening-hours filter times and choose an end time after the start time.')
       return
     }
-    if (!isValidRadius(activeFilters.radius, activeFilters.distanceUnit)) {
-      setRadiusError(`Enter a radius from 0.1 to ${activeFilters.distanceUnit === 'miles' ? '3,000 miles' : '4,828.032 kilometers'}.`)
+    if (!validSearchRadius(activeFilters.radius, activeFilters.distanceUnit, demoMode)) {
+      const message = radiusLimitMessage(activeFilters.distanceUnit, demoMode)
+      setRadiusError(message)
+      if (savedSearch) {
+        setFilters((current) => ({ ...activeFilters, radius: current.distanceUnit === activeFilters.distanceUnit
+          ? current.radius
+          : activeFilters.distanceUnit === 'miles' ? 10 : metersToKilometers(milesToMeters(10)) }))
+        setRadiusDraft(String(activeFilters.radius))
+        setLocation(activeLocation)
+        setLocationQuery(activeLocation.label)
+        geocodeRequest.current?.abort()
+        activityRequest.current?.abort()
+        setIsGeocoding(false)
+        setIsSearching(false)
+        setLocationError(null)
+        setLocationMatches([])
+        setDataset(null)
+        setSearchError('This saved radius exceeds the live search limit. Choose a smaller radius and search again.')
+        setFiltersOpen(true)
+      }
       return
     }
     if (radiusError && !savedSearch && !selectedFilters) {
@@ -258,19 +298,22 @@ export function ExplorePage({
       return
     }
 
+    const center = locationKey(activeLocation)
+    const newLocation = !location || locationKey(location) !== center
+    const query = activeFilters.activitySearchText.trim()
+    const cacheKey = placeCacheKey(center, useGeoapifyForSearch, query)
+    const buffer = useGeoapifyForSearch ? 0 : milesToMeters(5)
+    const requestRadius = radiusToMeters(activeFilters.radius, activeFilters.distanceUnit) + buffer
+    const cached = activityCache.current.get(cacheKey)
+    const requiredRadius = Math.min(radiusToMeters(activeFilters.radius, activeFilters.distanceUnit), maximumOverpassRadius)
+    const placesKey = JSON.stringify([cacheKey, requiredRadius])
+    if (pendingPlacesKey.current === placesKey && !activityRequest.current?.signal.aborted) return
     geocodeRequest.current?.abort()
     setIsGeocoding(false)
     activityRequest.current?.abort()
     const request = new AbortController()
     activityRequest.current = request
-    const center = locationKey(activeLocation)
-    const newLocation = !location || locationKey(location) !== center
-    const query = activeFilters.activitySearchText.trim()
-    const cacheKey = JSON.stringify([center, useGeoapifyForSearch, useGeoapifyForSearch ? '' : query.toLocaleLowerCase()])
-    const buffer = useGeoapifyForSearch ? 0 : milesToMeters(5)
-    const requestRadius = radiusToMeters(activeFilters.radius, activeFilters.distanceUnit) + buffer
-    const cached = activityCache.current.get(cacheKey)
-    const requiredRadius = Math.min(radiusToMeters(activeFilters.radius, activeFilters.distanceUnit), maximumOverpassRadius)
+    pendingPlacesKey.current = ''
     const cacheCoversSearch = cached && cached.effectiveRadiusMeters >= requiredRadius && cached.failedQueryCount === 0
 
     setLocationError(null)
@@ -299,6 +342,7 @@ export function ExplorePage({
       return
     }
 
+    pendingPlacesKey.current = placesKey
     setIsSearching(true)
     try {
       const search = useGeoapifyForSearch ? searchGeoapify : searchOpenStreetMap
@@ -314,7 +358,10 @@ export function ExplorePage({
     } catch (error) {
       if (!request.signal.aborted) setSearchError(error instanceof Error ? error.message : 'Nearby activities could not be loaded.')
     } finally {
-      if (!request.signal.aborted) setIsSearching(false)
+      if (activityRequest.current === request) {
+        pendingPlacesKey.current = ''
+        if (!request.signal.aborted) setIsSearching(false)
+      }
     }
   }, [dataset, demoMode, fetchWeather, filters, useGeoapify, hasConfirmedHours, location, radiusError])
 
@@ -334,10 +381,12 @@ export function ExplorePage({
 
   async function resolveLocation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const query = locationQuery.trim()
+    const queryKey = query.toLocaleLowerCase()
+    if (queryKey && pendingLocationQuery.current === queryKey && !geocodeRequest.current?.signal.aborted) return
     geocodeRequest.current?.abort()
     setLocationError(null)
     setLocationMatches([])
-    const query = locationQuery.trim()
     if (!query) {
       setIsGeocoding(false)
       setLocationError('Enter a place name, address, or postal code.')
@@ -348,6 +397,7 @@ export function ExplorePage({
     setIsSearching(false)
     const request = new AbortController()
     geocodeRequest.current = request
+    pendingLocationQuery.current = queryKey
     setIsGeocoding(true)
     try {
       const matches = demoMode ? searchDemoLocations(query) : await geocodeLocation(query, request.signal)
@@ -365,7 +415,10 @@ export function ExplorePage({
     } catch (error) {
       if (!request.signal.aborted) setLocationError(error instanceof Error ? error.message : 'Location search failed. Please retry.')
     } finally {
-      if (!request.signal.aborted) setIsGeocoding(false)
+      if (geocodeRequest.current === request) {
+        pendingLocationQuery.current = ''
+        if (!request.signal.aborted) setIsGeocoding(false)
+      }
     }
   }
 
@@ -382,8 +435,8 @@ export function ExplorePage({
   function updateRadiusDraft(value: string) {
     setRadiusDraft(value)
     const parsed = Number(value)
-    if (!value || !isValidRadius(parsed, filters.distanceUnit)) {
-      setRadiusError(`Enter a radius from 0.1 to ${filters.distanceUnit === 'miles' ? '3,000 miles' : '4,828.032 kilometers'}.`)
+    if (!value || !validSearchRadius(parsed, filters.distanceUnit, demoMode)) {
+      setRadiusError(radiusLimitMessage(filters.distanceUnit, demoMode))
       return
     }
     setRadiusError(null)
@@ -397,7 +450,8 @@ export function ExplorePage({
     const converted = unit === 'miles'
       ? metersToMiles(radiusToMeters(filters.radius, filters.distanceUnit))
       : metersToKilometers(radiusToMeters(filters.radius, filters.distanceUnit))
-    const rounded = Math.max(0.1, Number(converted.toFixed(9)))
+    const maximum = demoMode ? Infinity : unit === 'miles' ? metersToMiles(maximumOverpassRadius) : metersToKilometers(maximumOverpassRadius)
+    const rounded = Math.min(maximum, Math.max(0.1, Number(converted.toFixed(9))))
     setFilters((current) => ({ ...current, distanceUnit: unit, radius: rounded }))
     setRadiusDraft(String(rounded))
     setRadiusError(null)
@@ -405,6 +459,10 @@ export function ExplorePage({
 
   function saveCurrentSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (radiusError) {
+      setSaveMessage('Enter a supported radius before saving this search.')
+      return
+    }
     if (!location) {
       setSaveMessage('Choose and confirm a location before saving this search.')
       return
@@ -544,7 +602,8 @@ export function ExplorePage({
                   placeholder="City, address, or postal code"
                   value={locationQuery}
                 />
-                <button className="primary-button" type="submit">
+                <button className="primary-button" type="submit"
+                  disabled={isGeocoding && pendingLocationQuery.current === locationQuery.trim().toLocaleLowerCase()}>
                   Find
                 </button>
               </div>
@@ -702,9 +761,6 @@ export function ExplorePage({
               {formatDistance(dataset.effectiveRadiusMeters, filters.distanceUnit)}.
               {useGeoapify ? ' Showing a selection of places.' : ' Coverage may vary within this area.'}
             </p>}
-            {!demoMode && dataset && radiusMeters > maximumOverpassRadius && (
-              <p className="partial-coverage" role="status">Partial coverage. This provider searches a smaller area than requested.</p>
-            )}
             {useGeoapify && dataset?.resultLimitReached && <p className="field-note">Result limit reached. More places may be available in this area.</p>}
             {coveragePartial && (!useGeoapify || Boolean(dataset?.failedQueryCount)) && (
               <p className="partial-coverage" role="status">
@@ -869,6 +925,10 @@ export function ExplorePage({
                   aria-describedby={radiusError ? 'radius-error' : undefined}
                   id="radius-input"
                   inputMode="decimal"
+                  min={0.1}
+                  max={demoMode ? (filters.distanceUnit === 'miles' ? 3000 : 4828.032) :
+                    (filters.distanceUnit === 'miles' ? metersToMiles(maximumOverpassRadius) : metersToKilometers(maximumOverpassRadius))}
+                  step="any"
                   onChange={(event) => updateRadiusDraft(event.target.value)}
                   type="number"
                   value={radiusDraft}
@@ -1116,6 +1176,10 @@ export function ExplorePage({
               className="primary-button"
               disabled={
                 !location ||
+                (isSearching && pendingPlacesKey.current === JSON.stringify([
+                  placeCacheKey(locationKey(location), useGeoapify, filters.activitySearchText),
+                  Math.min(radiusMeters, maximumOverpassRadius),
+                ])) ||
                 Boolean(radiusError) ||
                 Boolean(openingTimeError)
               }

@@ -1,4 +1,4 @@
-import { haversineMeters, isValidCoordinates } from '../domain/explore.ts'
+import { haversineMeters, isValidCoordinates, withinRadius } from '../domain/explore.ts'
 import { pilotCategories, pilotCategoryForGeo } from '../domain/pilot-categories.ts'
 import { safeWebsite } from '../domain/place-fields.ts'
 import type { Coordinates } from '../domain/models'
@@ -47,7 +47,7 @@ export async function searchGeoapify(
     const name = text(properties.name)
     if (typeof properties.lat !== 'number' || typeof properties.lon !== 'number') continue
     const coordinates = { latitude: properties.lat, longitude: properties.lon }
-    if (!id || !name || !isValidCoordinates(coordinates) || haversineMeters(center, coordinates) > radiusMeters) continue
+    if (!id || !name || !isValidCoordinates(coordinates) || !withinRadius(haversineMeters(center, coordinates), radiusMeters)) continue
     const categories = Array.isArray(properties.categories) ? properties.categories.filter((value): value is string => typeof value === 'string') : []
     const category = pilotCategoryForGeo(categories)
     if (!category) continue

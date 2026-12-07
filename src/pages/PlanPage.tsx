@@ -8,6 +8,8 @@ import { activityCost, activityDraft, activityEnd, budgetStatus, clockLabel, dat
   newPlan, openingStatus, planWeather, shiftDate, ticketKey, totals, weatherFit } from '../domain/planning'
 import { loadWeatherForecast, type WeatherLoadResult } from '../services/open-meteo'
 import { displayRate, displayToUsd, usdToDisplay } from '../services/pricing'
+import { calculateItineraryRoutes, OpenStreetMapRouteProvider, orderedActivities, routeStops } from '../services/routing'
+import type { RouteRequest } from '../services/contracts'
 import { formatCurrencyInput } from '../domain/currency'
 
 export type PlanningState = Pick<AppState, 'plans' | 'selectedPlanId' | 'selectedCalendarDate' |
@@ -41,20 +43,14 @@ function weatherKey(activity: ScheduledActivity) {
   return activity.coordinates ? `${activity.coordinates.latitude},${activity.coordinates.longitude}` : ''
 }
 
-function travelSummary(plan: Plan, demo: boolean) {
+function demoTravelSummary(plan: Plan) {
   let minutes = 0
   let missing = 0
   let known = 0
   for (const date of new Set(plan.scheduledActivities.map((activity) => activity.date))) {
-    const order = plan.routeOrderByDate[date] ?? []
-    const activities = plan.scheduledActivities.filter((activity) => activity.date === date)
-    const stops = [...activities].sort((a, b) => {
-      const rankA = order.indexOf(a.id)
-      const rankB = order.indexOf(b.id)
-      return (rankA < 0 ? Infinity : rankA) - (rankB < 0 ? Infinity : rankB) || a.startTime.localeCompare(b.startTime)
-    })
+    const stops = orderedActivities(plan, date)
     stops.slice(1).forEach((stop, index) => {
-      const leg = demo ? demoTravelMinutes(stops[index].savedActivityId, stop.savedActivityId) : undefined
+      const leg = demoTravelMinutes(stops[index].savedActivityId, stop.savedActivityId)
       if (leg === undefined) missing += 1
       else { minutes += leg; known += 1 }
     })
@@ -85,6 +81,7 @@ export function PlanPage({ state, activities, lists, demo, pendingActivity, onPe
   const [message, setMessage] = useState('')
   const [query, setQuery] = useState('')
   const [comparison, setComparison] = useState(false)
+  const [routeSummaries, setRouteSummaries] = useState<{ key: string; summaries: Record<string, string> }>()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [editor, setEditor] = useState<{ activity: ScheduledActivity; place?: SavedActivity } | null>(null)
   const [forecastByLocation, setForecastByLocation] = useState<Record<string, WeatherLoadResult>>({})
@@ -97,6 +94,37 @@ export function PlanPage({ state, activities, lists, demo, pendingActivity, onPe
   const [fallbackPlan] = useState(() => newPlan('Plan A'))
   const plan = state.plans.find((item) => item.id === state.selectedPlanId) ?? state.plans[0] ?? fallbackPlan
   const plans = state.plans.length ? state.plans : [plan]
+  const comparisonRoutes = comparison && !demo ? JSON.stringify(plans.map((item) => {
+    const dates = [...new Set(item.scheduledActivities.map((activity) => activity.date))].sort()
+    let missing = 0
+    const requests = dates.map((date) => {
+      const stops = routeStops(item, date)
+      const scheduled = item.scheduledActivities.filter((activity) => activity.date === date).length
+      missing += Math.max(0, scheduled - 1) - Math.max(0, stops.length - 1)
+      return { stops, travelMode: item.tripPreferences.travelMode, returnToOrigin: false }
+    })
+    return { id: item.id, requests, missing }
+  })) : ''
+  useEffect(() => {
+    if (!comparisonRoutes) return
+    const controller = new AbortController()
+    const inputs: Array<{ id: string; requests: RouteRequest[]; missing: number }> = JSON.parse(comparisonRoutes)
+    const provider = new OpenStreetMapRouteProvider()
+    void (async () => {
+      const summaries: Record<string, string> = {}
+      for (const { id, requests, missing } of inputs) {
+        const { result } = await calculateItineraryRoutes(provider, requests, controller.signal)
+        if (controller.signal.aborted) return
+        const unavailable = missing + result.unavailableLegs.length
+        summaries[id] = unavailable && !result.legs.length ? 'Estimated travel time unavailable' :
+          `Estimated travel time · ${Math.round(result.totalDurationSeconds / 60)} minutes${unavailable ? ` · ${unavailable} route legs unavailable` : ''}`
+        setRouteSummaries({ key: comparisonRoutes, summaries: { ...summaries } })
+      }
+    })().catch(() => {
+      if (!controller.signal.aborted) setRouteSummaries({ key: comparisonRoutes, summaries: Object.fromEntries(inputs.map(({ id }) => [id, 'Estimated travel time unavailable'])) })
+    })
+    return () => controller.abort()
+  }, [comparisonRoutes])
   const selected = state.selectedCalendarDate ?? plan.dateRange.startDate
   const view = state.calendarView ?? 'seven'
   const days = dateWindow(selected, view)
@@ -365,7 +393,8 @@ export function PlanPage({ state, activities, lists, demo, pendingActivity, onPe
           ' · ' + planWeather(item.scheduledActivities.map((activity) => weather(activity, item).label))}</p>
         <p>{item.scheduledActivities.length} scheduled activities</p>
         <p>Known cost · <Cost activities={item.scheduledActivities} /></p>
-        <p>{travelSummary(item, demo)}</p>
+        <p role="status">{demo ? demoTravelSummary(item) :
+          (routeSummaries?.key === comparisonRoutes ? routeSummaries.summaries[item.id] : undefined) ?? 'Calculating estimated travel time…'}</p>
         <p><Budget plan={item} /></p>
       </article>)}</div>
     </section>}

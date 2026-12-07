@@ -74,7 +74,7 @@ export interface RouteRequest {
 }
 
 export interface RouteProvider {
-  getRoute(request: RouteRequest): Promise<RouteResult>
+  getRoute(request: RouteRequest, signal?: AbortSignal): Promise<RouteResult>
   suggestOrder(request: RouteRequest): Promise<string[] | null>
 }
 

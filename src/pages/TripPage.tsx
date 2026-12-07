@@ -5,7 +5,7 @@ import type { AppState, Plan, TravelMode } from '../domain/models'
 import type { ExploreResult } from '../domain/explore'
 import { activityInstants, clockLabel, dateLabel, shiftDate, totals } from '../domain/planning'
 import { createIcs } from '../domain/calendar'
-import { DemoRouteProvider, OpenStreetMapRouteProvider } from '../services/routing'
+import { calculateItineraryRoutes, DemoRouteProvider, OpenStreetMapRouteProvider, orderedActivities, routeStops } from '../services/routing'
 import { GoogleCalendarProvider } from '../services/google-calendar'
 import type { RouteResult } from '../domain/models'
 
@@ -44,12 +44,13 @@ export function TripPage({ state, demo, onChange, onViewPlan }: Props) {
   const selectedDays = plan?.tripPreferences.selectedDays ?? noTripDays
   const routeInputKey = plan ? JSON.stringify({
     planId: plan.id,
+    dateRange: plan.dateRange,
     selectedDays,
     travelMode: plan.tripPreferences.travelMode,
     returnToOrigin,
     routeOrderByDate: plan.routeOrderByDate,
     stops: plan.scheduledActivities.map((activity) =>
-      [activity.id, activity.date, activity.coordinates?.latitude, activity.coordinates?.longitude]),
+      [activity.id, activity.date, activity.startTime, activity.coordinates?.latitude, activity.coordinates?.longitude]),
   }) : ''
   const routeInputKeyRef = useRef(routeInputKey)
 
@@ -124,27 +125,15 @@ export function TripPage({ state, demo, onChange, onViewPlan }: Props) {
     setSuggestionMessage('')
     setRoute(null)
     try {
-      let total: RouteResult = { legs: [], totalDistanceMeters: 0, totalDurationSeconds: 0 }
-      for (const date of visibleDates) {
-        const stops = routeStops(plan, date)
-        if (stops.length < 2) continue
-        const result = await routeProvider.getRoute({
-          stops,
-          travelMode: plan.tripPreferences.travelMode,
-          returnToOrigin,
-        })
-        if (requestId !== routeRequestId.current || routeInputKeyRef.current !== requestKey) return
-        total = {
-          legs: [...total.legs, ...result.legs],
-          totalDistanceMeters: total.totalDistanceMeters + result.totalDistanceMeters,
-          totalDurationSeconds: total.totalDurationSeconds + result.totalDurationSeconds,
-          unavailableLegs: [...(total.unavailableLegs ?? []), ...(result.unavailableLegs ?? [])],
-        }
-      }
+      const { result, error } = await calculateItineraryRoutes(routeProvider, visibleDates.map((date) => ({
+        stops: routeStops(plan, date),
+        travelMode: plan.tripPreferences.travelMode,
+        returnToOrigin,
+      })))
       if (requestId !== routeRequestId.current || routeInputKeyRef.current !== requestKey) return
-      setRoute({ key: requestKey, result: total })
-      if (total.legs.length === 0) {
-        setRouteError({ key: requestKey, message: 'No route leg could be calculated. Confirm activity locations and try again.' })
+      setRoute({ key: requestKey, result })
+      if (result.legs.length === 0) {
+        setRouteError({ key: requestKey, message: error ?? 'No route leg could be calculated. Confirm activity locations and try again.' })
       }
     } catch (error) {
       if (requestId === routeRequestId.current && routeInputKeyRef.current === requestKey) {
@@ -534,26 +523,6 @@ export function TripPage({ state, demo, onChange, onViewPlan }: Props) {
       </div>
     </section>
   )
-}
-
-function orderedActivities(plan: Plan, date: string) {
-  const activities = plan.scheduledActivities.filter((activity) => activity.date === date)
-  const order = plan.routeOrderByDate[date] ?? []
-  return [...activities].sort((a, b) => {
-    const rankA = order.indexOf(a.id)
-    const rankB = order.indexOf(b.id)
-    return (rankA < 0 ? Number.MAX_SAFE_INTEGER : rankA) -
-      (rankB < 0 ? Number.MAX_SAFE_INTEGER : rankB) || a.startTime.localeCompare(b.startTime)
-  })
-}
-
-function routeStops(plan: Plan, date: string) {
-  return orderedActivities(plan, date)
-    .filter((activity) => activity.coordinates)
-    .map((activity) => ({
-      id: activity.id,
-      coordinates: activity.coordinates!,
-    }))
 }
 
 function formatDistance(meters: number) {
