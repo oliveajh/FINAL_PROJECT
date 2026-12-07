@@ -23,11 +23,15 @@ The production preview was checked in Chromium at **320-pixel, 375-pixel, and 76
 - **8 in-scope checks remain NOT TESTED**; details and exact evidence gaps are in [OUTSTANDING_VALIDATION.md](./OUTSTANDING_VALIDATION.md).
 - Live public services can throttle, return partial results, or be unavailable. Discovery is not exhaustive.
 - The production build reports a bundle-size warning: the JavaScript chunk is **525.43 kilobytes**, above the **500-kilobyte** warning threshold.
-- Published-site deployment and essential-workflow verification: **pending**.
 
 ## Deployment record
 
 - Published URL: <https://oliveajh.github.io/FINAL_PROJECT/>
-- Commit: pending push.
-- GitHub Pages workflow: pending push.
-- Published-site verification: pending push.
+- Application and scope commit: `e584e815fc04f095d5ad04d89d01356bb190813f`.
+- [GitHub Pages workflow run 36](https://github.com/oliveajh/FINAL_PROJECT/actions/runs/47873889041) completed successfully, including build and deploy jobs.
+
+## Published-site verification
+
+- The published Explore flow resolved **Provo, Utah**, then returned **73 places** within the selected **10-mile** radius. It identified the results as a selection and disclosed that the result limit had been reached.
+- **Try Demo** opened the temporary workspace. Saved showed its sample list and places, Plan showed the selected Plan A and its scheduled item, and Trip showed Plan A’s itinerary across two dates.
+- The published app returned HTTP **200**. The workflow build includes the revised Calendar and routing scope text. The local Chromium checks above separately cover phone-width overflow.
