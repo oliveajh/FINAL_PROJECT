@@ -10,6 +10,8 @@ Google Maps and Places are not used. Live Google Calendar synchronization and re
 
 User searches, saved activities, and lists are stored in the browser's `localStorage`; they are not synchronized between devices. Demo workspace changes are temporary and separate from user data.
 
+New plans start on today's local date. Existing plan dates and scheduled activities remain unchanged unless edited. Trip route actions are disabled when the visible itinerary has no located stops.
+
 App data uses versioned local storage with validated migrations. Use **Backup and restore** near the top of the app to download a JSON backup, preview and confirm an import, or reset saved app data. Backups exclude credential-named fields. If saved data cannot be loaded or migrated, the recovery panel opens automatically and preserves the original data until reset or successful restore.
 
 ## Development

@@ -137,4 +137,9 @@
 - Changed: Added explicit `route=hiking` classification for OpenStreetMap results and Geoapify results that expose the same raw route tag. Generic paths are not classified as hikes. Updated the specification, README, provider tests, and controlled browser regression coverage.
 - Worked: All 61 Node tests, TypeScript, lint, production build, browser-test syntax, and whitespace checks passed. Browser execution was unavailable because no local Chromium remote-debug endpoint was running.
 
+- Prompting GitHub user: trumandn.
+- Asked: Fix the Hikes and trails result filter, make new plans start today without changing existing plans, disable route actions for empty itineraries with clear guidance, and verify saved plans and activities.
+- Changed: Classified the Demo Provo River Parkway as **Hikes and trails**, kept new-plan dates on today's local date while preserving existing plan dates and schedules, disabled route actions when the visible itinerary has no located stops, and provided distinct guidance for empty plans versus activities with unconfirmed locations. Added focused regression coverage and updated the specification and README.
+- Worked: All 63 Node tests, TypeScript, lint, production build, and whitespace checks passed. Chromium verification selected the Demo hiking filter and returned Provo River Parkway; a new plan started today (Dec 7, 2026), both route actions were disabled on its empty itinerary with guidance, and switching back retained the existing Plan A date and Provo River Parkway activity. A planning regression also verified preservation of an existing plan dated Dec 4, 2026. The build retains the existing bundle-size warning.
+
 *** End of File

@@ -8,7 +8,7 @@ import type {
   SearchLocation,
   WeatherForecast,
 } from '../domain/models'
-import { activityDraft } from '../domain/planning'
+import { activityDraft } from '../domain/planning.ts'
 import type { PlaceSearchResult } from '../services/contracts'
 
 export const DEMO_LOCATIONS: SearchLocation[] = [
@@ -20,7 +20,7 @@ export const DEMO_LOCATIONS: SearchLocation[] = [
 
 export const DEMO_PLACES: Record<string, PlaceSearchResult[]> = {
   'Provo, Utah': [
-    place('provo-river-trail', 'Provo River Parkway', 'Trail', 'park', 2.2, 'outdoor', {
+    place('provo-river-trail', 'Provo River Parkway', 'Hikes and trails', 'hiking', 2.2, 'outdoor', {
       rating: { value: 4.7, source: 'Demo data' },
       priceLevel: 0,
       openingHoursByDate: {},

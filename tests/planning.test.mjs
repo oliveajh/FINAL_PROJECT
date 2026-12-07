@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { activityCost, activityDraft, activityEnd, budgetStatus, localOccurrences, newPlan, openingStatus, planWeather, totals, weatherFit } from '../src/domain/planning.ts'
+import { activityCost, activityDraft, activityEnd, budgetStatus, dateKey, localOccurrences, newPlan, openingStatus, planWeather, totals, weatherFit } from '../src/domain/planning.ts'
 
 const date = '2026-01-03'
 
@@ -11,6 +11,16 @@ function quote(type, amount, currency = 'USD') {
     usdConversion: currency === 'EUR' ? { rate: 1.1, source: 'Fixture', rateTimestamp: date } : undefined,
   }
 }
+
+test('new plans default to today without changing an existing plan date or schedule', () => {
+  const existingActivity = { ...activityDraft(newPlan('Plan A'), '2026-12-04'), name: 'Existing activity' }
+  const existingPlan = { ...newPlan('Plan A'), dateRange: { startDate: '2026-12-04', lengthDays: 7 },
+    scheduledActivities: [existingActivity] }
+  const plans = [existingPlan, newPlan('Plan B')]
+  assert.equal(plans[1].dateRange.startDate, dateKey())
+  assert.equal(plans[0].dateRange.startDate, '2026-12-04')
+  assert.equal(plans[0].scheduledActivities[0].name, 'Existing activity')
+})
 
 test('multiplies ticket counts, uses stored rates and keeps a complete total', () => {
   const plan = { ...newPlan('Mixed tickets'), tripBudgetUsd: 140, travelerCounts: { adult: 2, child: 1 } }

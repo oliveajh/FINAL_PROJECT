@@ -128,6 +128,7 @@ The browser stores versioned JSON under local storage. The implementer may use o
 | Radius preset | 5, 10, 15, 20, or 25 miles | 10 miles | Buttons in Filter and Sort panel |
 | Distance unit | Kilometers or miles | Miles | Dropdown |
 | Activity search | Text describing an activity, such as “hiking trails” or “museums” | Blank | Input in an outlined Filter and Sort group; its placeholder prompts for text without a duplicate visible Search label |
+| Activity category | Categories present in the current results | All categories | Filter dropdown; each displayed result category, including **Hikes and trails**, is selectable |
 | Minimum rating | 0–5 stars when the current data includes ratings | No minimum | Compact dropdown only when supported by current results |
 | Maximum price level | Known venue levels when current data includes them | Any | Compact dropdown only when supported by current results |
 | Maximum exact ticket price | Demo or retained quote snapshots only; per person, in selected display currency | Off | Number input only when eligible quote data exists |
@@ -179,6 +180,7 @@ Each activity can have an optional user-entered total activity cost estimate, du
 | Activity setting | Indoor, outdoor, or flexible | Flexible | Dropdown |
 
 The user can create, rename, duplicate, and delete plans. Each plan has its own scheduled activities, route order, and optional Demo quote party. When adding an activity from Explore or Saved, prompt for a destination plan before opening its scheduling editor. The selected plan becomes active; other plans and their itineraries remain unchanged. User-entered expense estimates remain available without supplier data.
+New plans start today; loading or creating another plan must not change the stored dates or scheduled activities of existing plans.
 
 Each scheduled activity exposes a **Remove from plan** control on its calendar card. Confirming removes that scheduled activity from the plan and its route order while keeping its saved activity available on the Saved page.
 
@@ -355,6 +357,7 @@ Plans may be compared in a side-by-side table or cards. The table must show name
 - An itinerary sidebar grouping activities by day, with each activity’s time, name, location, and details.
 - Day controls to show all days, hide selected days, or show only one day.
 - A live driving-mode selector and a control to request driving route estimates and suggested orders. Walking, bicycling, and transit are disabled live and available only in Demo.
+- Disable **Calculate route** and **Suggest route order** when the visible itinerary has no located stops. When it has no scheduled activities, explain that activities must be added first; when scheduled activities lack locations, explain that a location must be confirmed.
 - Route suggestions start at the first scheduled location shown for that day, include estimated travel directions and times between locations, and offer an alternative order without changing the saved itinerary unless the user applies it.
 - The daily trip-budget summary is visible beside the itinerary.
 - A **Download .ics file** action for a one-time calendar import. Live Google Calendar synchronization and reconciliation are out of scope.

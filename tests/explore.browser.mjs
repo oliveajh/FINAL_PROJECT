@@ -411,6 +411,37 @@ try {
       await search('Provo')
       await waitFor(result('Museum of Art'))
       assert.equal(await evaluate('window.searchFixture.calls.length'), calls)
+      await filters()
+      assert.equal(await evaluate("[...document.querySelector('#activity-category').options].some(option => option.value === 'hiking' && option.textContent === 'Hikes and trails')"), true)
+      await input('#activity-category', 'hiking')
+      await waitFor(result('Provo River Parkway'))
+      assert.equal(await evaluate(result('Museum of Art')), false)
+      await input('#activity-category', '')
+      await click('Close')
+
+      await click('Plan')
+      const existingPlan = await evaluate(`(() => ({
+        id: document.querySelector('.plan-card.plan-actions select').value,
+        startDate: document.querySelector('input[name="start"]').value,
+        activities: [...document.querySelectorAll('.plan-event-title')].map((item) => item.textContent.trim()),
+      }))()`)
+      const today = await evaluate(`(() => {
+        const date = new Date()
+        return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'),
+          String(date.getDate()).padStart(2, '0')].join('-')
+      })()`)
+      await click('New plan')
+      assert.equal(await evaluate("document.querySelector('input[name=\"start\"]').value"), today)
+      await click('View Trip')
+      assert.equal(await evaluate("[...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Calculate route').disabled"), true)
+      assert.equal(await evaluate("[...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Suggest route order').disabled"), true)
+      assert.equal(await evaluate("document.body.innerText.includes('Add activities to this plan first')"), true)
+      await click('Plan')
+      await input('.plan-card.plan-actions select', existingPlan.id)
+      assert.equal(await evaluate("document.querySelector('input[name=\"start\"]').value"), existingPlan.startDate)
+      assert.deepEqual(await evaluate("[...document.querySelectorAll('.plan-event-title')].map(item => item.textContent.trim())"), existingPlan.activities)
+      await click('Saved')
+      await waitFor(visible('Provo River Parkway'))
       await click('Exit Demo')
       await search('London')
       await waitFor(result('London Museum'))

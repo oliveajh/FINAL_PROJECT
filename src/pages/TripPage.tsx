@@ -93,6 +93,8 @@ export function TripPage({ state, demo, onChange, onViewPlan }: Props) {
   const allVisibleActivities = visibleDates.flatMap((date) =>
     orderedActivities(plan, date),
   )
+  const hasVisibleActivities = allVisibleActivities.length > 0
+  const hasVisibleRouteStops = visibleDates.some((date) => routeStops(plan, date).length > 0)
   const routeProvider = demo ? new DemoRouteProvider() : new OpenStreetMapRouteProvider()
   const mapPlaces: ExploreResult[] = allVisibleActivities
     .filter((activity) => activity.coordinates)
@@ -344,10 +346,10 @@ export function TripPage({ state, demo, onChange, onViewPlan }: Props) {
       </div>
 
       <div className="trip-actions">
-        <button type="button" onClick={() => void calculateRoutes()} disabled={routeLoading}>
+        <button type="button" onClick={() => void calculateRoutes()} disabled={routeLoading || !hasVisibleRouteStops}>
           {routeLoading ? 'Calculating route…' : 'Calculate route'}
         </button>
-        <button type="button" onClick={() => void requestSuggestion()}>Suggest route order</button>
+        <button type="button" onClick={() => void requestSuggestion()} disabled={!hasVisibleRouteStops}>Suggest route order</button>
         {visibleSuggestion && <button type="button" onClick={applySuggestion}>Apply suggested order</button>}
       </div>
       {visibleSuggestion && <p className="trip-route-status" role="status">
@@ -355,7 +357,11 @@ export function TripPage({ state, demo, onChange, onViewPlan }: Props) {
         {' · '}{formatDuration(visibleSuggestion.durationSeconds)}
       </p>}
       <p className="trip-route-status" role="status">
-        {routeLoading
+        {!hasVisibleRouteStops
+          ? !hasVisibleActivities
+            ? 'Add activities to this plan first to calculate a route or suggest an order.'
+            : 'Confirm a scheduled activity location before calculating or suggesting a route.'
+          : routeLoading
           ? 'Loading route data…'
           : visibleRouteError
             ? visibleRouteError

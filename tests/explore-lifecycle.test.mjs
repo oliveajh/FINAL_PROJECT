@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { filterAndSortPlaces, haversineMeters, isValidRadius, milesToMeters, radiusToMeters } from '../src/domain/explore.ts'
+import { DEMO_LOCATIONS, DEMO_PLACES } from '../src/demo/demo-data.ts'
 import { geocodeLocation, searchOpenStreetMap } from '../src/services/openstreetmap.ts'
 import { requestJson } from '../src/services/request-json.ts'
 
@@ -35,6 +36,15 @@ test('sorting, category filters, and unit changes derive results from the same d
   assert.ok(haversineMeters(center, places[1].coordinates) > milesToMeters(5))
   assert.deepEqual(ids({ radius: 16.09344, distanceUnit: 'kilometers' }), ids())
   assert.deepEqual(places, before)
+})
+
+test('the Provo demo hiking result is selectable by its displayed category', () => {
+  const filters = { radius: 10, distanceUnit: 'miles', activitySearchText: '', categoryIds: ['hiking'],
+    minimumRating: null, maximumPriceLevel: null, maximumExactPriceUsdPerPerson: null, providerIds: [],
+    includeUnknownPriceInformation: true, openOnDate: null, openFromTime: '', openUntilTime: '', sortBy: 'closest' }
+  const result = filterAndSortPlaces(DEMO_PLACES['Provo, Utah'], DEMO_LOCATIONS[0], filters)
+  assert.deepEqual(result.map((place) => place.name), ['Provo River Parkway'])
+  assert.equal(result[0].category, 'Hikes and trails')
 })
 
 test('the deadline covers a stalled response body and a later request can succeed', async (t) => {
