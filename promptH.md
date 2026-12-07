@@ -200,3 +200,7 @@
 - Added a local opt-in adapter, a shared six-category benchmark, requested versus effective radius labels, provider-supplied detail fields, and filter availability messaging. Existing map, saved activities, planning, and Calendar data were preserved.
 - Both providers returned usable results in all 12 benchmark scenarios, with capped or partial coverage on every request. Median times were 1.20 seconds for Geoapify and 15.19 seconds for Overpass. Street-and-number completeness was 62.1% versus 48.3% for sampled venue rows, below the 80% target. Geoapify benchmark usage was estimated at 24 free-tier credits.
 - All 46 automated tests, TypeScript, lint, build, and whitespace checks passed. Chromium passed the controlled default and pilot tests plus a real Geoapify city-switch smoke test. Safari WebDriver again timed out before opening a session. The default production bundle was checked for the local pilot key, and Overpass remains the default.
+
+- Asked to restart the local tools after correcting the Geoapify key, verify one live request, and rerun the provider pilot after authentication succeeded.
+- Restarted the project’s Vite listeners on localhost and launched fresh pilot processes. The initial live request returned 37 usable records. No credential was printed or staged.
+- Both providers returned usable results in all 12 scenarios. Geoapify’s median was 1.41 seconds and estimated usage was 24 credits for the benchmark. Overpass’s median was 15.78 seconds. All responses were capped or partial. No app code or calculations changed.
