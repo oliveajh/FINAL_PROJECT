@@ -71,6 +71,10 @@ test('provider taxonomy crosswalk keeps operational categories separate', () => 
     assert.equal(pilotCategoryForOsm(tags)?.id, expected)
     assert.equal(pilotCategoryForGeo([geo])?.id, expected)
   }
+  assert.equal(pilotCategoryForOsm({ route: 'hiking' })?.id, 'hiking')
+  assert.equal(pilotCategoryForOsm({ highway: 'path' })?.id, undefined)
+  assert.equal(pilotCategoryForGeo(['natural.mountain'], { route: 'hiking' })?.id, 'hiking')
+  assert.equal(pilotCategoryForGeo(['natural.mountain'])?.id, 'outdoor')
 })
 
 test('a capped center triggers four outer samples in the same circle and deduplicates IDs', async (t) => {

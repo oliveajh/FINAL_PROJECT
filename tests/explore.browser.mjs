@@ -13,6 +13,7 @@ const cities = {
   'Salt Lake City': [40.7608, -111.891],
   'New York': [40.7128, -74.006],
   London: [51.5072, -0.1276],
+  'Hike Test Location': [40.3, -111.5],
 }
 
 async function connect() {
@@ -128,6 +129,10 @@ function installFixtures(points) {
         { id: 1, lat, lon, tags: { name: city + ' Museum', tourism: 'museum' } },
         { id: 2, lat: lat + .01, lon, tags: { name: city + ' Park', leisure: 'park' } },
         { id: 3, lat: lat + .18, lon, tags: { name: city + ' Trail', leisure: 'park' } },
+        ...(state.includeHike ? [{
+          type: 'relation', id: 4, center: { lat, lon: lon + .005 },
+          tags: { name: city + ' Hiking Route', route: 'hiking' },
+        }] : []),
       ].map((item) => ({ type: 'node', ...item }))
       const selected = query.includes('museum"') ? candidates.slice(0, 1) : candidates
       return Response.json({ elements: selected.map((item) => ({ ...item, id: item.id + Object.keys(points).indexOf(city) * 10 })) })
@@ -320,6 +325,16 @@ try {
         await waitFor(result(city + ' Museum'))
         assert.equal(await evaluate(result(city + ' Park')), true)
       }
+      await evaluate('window.searchFixture.includeHike = true')
+      await search('Hike Test Location')
+      await waitFor(result('Hike Test Location Hiking Route'))
+      await filters()
+      assert.equal(await evaluate("[...document.querySelector('#activity-category').options].some(option => option.value === 'hiking' && option.textContent === 'Hikes and trails')"), true)
+      await input('#activity-category', 'hiking')
+      await waitFor(result('Hike Test Location Hiking Route'))
+      assert.equal(await evaluate(result('Hike Test Location Park')), false)
+      await input('#activity-category', '')
+      await click('Close')
       await filters()
       const beforeSort = await evaluate('window.searchFixture.calls.length')
       await input('#sort-results', 'alphabetical')

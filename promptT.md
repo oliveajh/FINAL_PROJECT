@@ -133,4 +133,8 @@
 - Changed: Updated the Search activities button to close the filter panel immediately while invoking the existing activity search.
 - Worked: All 60 Node tests, TypeScript, lint, and production build passed. Added Chromium browser coverage for the panel-close behavior, but browser execution was unavailable because Chromium is not installed in the environment.
 
+- Asked: Add only Hikes and trails as a new Explore filter category.
+- Changed: Added explicit `route=hiking` classification for OpenStreetMap results and Geoapify results that expose the same raw route tag. Generic paths are not classified as hikes. Updated the specification, README, provider tests, and controlled browser regression coverage.
+- Worked: All 61 Node tests, TypeScript, lint, production build, browser-test syntax, and whitespace checks passed. Browser execution was unavailable because no local Chromium remote-debug endpoint was running.
+
 *** End of File

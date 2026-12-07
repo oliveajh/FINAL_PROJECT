@@ -138,7 +138,7 @@ The browser stores versioned JSON under local storage. The implementer may use o
 | Opening-hours time range | Optional start and end times in the activity's local time; end must follow start | Blank | Two time controls in the Opening date group, shown when the date filter is enabled |
 | Sort by | Closest, highest rated, lowest price level, or lowest exact ticket price | Closest | Compact dropdown |
 
-The user can save the current location, activity search, radius, date, opening-hours time range, and filters as a named **Saved Search**. Selecting a saved search restores those settings and runs the search again, clearing any stale location-lookup error.
+The user can save the current location, activity search, radius, date, opening-hours time range, and filters as a named **Saved Search**. Selecting a saved search restores those settings and runs the search again, clearing any stale location-lookup error. When a provider explicitly identifies a named hiking route, include it under **Hikes and trails**; do not treat a generic path as a hike. The category appears only when included in current results.
 Clicking **Search activities** closes the Filter and Sort panel and starts the nearby activity search.
 
 The interactive OpenStreetMap view loads when Explore opens, before a location is searched. It starts centered on Provo, Utah; selecting a location recenters the map and shows its search radius and matching activity markers.

@@ -111,3 +111,24 @@ test('activity text matches OSM category tags as well as names', async () => {
     assert.match(query, /\[leisure~/)
   } finally { globalThis.fetch = originalFetch }
 })
+
+test('Overpass exposes explicitly tagged hiking routes without classifying generic paths as hikes', async () => {
+  const originalFetch = globalThis.fetch
+  let query = ''
+  globalThis.fetch = async (_input, init) => {
+    query = new URLSearchParams(init.body).get('data')
+    return Response.json({ elements: [
+      { type: 'relation', id: 22, center: { lat: 40.3, lon: -110 }, tags: { name: 'Named Hiking Route', route: 'hiking' } },
+      { type: 'way', id: 23, center: { lat: 40.301, lon: -110 }, tags: { name: 'Generic Path', highway: 'path' } },
+    ] })
+  }
+  try {
+    const result = await searchOpenStreetMap({
+      center: { latitude: 40.3, longitude: -110 }, radiusMeters: 1000,
+    })
+    assert.match(query, /\[route="hiking"\]\[name\]/)
+    assert.equal(result.places[0].categoryId, 'hiking')
+    assert.equal(result.places[0].category, 'Hikes and trails')
+    assert.notEqual(result.places[1].categoryId, 'hiking')
+  } finally { globalThis.fetch = originalFetch }
+})

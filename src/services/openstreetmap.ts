@@ -64,6 +64,7 @@ export async function searchOpenStreetMap(request: PlaceSearchRequest, signal?: 
     const tags = element.tags
     const pilotCategory = request.pilotCategories ? pilotCategoryForOsm(tags) : undefined
     if (request.pilotCategories && !pilotCategory) return []
+    const hikingRoute = tags.route === 'hiking'
     const categoryId = pilotCategory?.id ?? tags.amenity ?? tags.tourism ?? tags.leisure ?? tags.natural ?? 'activity'
     const category = categoryId.replaceAll('_', ' ')
     const address = [tags['addr:housenumber'], tags['addr:street'], tags['addr:city']].filter(Boolean).join(' ') || 'Address unavailable'
@@ -71,12 +72,12 @@ export async function searchOpenStreetMap(request: PlaceSearchRequest, signal?: 
       providerPlaceId: `osm:${element.type}:${element.id}`,
       name: tags.name,
       description: (tags.description ?? tags['description:en'] ?? tags['short_description'])?.slice(0, 500),
-      category: pilotCategory?.label ?? category[0]?.toUpperCase() + category.slice(1),
+      category: hikingRoute ? 'Hikes and trails' : pilotCategory?.label ?? category[0]?.toUpperCase() + category.slice(1),
       website: safeWebsite(tags.website ?? tags['contact:website']),
       openingHoursText: tags.opening_hours,
       wikidataId: /^Q[1-9]\d*$/.test(tags.wikidata ?? '') ? tags.wikidata : undefined,
       streetAddress: Boolean(tags['addr:street'] && tags['addr:housenumber']),
-      categoryId,
+      categoryId: hikingRoute ? 'hiking' : categoryId,
       address,
       coordinates,
       providerOffers: [],
@@ -106,9 +107,10 @@ async function fetchNearby(endpoint: string, bounds: string, queryText: string |
       return `${element}[${key}${value ? '=' + JSON.stringify(value) : ''}][name](${bounds});`
     }).join('') : null
   const selectors = benchmark ?? (queryText
-    ? ['name', ...tags, 'sport'].map((tag) =>
+    ? ['name', ...tags, 'sport', 'route'].map((tag) =>
       `${element}[${tag}~${JSON.stringify(escapeOverpassRegex(queryText))},i][name](${bounds});`).join('')
-    : tags.map((tag) => `${element}[${tag}][name](${bounds});`).join(''))
+    : tags.map((tag) => `${element}[${tag}][name](${bounds});`).join('') +
+      `${element}[route="hiking"][name](${bounds});`)
   const limit = limited ? Math.min(request.limit ?? 40, 40) : request.limit ?? 100
   const query = `[out:json][timeout:${limited ? 8 : 10}];(${selectors});out body center ${limit};`
   const data = await requestJson(endpoint, {

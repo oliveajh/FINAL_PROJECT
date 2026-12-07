@@ -55,7 +55,7 @@ export async function searchGeoapify(
     const coordinates = { latitude: properties.lat, longitude: properties.lon }
     if (!id || !name || !isValidCoordinates(coordinates) || !withinRadius(haversineMeters(center, coordinates), radiusMeters)) continue
     const categories = Array.isArray(properties.categories) ? properties.categories.filter((value): value is string => typeof value === 'string') : []
-    const category = pilotCategoryForGeo(categories)
+    const category = pilotCategoryForGeo(categories, raw)
     if (!category) continue
     const wikidata = text(raw.wikidata)
     places.push({
