@@ -95,7 +95,7 @@ The browser stores versioned JSON under local storage. The implementer may use o
 - Location
 - Date
 - Start time
-- IANA time-zone identifier for the activity location
+- IANA time-zone identifier for the activity location; if a saved activity has no known time zone, default to `America/Denver` and allow the user to change it
 - Duration, in minutes
 - Setting: indoor, outdoor, or flexible
 - Selected provider offer IDs and price snapshots, one per ticket type, if available
@@ -174,9 +174,10 @@ Each activity can have an optional user-entered total activity cost estimate, du
 | Activity duration | 15 minutes–24 hours, in 15-minute increments | 60 minutes | Number box or dropdown |
 | Activity name | Text, up to 80 characters | Place name for saved activities | Text box |
 | Activity location | Place name or address | Place address when available | Text box |
+| Activity time zone | IANA time-zone identifier | `America/Denver` when no saved zone is known | Editable time-zone field |
 | Activity setting | Indoor, outdoor, or flexible | Flexible | Dropdown |
 
-The user can create, rename, duplicate, and delete plans. Each plan has its own scheduled activities, route order, and optional Demo quote party. User-entered expense estimates remain available without supplier data.
+The user can create, rename, duplicate, and delete plans. Each plan has its own scheduled activities, route order, and optional Demo quote party. When adding an activity from Explore or Saved, prompt for a destination plan before opening its scheduling editor. The selected plan becomes active; other plans and their itineraries remain unchanged. User-entered expense estimates remain available without supplier data.
 
 Each scheduled activity exposes a **Remove from plan** control on its calendar card. Confirming removes that scheduled activity from the plan and its route order while keeping its saved activity available on the Saved page.
 
@@ -318,7 +319,7 @@ Plans may be compared in a side-by-side table or cards. The table must show name
 - Activity details on hover or click, including available name, category, address, distance, optional source-provided description, hours and website. Do not invent missing fields.
 - Optional Demo or retained quote snapshots are labeled with original source and quote time. Live supplier offers are out of scope; do not imply exhaustive activity discovery or price coverage.
 - A save button on each activity, with an option to save it to a named list.
-- A way to add an activity directly to a calendar date.
+- An **Add to a plan** action that prompts for the destination plan before opening the scheduling editor.
 
 ### Saved Page
 
@@ -330,7 +331,7 @@ Plans may be compared in a side-by-side table or cards. The table must show name
 
 - A seven-day calendar by default, with options for week and month views.
 - A saved-activities panel remains available beside the calendar while planning on desktop. Group activities by saved list and provide a search field. On phones, a clearly labeled control opens the same panel without leaving the Plan tab.
-- The user can select a saved activity to see its details, add it to the plan, or drag it onto a calendar date.
+- The user can select a saved activity to see its details, add it to the selected plan, or drag it onto a calendar date. Adding an activity from Explore or Saved first prompts for a destination plan.
 - Calendar entries showing activity name, time, duration, and location.
 - For a scheduled activity with Demo or retained quote data, allow the user to select an available offer and review its stored quote details. Live supplier retrieval and refresh are out of scope. Manual expense estimates remain available.
 - Controls to edit, move, or remove scheduled activities.
@@ -403,7 +404,7 @@ On a phone, stack the map, sidebar, filters, and calendar controls so users can 
 
 ### Dates and Time
 
-- Each scheduled activity is interpreted in the IANA time zone for its location. If the location time zone cannot be determined, let the user select one before scheduling.
+- Each scheduled activity is interpreted in the IANA time zone for its location. Preserve a known time zone from a saved activity; when none is known, default the editable time-zone field to `America/Denver`. Do not substitute the device time zone automatically.
 - Display clock times using the device's 12-hour or 24-hour preference when available to the app. If the preference is unavailable, use the browser locale's default format. Offer explicit 12-hour and 24-hour overrides and a Device default setting. Activity times still use the activity location's local date and time, with its time-zone label shown when it differs from the browser's time zone. Changing display format does not modify stored times or calendar events.
 - Store the local date as `YYYY-MM-DD`, local time as `HH:mm`, and the activity’s IANA time-zone identifier.
 - Changing a plan's start date or trip length changes only the date range shown in the Trip tab; it does not shift, reschedule, or delete existing activities.
@@ -691,12 +692,12 @@ Inputs:
 
 ### Case 9: Saved Activities Available While Planning
 
-Open the Plan tab on desktop and on a phone.
+Open the Plan tab on desktop and on a phone. From Explore or Saved, use **Add to a plan**, choose a different existing plan, and continue to the scheduling editor.
 
 | Check | Expected result | Actual result |
 |---|---|---|
 | Main navigation | On each of Explore, Saved, Plan, and Trip, the bar shows all four destinations and identifies the current tab. On a phone, all destinations are reachable without horizontal scrolling | PASS — Recorded browser or fixture evidence: all four destinations are visible and reachable at a 375-pixel viewport without horizontal overflow. |
-| Desktop Plan view | Saved activities remain visible beside the calendar | PASS — Current Chromium used the desktop saved-activities panel and dragged a saved activity into the calendar. |
+| Desktop Plan view and destination selection | Saved activities remain visible beside the calendar. Adding from Explore or Saved prompts for a destination plan before scheduling and saves the activity only to the chosen plan | PASS — In Demo, Saved > Add to a plan prompted while Plan B was active; choosing Plan A and saving Museum of Art added it to Plan A while Plan B retained its three entries. From Explore, choosing Plan B opened the editor with America/Denver. Separately, saving Provo Activity Center to Plan A after selecting Europe/London and reopening confirmed the selected plan and explicit time zone persisted. |
 | Phone Plan view | A labeled control opens the saved-activities drawer without leaving Plan | PASS — Current Chromium opened the drawer in Plan at 375 CSS pixels, closed it, and verified focus return and no horizontal overflow. |
 | Plan comparison | Opens within Plan and does not add another main tab | PASS — Current Chromium opened the comparison from Plan and remained on the Plan tab. |
 
@@ -715,11 +716,11 @@ Save a plan containing two activities to Google Calendar, then remove one activi
 
 ### Case 11: Device Time Format, Activity Time Zones, and Daylight-Saving Changes
 
-Schedule an activity for 9:30 a.m. on April 14 in the `America/New_York` time zone. Change the browser time zone to `America/Los_Angeles`, then export the plan as an `.ics` file.
+Create a new activity without a known time zone and confirm its default. Then schedule an activity for 9:30 a.m. on April 14 in the `America/New_York` time zone. Change the browser time zone to `America/Los_Angeles`, then export the plan as an `.ics` file.
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Stored activity | Date, local time, and `America/New_York` time zone remain unchanged | PASS — Chromium switched from America/New_York to America/Los_Angeles and retained the April 14 activity at 09:30 in America/New_York. |
+| Stored activity | A new activity without a known zone defaults to editable `America/Denver`; explicitly selected time zones, date, and local time remain unchanged when the browser time zone changes | PASS — Controlled Chromium confirmed the new activity defaulted to America/Denver, retained an explicit Europe/London override, and earlier Chromium checks retained the April 14 activity at 09:30 in America/New_York after switching the browser to America/Los_Angeles. |
 | Calendar event | Event uses the activity's stored time zone | ARCHIVED — Live Google Calendar event creation is out of scope; IANA time-zone handling remains checked by the `.ics` export. |
 | Device time format | With Device default selected, an afternoon activity appears as 2:30 p.m. on a device that exposes a 12-hour preference and as 14:30 on one that exposes a 24-hour preference. Check calendar, itinerary, and hourly forecast times | NOT TESTED — The three UI surfaces were not exercised with both system clock preferences. |
 | Time format fallback and override | When device preference is unavailable, the browser locale supplies the default. Each explicit override survives reload. Stored times and exported event times remain the same | PASS — Chromium tested en-US versus en-GB with Device default, persisted both explicit overrides through reload, and verified unchanged stored activity times and .ics start/end values. |

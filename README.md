@@ -48,6 +48,11 @@ ticket pricing is out of scope. The optional pricing adapter is retained for fut
 work; it is not part of this submission. Manual cost estimates and Demo sample quotes
 remain available.
 
+Scheduled activities use their saved location time zone when available. New activities
+without a known time zone default to `America/Denver`; change the field for places in
+another time zone. When adding an activity from Explore or Saved, choose its destination
+plan before setting the schedule.
+
 Live routes use OSRM for driving only. Walking, bicycling, and transit estimates are
 available only in Demo. Currency-rate access requires no application credential.
 

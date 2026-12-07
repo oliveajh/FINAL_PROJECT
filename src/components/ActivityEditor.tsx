@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { ProviderOffer, SavedActivity, ScheduledActivity, SearchLocation } from '../domain/models'
-import { applicable, isIanaTimeZone, localOccurrences, quoteUsd, ticketKey } from '../domain/planning'
+import {
+  applicable,
+  defaultActivityTimeZone,
+  isIanaTimeZone,
+  localOccurrences,
+  quoteUsd,
+  ticketKey,
+} from '../domain/planning'
 import { replacementQuote } from '../domain/quotes'
 import { searchDemoLocations } from '../demo/demo-data'
 import { geocodeLocation } from '../services/openstreetmap'
@@ -46,7 +53,7 @@ export function ActivityEditor({ initial, place, demo, onClose, onSave }: {
   const [loading, setLoading] = useState(false)
   const refreshRequest = useRef(0)
   const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  const zones = [...new Set([browserZone, 'UTC', ...Intl.supportedValuesOf('timeZone')])].sort()
+  const zones = [...new Set([defaultActivityTimeZone, browserZone, 'UTC', ...Intl.supportedValuesOf('timeZone')])].sort()
   const zoneValid = isIanaTimeZone(draft.timeZone)
   const occurrences = localOccurrences(draft.date, draft.startTime, draft.timeZone)
 
@@ -73,12 +80,14 @@ export function ActivityEditor({ initial, place, demo, onClose, onSave }: {
     setAgeInputs({})
     change({
       location: next, coordinates: match ? { latitude: match.latitude, longitude: match.longitude } : undefined,
-      savedActivityId: undefined, providerPlaceId: undefined, timeZone: '', timeOccurrence: undefined,
+      savedActivityId: undefined, providerPlaceId: undefined, timeZone: defaultActivityTimeZone, timeOccurrence: undefined,
       availableOffers: undefined, selectedOfferSnapshots: [], unmatchedQuoteIds: undefined, ticketAges: undefined, regularOpeningHours: undefined,
       openingHoursByDate: undefined, openingHoursStatusByDate: undefined,
       reservationRequirement: undefined, reservationUrl: undefined,
     })
-    setMessage(match ? 'Location confirmed. Choose its time zone.' : 'Location saved without coordinates. Choose its time zone.')
+    setMessage(match
+      ? `Location confirmed. ${defaultActivityTimeZone} is the default; change it if this place uses another time zone.`
+      : `Location saved without coordinates. ${defaultActivityTimeZone} is the default; change it if needed.`)
   }
 
   async function findLocation() {
@@ -179,8 +188,9 @@ export function ActivityEditor({ initial, place, demo, onClose, onSave }: {
         </div>
         <label>Date<input required type="date" min="1900-01-01" max="9999-12-31" value={draft.date} onChange={(event) => change({ date: event.target.value, timeOccurrence: undefined })} /></label>
         <label>Start time (activity local time)<input required type="time" value={draft.startTime} onChange={(event) => change({ startTime: event.target.value, timeOccurrence: undefined })} /></label>
-        <label>Location time zone<input required list="planning-time-zones" placeholder="e.g. America/Denver" value={draft.timeZone} onChange={(event) => change({ timeZone: event.target.value, timeOccurrence: undefined })} />
+        <div><label>Location time zone<input required list="planning-time-zones" placeholder="e.g. America/Denver" value={draft.timeZone} onChange={(event) => change({ timeZone: event.target.value, timeOccurrence: undefined })} />
           <datalist id="planning-time-zones">{zones.map((zone) => <option key={zone} value={zone} />)}</datalist></label>
+          <small>New activities default to {defaultActivityTimeZone}. Change this for a location in another time zone.</small></div>
         {occurrences.length > 1 && <label>Repeated local time<select required value={draft.timeOccurrence ?? ''} onChange={(event) => change({ timeOccurrence: Number(event.target.value) as 0 | 1 })}>
           <option value="">Choose an occurrence</option><option value="0">First occurrence</option><option value="1">Second occurrence</option>
         </select></label>}

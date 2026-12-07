@@ -119,4 +119,9 @@
 - Asked: Revise the final specification to the approved scope, review all 161 validation checks, fix confirmed bugs, run submission validation, and deploy and verify GitHub Pages.
 - Changed: Enforced the 50-kilometer maximum for live searches in shared validation and both providers; clarified out-of-scope Calendar, supplier-pricing, unsupported live-routing, and unsupported ratings/pricing behavior; updated the specification, README, scope audit, outstanding checks, and final validation report; and fixed phone layout issues.
 - Worked: All 59 automated tests, TypeScript, lint, production build, and whitespace checks passed. The revised 142 in-scope checks account for 132 PASS, 0 FAIL, 2 BLOCKED, and 8 NOT TESTED; 19 checks are archived. The production preview showed no horizontal overflow on Explore, Saved, Plan, and Trip at 320-pixel, 375-pixel, and 768-pixel viewport widths. Pushed as `e584e815fc04f095d5ad04d89d01356bb190813f`; GitHub Pages workflow 36 succeeded. The published site returned results for Provo, Utah, disclosed provider limits, and displayed the Demo saved, Plan, and Trip workflows.
+
+- Asked: Default activity time zones to America/Denver and let users choose which plan receives an activity.
+- Changed: Added the America/Denver fallback while preserving valid saved time zones; added a destination-plan chooser before scheduling from Explore or Saved; and documented the behavior and added focused tests.
+- Worked: All 60 Node tests, TypeScript, lint, production build, and whitespace checks passed. Chromium Demo checks confirmed plan selection from Saved and Explore, saved the activity only to the chosen plan, retained an explicit Europe/London zone, and showed America/Denver for a new activity. The build retains the existing bundle-size warning.
+
 *** End of File

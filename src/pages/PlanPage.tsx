@@ -84,10 +84,14 @@ export function PlanPage({ state, activities, lists, demo, pendingActivity, onPe
   const [routeSummaries, setRouteSummaries] = useState<{ key: string; summaries: Record<string, string> }>()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [editor, setEditor] = useState<{ activity: ScheduledActivity; place?: SavedActivity } | null>(null)
+  const [pendingPlanId, setPendingPlanId] = useState(() =>
+    state.plans.find((item) => item.id === state.selectedPlanId)?.id ?? state.plans[0]?.id ?? '')
+  const [pendingPlanConfirmed, setPendingPlanConfirmed] = useState(false)
   const [forecastByLocation, setForecastByLocation] = useState<Record<string, WeatherLoadResult>>({})
   const [weatherResult, setWeatherResult] = useState<{ key: string; error: boolean }>()
   const [weatherRetry, setWeatherRetry] = useState(0)
   const drawer = useRef<HTMLDialogElement>(null)
+  const pendingPlanDialog = useRef<HTMLDialogElement>(null)
   const drawerTrigger = useRef<HTMLButtonElement>(null)
   const focusReturn = useRef<HTMLElement | null>(null)
   const calendar = useRef<HTMLDivElement>(null)
@@ -163,6 +167,12 @@ export function PlanPage({ state, activities, lists, demo, pendingActivity, onPe
   useEffect(() => {
     if (drawerOpen && !drawer.current?.open) drawer.current?.showModal()
   }, [drawerOpen])
+
+  useEffect(() => {
+    const node = pendingPlanDialog.current
+    if (pendingActivity && !pendingPlanConfirmed) node?.showModal()
+    else node?.close()
+  }, [pendingActivity, pendingPlanConfirmed])
 
   function writePlan(next: Plan, text: string) {
     const updated = { ...next, budgetWarningState: budgetStatus(next).state }
@@ -346,11 +356,38 @@ export function PlanPage({ state, activities, lists, demo, pendingActivity, onPe
       </details>)}
     </section>)}</>
 
-  const activeEditor = editor ?? (pendingActivity
+  const activeEditor = editor ?? (pendingActivity && pendingPlanConfirmed
     ? { activity: activityDraft(plan, selected, pendingActivity), place: pendingActivity } : null)
 
   return <div className="plan-page">
     {demo && <p className="demo-banner"><strong>Demo data</strong><span>Sample plans, quotes, and forecasts.</span></p>}
+    {pendingActivity && !pendingPlanConfirmed && <dialog ref={pendingPlanDialog} className="plan-dialog"
+      aria-labelledby="pending-plan-title" onCancel={(event) => {
+        event.preventDefault()
+        onPendingHandled()
+      }}>
+      <form onSubmit={(event) => {
+        event.preventDefault()
+        const destination = plans.find((item) => item.id === (pendingPlanId || plan.id))
+        if (!destination) {
+          setMessage('Choose an available plan before scheduling this activity.')
+          return
+        }
+        selectPlan(destination)
+        setPendingPlanConfirmed(true)
+      }}>
+        <div className="section-heading-row"><h2 id="pending-plan-title">Choose a plan for {pendingActivity.name}</h2>
+          <button type="button" onClick={onPendingHandled}>Cancel</button></div>
+        <p>Select the destination plan before setting this activity’s date and time. Other plans will stay unchanged.</p>
+        <label>Destination plan<select id="pending-plan-target" value={pendingPlanId || plan.id} onChange={(event) => setPendingPlanId(event.target.value)}>
+          {plans.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select></label>
+        <div className="plan-actions">
+          <button className="primary-button" type="submit">Continue to schedule</button>
+          <button type="button" onClick={onPendingHandled}>Cancel</button>
+        </div>
+      </form>
+    </dialog>}
     <div className="plan-card plan-actions">
       <label>Selected plan<select value={plan.id} onChange={(event) => selectPlan(plans.find((item) => item.id === event.target.value)!)}>
         {plans.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>

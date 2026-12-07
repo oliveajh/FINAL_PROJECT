@@ -2,6 +2,8 @@ import { quoteDateApplies, quoteUsd, ticketKey } from './quotes.ts'
 export { quoteUsd, ticketKey } from './quotes.ts'
 import type { Plan, ProviderOffer, SavedActivity, ScheduledActivity, TimeFormatPreference, WeatherForecast } from './models'
 
+export const defaultActivityTimeZone = 'America/Denver'
+
 export function dateKey(date = new Date()) {
   return [String(date.getFullYear()).padStart(4, '0'), String(date.getMonth() + 1).padStart(2, '0'),
     String(date.getDate()).padStart(2, '0')].join('-')
@@ -249,7 +251,8 @@ export function activityDraft(plan: Plan, date: string, saved?: SavedActivity): 
     id: crypto.randomUUID(), date, startTime: '10:00', durationMinutes: saved?.durationMinutes ?? 60,
     name: saved?.name ?? '', location: saved?.address ?? '', coordinates: saved?.coordinates,
     savedActivityId: saved?.id, providerPlaceId: saved?.placesProviderId, availableOffers: saved?.providerOffers,
-    timeZone: saved?.timeZone ?? '', setting: saved?.setting ?? 'flexible',
+    timeZone: saved?.timeZone && isIanaTimeZone(saved.timeZone) ? saved.timeZone : defaultActivityTimeZone,
+    setting: saved?.setting ?? 'flexible',
     selectedOfferSnapshots: [], ticketCounts: { ...plan.travelerCounts }, userCostEstimateUsd: saved?.userCostEstimateUsd,
     reservationRequirement: saved?.reservationRequirement, reservationUrl: saved?.reservationUrl,
     regularOpeningHours: saved?.regularOpeningHours, openingHoursByDate: saved?.openingHoursByDate, openingHoursStatusByDate: saved?.openingHoursStatusByDate,

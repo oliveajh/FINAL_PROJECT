@@ -266,6 +266,11 @@ try {
       await evaluate('window.searchFixture.fail = null')
       await click('Retry activity search')
       await waitFor(result('New York Museum'))
+      if (await evaluate("Boolean(document.querySelector('.filter-panel'))")) await click('Close')
+      await click('Plan')
+      await click('New plan')
+      await waitFor("document.querySelector('.plan-page > .plan-card.plan-actions select')?.options.length >= 2")
+      await click('Explore')
       await search('London')
       await waitFor(result('London Museum'))
       if (process.env.NEAR_ME_SCREENSHOT_FILE) {
@@ -274,10 +279,20 @@ try {
       }
       await evaluate("document.querySelector('.activity-result-title').click()")
       await click('Add to a plan')
+      await waitFor("document.querySelector('#pending-plan-target')")
+      const targetPlanId = await evaluate(`(() => {
+        const select = document.querySelector('#pending-plan-target')
+        return [...select.options].find(option => option.value !== select.value)?.value
+      })()`)
+      assert.ok(targetPlanId, 'Add to a plan should offer a different destination plan')
+      await input('#pending-plan-target', targetPlanId)
+      await click('Continue to schedule')
       await waitFor(visible('Save activity'))
+      assert.equal(await evaluate("document.querySelector('input[list=\"planning-time-zones\"]').value"), 'America/Denver')
       await input('input[list="planning-time-zones"]', 'Europe/London')
       await click('Save activity')
       await waitFor(visible('London Museum scheduled.'))
+      assert.equal(await evaluate("document.querySelector('.plan-page > .plan-card.plan-actions select').value"), targetPlanId)
       await waitFor(`[...document.querySelectorAll('.plan-event-title')].some(button => button.textContent === 'London Museum')`)
       await click('Explore')
       await search('Salt Lake City')

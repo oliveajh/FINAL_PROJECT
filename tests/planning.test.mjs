@@ -24,6 +24,14 @@ test('multiplies ticket counts, uses stored rates and keeps a complete total', (
   assert.deepEqual(budgetStatus(plan), { incomplete: false, over: -10, state: 'none' })
 })
 
+test('new activity drafts default to Denver but preserve a valid saved activity time zone', () => {
+  const plan = newPlan('Time zones')
+  assert.equal(activityDraft(plan, date).timeZone, 'America/Denver')
+  assert.equal(activityDraft(plan, date, { timeZone: 'Europe/Paris' }).timeZone, 'Europe/Paris')
+  assert.equal(activityDraft(plan, date, { timeZone: '' }).timeZone, 'America/Denver')
+  assert.equal(activityDraft(plan, date, { timeZone: 'Invalid/Zone' }).timeZone, 'America/Denver')
+})
+
 test('incomplete and over-budget warnings can coexist', () => {
   const plan = { ...newPlan('Budget'), tripBudgetUsd: 60 }
   plan.scheduledActivities = [
