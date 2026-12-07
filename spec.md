@@ -139,6 +139,7 @@ The browser stores versioned JSON under local storage. The implementer may use o
 | Sort by | Closest, highest rated, lowest price level, or lowest exact ticket price | Closest | Compact dropdown |
 
 The user can save the current location, activity search, radius, date, opening-hours time range, and filters as a named **Saved Search**. Selecting a saved search restores those settings and runs the search again, clearing any stale location-lookup error.
+Clicking **Search activities** closes the Filter and Sort panel and starts the nearby activity search.
 
 The interactive OpenStreetMap view loads when Explore opens, before a location is searched. It starts centered on Provo, Utah; selecting a location recenters the map and shows its search radius and matching activity markers.
 
@@ -875,6 +876,7 @@ In Demo mode, search Provo, Utah, then search for "museum" in Filter and Sort. C
 |---|---|---|
 | Weekly forecast | All seven days appear in one row in a blue-tinted box with thermometer icons and no introductory “The week ahead” heading | PASS — Recorded browser or fixture evidence: all seven forecast cards appeared in one row with temperature icons; neither “The week ahead” nor “LOCAL FORECAST” appeared, and expanding a day and switching to metric still worked. |
 | Search placement | Activity search and its Search activities action are in Filter and Sort, with no separate activity search input beside the location controls | PASS — Recorded browser or fixture evidence: activity search and its action are in the filter panel; the separate activity input is absent. |
+| Search submission | Clicking Search activities closes Filter and Sort and starts the search | NOT TESTED — The browser assertion was added, but Chromium is unavailable in the current environment. |
 | Results placement | Search results appear below the map and are filtered by the activity search and other selected filters | PASS — Recorded browser or fixture evidence: the museum result appeared below the map; activity search and opening-hours filters changed the results. |
 | Map markers | Each visible result has a numbered pin; map pins and result numbers match, and selecting either selects the same activity | PASS — Recorded browser or fixture evidence: the one-result museum search showed matching pin and list numbers; clearing the query showed four matching numbered pins and results, with selection synchronized in both directions. |
 | Clear activity search | An empty activity search shows nearby places without an activity-category restriction | PASS — Recorded browser or fixture evidence: clearing the activity search showed four nearby places. |

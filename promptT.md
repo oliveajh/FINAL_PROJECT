@@ -124,4 +124,13 @@
 - Changed: Added the America/Denver fallback while preserving valid saved time zones; added a destination-plan chooser before scheduling from Explore or Saved; and documented the behavior and added focused tests.
 - Worked: All 60 Node tests, TypeScript, lint, production build, and whitespace checks passed. Chromium Demo checks confirmed plan selection from Saved and Explore, saved the activity only to the chosen plan, retained an explicit Europe/London zone, and showed America/Denver for a new activity. The build retains the existing bundle-size warning.
 
+- Prompting GitHub user: trumandn.
+- Asked: "what was the plan we were making"
+- Changed: Reviewed the recent session history and local project documentation to recall the agreed final-submission plan; no repository files or application behavior were changed.
+- Worked: Recovered the plan: revise scope and submission documentation, preserve implemented in-scope features, complete applicable validation, address confirmed bugs, deploy GitHub Pages, verify essential workflows, and record final totals and limitations.
+
+- Asked: When clicking Search activities, close the Filter and Sort panel and start the search.
+- Changed: Updated the Search activities button to close the filter panel immediately while invoking the existing activity search.
+- Worked: All 60 Node tests, TypeScript, lint, and production build passed. Added Chromium browser coverage for the panel-close behavior, but browser execution was unavailable because Chromium is not installed in the environment.
+
 *** End of File

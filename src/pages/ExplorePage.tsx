@@ -1184,7 +1184,10 @@ export function ExplorePage({
                 Boolean(radiusError) ||
                 Boolean(openingTimeError)
               }
-              onClick={() => void runSearch()}
+              onClick={() => {
+                setFiltersOpen(false)
+                void runSearch()
+              }}
               type="button"
             >
               Search activities

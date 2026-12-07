@@ -328,6 +328,7 @@ try {
       await input('#activity-search', 'museum')
       await click('Search activities')
       await waitFor(`! ${result('Salt Lake City Park')}`)
+      assert.equal(await evaluate("Boolean(document.querySelector('.filter-panel'))"), false)
       await filters()
       await click('Reset filters')
       await waitFor(result('Salt Lake City Park'), 1800)
