@@ -100,8 +100,10 @@ function installFixtures(points) {
         { properties: { place_id: city + '-museum', name: city + ' Museum', lat: latitude,
           lon: longitude, categories: ['entertainment.museum'], formatted: '1 Museum Street',
           datasource: { raw: { opening_hours: 'Mo-Fr 09:00-17:00' } } } },
-        { properties: { place_id: city + '-park', name: city + ' Park', lat: latitude,
-          lon: longitude, categories: ['leisure.park'] } },
+        ...(radius >= 4500 ? [{ properties: { place_id: city + '-park', name: city + ' Park',
+          lat: latitude + .04, lon: longitude, categories: ['leisure.park'] } }] : []),
+        ...(radius >= 30000 ? [{ properties: { place_id: city + '-trail', name: city + ' Trail',
+          lat: latitude + .24, lon: longitude, categories: ['natural'] } }] : []),
       ] })
     }
     if (url.hostname.includes('dresel')) {
@@ -168,6 +170,8 @@ async function filters() {
 }
 try {
   await browser.navigate(baseUrl.href)
+  await waitFor("document.querySelector('#location-query') || [...document.querySelectorAll('button')].some(button => button.textContent.trim() === 'Explore')")
+  if (!await evaluate("Boolean(document.querySelector('#location-query'))")) await click('Explore')
   await waitFor("document.querySelector('#location-query')")
   if (live) {
     for (const city of ['Salt Lake City', 'New York', 'London', 'Salt Lake City']) {
@@ -176,7 +180,36 @@ try {
       const candidate = await evaluate("document.querySelector('.location-matches button')?.textContent.trim() ?? null")
       if (candidate) await click(candidate)
       await waitFor("document.querySelector('.activity-result-title strong') || document.querySelector('.activity-results [role=alert]') || document.body.innerText.includes('No activities found') || document.body.innerText.includes('Please retry') || document.body.innerText.includes('temporarily busy') || document.body.innerText.includes('could not connect') || document.querySelector('.location-search-panel [role=alert]')", 30000)
+      if (geoapify) {
+        assert.ok(await evaluate("Boolean(document.querySelector('.activity-result-title strong'))"), city + ' returned no live places')
+        assert.equal(await evaluate("Boolean(document.querySelector('.activity-results [role=alert]'))"), false)
+      }
       console.log(city, await evaluate("({ location: document.querySelector('.selected-location')?.innerText, alerts: [...document.querySelectorAll('[role=alert]')].map(x=>x.innerText), results: document.querySelectorAll('.activity-result-title strong').length })"))
+    }
+    if (geoapify) {
+      const requests = "performance.getEntriesByType('resource').filter(entry => entry.name.startsWith('https://api.geoapify.com/v2/places?')).length"
+      const count = "document.querySelectorAll('.activity-result-title strong').length"
+      const initialRequests = await evaluate(requests)
+      const initialCount = await evaluate(count)
+      await filters()
+      await input('#sort-results', 'category')
+      assert.equal(await evaluate(count), initialCount)
+      const category = await evaluate("document.querySelector('#activity-category option:nth-child(2)').value")
+      await input('#activity-category', category)
+      assert.ok(await evaluate(count) > 0 && await evaluate(count) < initialCount)
+      await input('#activity-category', '')
+      await input('#radius-input', '2')
+      assert.ok(await evaluate(count) < initialCount)
+      await click('Search activities')
+      assert.equal(await evaluate(requests), initialRequests)
+      await filters()
+      await click('20 mi')
+      await waitFor(visible('Provider query radius: 20.0 miles'), 22000)
+      assert.ok(await evaluate(requests) > initialRequests)
+      const farthest = await evaluate("Math.max(...[...document.querySelectorAll('.activity-result-title + span')].map(el => parseFloat(el.textContent)))")
+      assert.ok(farthest > 10 && farthest <= 20, 'Expected places in the expanded 10–20 mile band')
+      if (await evaluate("Boolean(document.querySelector('.filter-panel'))")) await click('Close')
+      console.log('Real radius, category and sorting checks passed; ' + (await evaluate(requests) - initialRequests) + ' expansion requests.')
     }
     if (process.env.NEAR_ME_SCREENSHOT_FILE) {
       await evaluate("document.querySelector('.activity-results').scrollIntoView()")
@@ -191,20 +224,29 @@ try {
       assert.ok(await evaluate(visible('Geoapify pilot')))
       const attempts = await evaluate("window.searchFixture.calls.filter(([stage]) => stage === 'geoapify').length")
       await filters()
-      assert.equal(await evaluate("document.querySelector('#minimum-rating').disabled"), true)
-      assert.equal(await evaluate("document.querySelector('#maximum-exact-price').disabled"), true)
+      assert.equal(await evaluate("!document.querySelector('#minimum-rating')"), true)
+      assert.equal(await evaluate("!document.querySelector('#maximum-exact-price')"), true)
+      await input('#sort-results', 'alphabetical')
+      assert.equal(await evaluate("document.querySelectorAll('.activity-result-title strong').length"), 2)
       await input('#activity-category', 'museum')
       await waitFor('!' + result('Salt Lake City Park'))
+      await waitFor("document.querySelectorAll('.osm-activity-marker').length === 1")
       await input('#activity-category', '')
       await waitFor(result('Salt Lake City Park'))
       await input('#radius-input', '2')
+      await waitFor('!' + result('Salt Lake City Park'))
+      await waitFor("document.querySelectorAll('.osm-activity-marker').length === 1")
       await click('Search activities')
       await waitFor(result('Salt Lake City Museum'))
       assert.equal(await evaluate("window.searchFixture.calls.filter(([stage]) => stage === 'geoapify').length"), attempts)
+      await filters()
+      await click('20 mi')
+      await waitFor(result('Salt Lake City Trail'))
+      assert.equal(await evaluate("window.searchFixture.calls.filter(([stage]) => stage === 'geoapify').length"), attempts + 1)
       if (await evaluate("Boolean(document.querySelector('.filter-panel'))")) await click('Close')
       await evaluate("window.searchFixture.fail = 'activities'")
       await search('New York')
-      await waitFor(visible('Geoapify search is unavailable'))
+      await waitFor(visible('Place search is temporarily unavailable'))
       await evaluate('window.searchFixture.fail = null')
       await click('Retry activity search')
       await waitFor(result('New York Museum'))
@@ -214,6 +256,13 @@ try {
         await evaluate("document.querySelector('.activity-results').scrollIntoView()")
         await writeFile(process.env.NEAR_ME_SCREENSHOT_FILE, Buffer.from(await browser.screenshot(), 'base64'))
       }
+      await evaluate("document.querySelector('.activity-result-title').click()")
+      await click('Add to a plan')
+      await waitFor(visible('Save activity'))
+      await input('input[list="planning-time-zones"]', 'Europe/London')
+      await click('Save activity')
+      await waitFor(visible('London Museum scheduled.'))
+      await waitFor(`[...document.querySelectorAll('.plan-event-title')].some(button => button.textContent === 'London Museum')`)
       console.log('Controlled Geoapify browser acceptance passed in ' + (webdriver ? 'Safari' : 'Chromium'))
     } else if (baselineLock) {
       await evaluate("window.searchFixture.slow = 'New York'")
@@ -232,7 +281,7 @@ try {
       }
       await filters()
       const beforeSort = await evaluate('window.searchFixture.calls.length')
-      await input('#sort-results', 'highest-rated')
+      await input('#sort-results', 'alphabetical')
       assert.equal(await evaluate(result('Salt Lake City Park')), true)
       assert.equal(await evaluate('window.searchFixture.calls.length'), beforeSort)
       await input('#activity-search', 'museum')

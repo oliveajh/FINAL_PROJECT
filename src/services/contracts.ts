@@ -39,6 +39,8 @@ export interface PlaceSearchResponse {
   scope?: string
   duplicateCount?: number
   requestedCredits?: number
+  requestCount?: number
+  resultLimitReached?: boolean
 }
 
 export interface PlaceSearchRequest {
@@ -46,6 +48,7 @@ export interface PlaceSearchRequest {
   radiusMeters: number
   activityQuery?: string
   pilotCategories?: boolean
+  distribute?: boolean
   limit?: number
   openOnDate?: string
 }

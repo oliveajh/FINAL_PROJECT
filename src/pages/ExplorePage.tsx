@@ -25,6 +25,7 @@ import { ActivityMap } from '../components/ActivityMap'
 import { DisplayPrice } from '../components/DisplayPrice'
 import { CurrencyContext } from '../components/currency-context'
 import { QuoteDetails } from '../components/ActivityEditor'
+import { PlaceInfo } from '../components/PlaceInfo'
 import { WeatherPanel } from '../components/WeatherPanel'
 import { geocodeLocation, maximumOverpassRadius, searchOpenStreetMap } from '../services/openstreetmap'
 import { geoapifyPilotEnabled, geoapifyPilotKey, searchGeoapify } from '../services/geoapify'
@@ -190,10 +191,10 @@ export function ExplorePage({
     return filterAndSortPlaces(places, location, applicableFilters)
   }, [applicableFilters, location, places])
   const additionalPlaces = useMemo(() => {
-    if (!location || demoMode || expansionMeters < 100 || dataset?.center !== locationKey(location)) return []
+    if (!location || demoMode || geoapifyPilot || expansionMeters < 100 || dataset?.center !== locationKey(location)) return []
     return filterAndSortPlaces(places, location, { ...applicableFilters, radius: expandedRadius })
       .filter((place) => place.distanceMeters > radiusMeters)
-  }, [applicableFilters, dataset, demoMode, expansionMeters, expandedRadius, location, places, radiusMeters])
+  }, [applicableFilters, dataset, demoMode, expansionMeters, geoapifyPilot, expandedRadius, location, places, radiusMeters])
   const categories = [...new Map(places.map((place) => [place.categoryId, place.category])).entries()]
     .sort((left, right) => left[1].localeCompare(right[1]))
   const providerNames = [...new Set(places.flatMap((place) => place.providerOffers.map((offer) => offer.providerName)))]
@@ -264,7 +265,8 @@ export function ExplorePage({
     const newLocation = !location || locationKey(location) !== center
     const query = activeFilters.activitySearchText.trim()
     const cacheKey = JSON.stringify([center, geoapifyPilot ? '' : query.toLocaleLowerCase()])
-    const requestRadius = radiusToMeters(activeFilters.radius, activeFilters.distanceUnit) + milesToMeters(5)
+    const buffer = geoapifyPilot ? 0 : milesToMeters(5)
+    const requestRadius = radiusToMeters(activeFilters.radius, activeFilters.distanceUnit) + buffer
     const cached = activityCache.current.get(cacheKey)
     const requiredRadius = Math.min(radiusToMeters(activeFilters.radius, activeFilters.distanceUnit), maximumOverpassRadius)
     const cacheCoversSearch = cached && cached.effectiveRadiusMeters >= requiredRadius && cached.failedQueryCount === 0
@@ -288,7 +290,7 @@ export function ExplorePage({
       return
     }
     const shrinkingCachedSearch = cached && dataset === cached &&
-      requiredRadius < cached.requestRadius - milesToMeters(5) && requiredRadius <= cached.effectiveRadiusMeters
+      requiredRadius < cached.requestRadius - buffer && requiredRadius <= cached.effectiveRadiusMeters
     if (!forceRefresh && (cacheCoversSearch || shrinkingCachedSearch)) {
       setDataset(cached)
       setIsSearching(false)
@@ -299,7 +301,7 @@ export function ExplorePage({
     try {
       const search = geoapifyPilot ? searchGeoapify : searchOpenStreetMap
       const response = await search({ center: activeLocation, radiusMeters: Math.min(requestRadius, maximumOverpassRadius),
-        activityQuery: geoapifyPilot ? undefined : query || undefined }, request.signal)
+        distribute: geoapifyPilot, activityQuery: geoapifyPilot ? undefined : query || undefined }, request.signal)
       if (request.signal.aborted) return
       const next = { ...response, center, query, requestRadius }
       const cache = activityCache.current
@@ -682,14 +684,15 @@ export function ExplorePage({
             )}
             {geoapifyPilot && <p className="field-note">Geoapify pilot · <a href="https://www.geoapify.com/">Powered by Geoapify</a>
               {' · '}<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>.
-              {geoapifyPilotKey ? ' Activity text filters the fetched records locally.' : ' Configure a restricted free-tier key for this pilot.'}
+              {!geoapifyPilotKey && ' Configure a restricted free-tier key for this pilot.'}
             </p>}
             {location && dataset && !demoMode && <p className="field-note">
               Requested radius: {filters.radius} {filters.distanceUnit}. Provider query radius:{' '}
               {formatDistance(dataset.effectiveRadiusMeters, filters.distanceUnit)}.
-              {dataset.scope && ` ${dataset.scope}.`} This radius describes the query area, not a complete inventory.
+              {geoapifyPilot ? ' Showing a selection of places.' : ' Coverage may vary within this area.'}
             </p>}
-            {coveragePartial && (
+            {geoapifyPilot && dataset?.resultLimitReached && <p className="field-note">Result limit reached. More places may be available in this area.</p>}
+            {coveragePartial && (!geoapifyPilot || Boolean(dataset?.failedQueryCount)) && (
               <p className="partial-coverage" role="status">
                 {dataset?.failedQueryCount
                   ? 'The provider could not complete the full search. Showing partial live results.'
@@ -776,15 +779,12 @@ export function ExplorePage({
                         </div>
                         <button className="text-button" onClick={() => setSelectedPlaceId(null)} type="button">Close</button>
                       </div>
-                      <p>{place.description ?? 'No description supplied by OpenStreetMap.'}</p>
                       <p>{place.category} · {place.address}</p>
-                      {!place.rating && <p>Rating unavailable</p>}
-                      {!place.description && <p>Description unavailable</p>}
-                      {place.website ? <p><a href={place.website} target="_blank" rel="noreferrer">Place website</a></p> :
-                        <p>Website unavailable</p>}
+                      {place.description && <p>{place.description}</p>}
+                      {place.website && <p><a href={place.website} target="_blank" rel="noreferrer">Place website</a></p>}
                       {place.openingHoursText && <p>Hours as listed by the source: {place.openingHoursText}</p>}
-                      {place.wikidataId && <p><a href={`https://www.wikidata.org/wiki/${place.wikidataId}`}
-                        target="_blank" rel="noreferrer">Linked Wikidata record</a></p>}
+                      {!demoMode && place.wikidataId && <PlaceInfo key={place.wikidataId} id={place.wikidataId}
+                        hasDescription={Boolean(place.description)} hasWebsite={Boolean(place.website)} />}
                       <p>Distance: {formatDistance(place.distanceMeters, filters.distanceUnit)}</p>
                       <p>Rating: {place.rating
                         ? `${place.rating.value.toFixed(1)} out of 5 stars from ${place.rating.source}`
@@ -794,7 +794,7 @@ export function ExplorePage({
                       <p>{place.reservationRequirement ?? 'Reservation information unavailable'}</p>
                       <h4>Activity offers</h4>
                       {place.providerOffers.length === 0 ? (
-                        <p>No authorized activity-price provider is connected for live searches. Provider coverage is not exhaustive.</p>
+                        <p>Ticket prices unavailable.</p>
                       ) : (
                         <ul className="offer-list">
                           {place.providerOffers.map((offer) => <li key={offer.id}><QuoteDetails offer={offer} /></li>)}
@@ -869,6 +869,9 @@ export function ExplorePage({
                 </select>
               </div>
               {radiusError && <p className="inline-error" id="radius-error" role="alert">{radiusError}</p>}
+              {geoapifyPilot && dataset && !isSearching && !radiusError && radiusMeters > dataset.effectiveRadiusMeters && (
+                <p className="field-note">Select Search activities to look farther out.</p>
+              )}
             </fieldset>
 
             <fieldset>
@@ -883,87 +886,91 @@ export function ExplorePage({
                 placeholder="Museums, hiking, live music…"
                 value={filters.activitySearchText}
               />
-              <p className="field-note">Search activity names and types. Leave blank to show nearby places.</p>
+              <p className="field-note">{geoapifyPilot ? 'Filter nearby places by name or type.' :
+                'Search activity names and types. Leave blank to show nearby places.'}</p>
             </fieldset>
 
-            <fieldset className="filter-section">
-              <legend>Rating</legend>
-              <p id="rating-availability" className="field-note">{hasRatings ? 'Unknown ratings are listed separately from known values.' :
-                'Rating filters and rating sort are unavailable because these results do not provide ratings.'}</p>
-              <label htmlFor="minimum-rating">Minimum rating</label>
-              <select
-                id="minimum-rating" disabled={!hasRatings} aria-describedby="rating-availability"
-                onChange={(event) => setFilters((current) => ({
-                  ...current,
-                  minimumRating: event.target.value ? Number(event.target.value) : null,
-                }))}
-                value={filters.minimumRating ?? ''}
-              >
-                <option value="">Any rating</option>
-                {[3, 3.5, 4, 4.5].map((rating) => (
-                  <option key={rating} value={rating}>{rating} out of 5 stars</option>
-                ))}
-              </select>
-            </fieldset>
-
-            <fieldset className="filter-section">
-              <legend>Pricing</legend>
-              <label htmlFor="maximum-price-level">Maximum price level</label>
-              <select
-                id="maximum-price-level" disabled={!hasPriceLevels}
-                onChange={(event) => setFilters((current) => ({
-                  ...current,
-                  maximumPriceLevel: event.target.value ? Number(event.target.value) as 0 | 1 | 2 | 3 | 4 : null,
-                }))}
-                value={filters.maximumPriceLevel ?? ''}
-              >
-                <option value="">Any price level</option>
-                {[0, 1, 2, 3, 4].map((level) => <option key={level} value={level}>{priceLevelLabel(level as 0 | 1 | 2 | 3 | 4)}</option>)}
-              </select>
-
-              <label htmlFor="maximum-exact-price">Maximum exact ticket price per person ({displayRate(currencies, displayCurrency) ? displayCurrency : 'USD'})</label>
-              <input
-                id="maximum-exact-price" disabled={!hasQuotes}
-                max={displayRate(currencies, displayCurrency)
-                  ? 1000 * (displayRate(currencies, displayCurrency)?.unitsPerUnit ?? 1)
-                  : 1000}
-                min="0"
-                onChange={(event) => setFilters((current) => ({
-                  ...current,
-                  maximumExactPriceUsdPerPerson: event.target.value === '' ? null :
-                    displayToUsd(Number(event.target.value), currencies, displayCurrency) ?? Number(event.target.value),
-                }))}
-                placeholder="No limit"
-                step={10 ** -(new Intl.NumberFormat(undefined, {
-                  style: 'currency',
-                  currency: displayRate(currencies, displayCurrency) ? displayCurrency : 'USD',
-                }).resolvedOptions().maximumFractionDigits ?? 2)}
-                type="number"
-                value={filters.maximumExactPriceUsdPerPerson === null ? '' :
-                  formatCurrencyInput(
-                    usdToDisplay(filters.maximumExactPriceUsdPerPerson, currencies, displayCurrency) ??
-                      filters.maximumExactPriceUsdPerPerson,
-                    displayRate(currencies, displayCurrency) ? displayCurrency : 'USD',
-                  )}
-              />
-              {filters.maximumExactPriceUsdPerPerson !== null && <p className="field-note"><DisplayPrice usd={filters.maximumExactPriceUsdPerPerson} /> per person</p>}
-              <p className="field-note">{hasQuotes ? 'Starting prices and unknown offers follow the unknown-price setting.' :
-                'Exact ticket price filtering is unavailable. Unknown prices do not mean free.'}
-                {!hasPriceLevels && ' The source did not provide venue price levels.'}</p>
-              <label className="filter-checkbox">
-                <input
-                  checked={filters.includeUnknownPriceInformation}
+            {hasRatings && (
+              <fieldset className="filter-section">
+                <legend>Rating</legend>
+                <p id="rating-availability" className="field-note">Unknown ratings are listed separately from known values.</p>
+                <label htmlFor="minimum-rating">Minimum rating</label>
+                <select
+                  id="minimum-rating" aria-describedby="rating-availability"
                   onChange={(event) => setFilters((current) => ({
                     ...current,
-                    includeUnknownPriceInformation: event.target.checked,
+                    minimumRating: event.target.value ? Number(event.target.value) : null,
                   }))}
-                  type="checkbox"
-                />
-                Include activities with unknown price information
-              </label>
-            </fieldset>
+                  value={filters.minimumRating ?? ''}
+                >
+                  <option value="">Any rating</option>
+                  {[3, 3.5, 4, 4.5].map((rating) => (
+                    <option key={rating} value={rating}>{rating} out of 5 stars</option>
+                  ))}
+                </select>
+              </fieldset>
+            )}
 
-            {providerNames.length > 0 ? (
+            {(hasPriceLevels || hasQuotes) && (
+              <fieldset className="filter-section">
+                <legend>Pricing</legend>
+                <label htmlFor="maximum-price-level">Maximum price level</label>
+                <select
+                  id="maximum-price-level" disabled={!hasPriceLevels}
+                  onChange={(event) => setFilters((current) => ({
+                    ...current,
+                    maximumPriceLevel: event.target.value ? Number(event.target.value) as 0 | 1 | 2 | 3 | 4 : null,
+                  }))}
+                  value={filters.maximumPriceLevel ?? ''}
+                >
+                  <option value="">Any price level</option>
+                  {[0, 1, 2, 3, 4].map((level) => <option key={level} value={level}>{priceLevelLabel(level as 0 | 1 | 2 | 3 | 4)}</option>)}
+                </select>
+
+                <label htmlFor="maximum-exact-price">Maximum exact ticket price per person ({displayRate(currencies, displayCurrency) ? displayCurrency : 'USD'})</label>
+                <input
+                  id="maximum-exact-price" disabled={!hasQuotes}
+                  max={displayRate(currencies, displayCurrency)
+                    ? 1000 * (displayRate(currencies, displayCurrency)?.unitsPerUnit ?? 1)
+                    : 1000}
+                  min="0"
+                  onChange={(event) => setFilters((current) => ({
+                    ...current,
+                    maximumExactPriceUsdPerPerson: event.target.value === '' ? null :
+                      displayToUsd(Number(event.target.value), currencies, displayCurrency) ?? Number(event.target.value),
+                  }))}
+                  placeholder="No limit"
+                  step={10 ** -(new Intl.NumberFormat(undefined, {
+                    style: 'currency',
+                    currency: displayRate(currencies, displayCurrency) ? displayCurrency : 'USD',
+                  }).resolvedOptions().maximumFractionDigits ?? 2)}
+                  type="number"
+                  value={filters.maximumExactPriceUsdPerPerson === null ? '' :
+                    formatCurrencyInput(
+                      usdToDisplay(filters.maximumExactPriceUsdPerPerson, currencies, displayCurrency) ??
+                        filters.maximumExactPriceUsdPerPerson,
+                      displayRate(currencies, displayCurrency) ? displayCurrency : 'USD',
+                    )}
+                />
+                {filters.maximumExactPriceUsdPerPerson !== null && <p className="field-note"><DisplayPrice usd={filters.maximumExactPriceUsdPerPerson} /> per person</p>}
+                <p className="field-note">{hasQuotes ? 'Starting prices and unknown offers follow the unknown-price setting.' :
+                  'Exact ticket price filtering is unavailable. Unknown prices do not mean free.'}
+                  {!hasPriceLevels && ' The source did not provide venue price levels.'}</p>
+                <label className="filter-checkbox">
+                  <input
+                    checked={filters.includeUnknownPriceInformation}
+                    onChange={(event) => setFilters((current) => ({
+                      ...current,
+                      includeUnknownPriceInformation: event.target.checked,
+                    }))}
+                    type="checkbox"
+                  />
+                  Include activities with unknown price information
+                </label>
+              </fieldset>
+            )}
+
+            {providerNames.length > 0 && (
               <fieldset>
                 <legend>Activity-price providers</legend>
                 {providerNames.map((provider) => (
@@ -991,60 +998,63 @@ export function ExplorePage({
                   </label>
                 ))}
               </fieldset>
-            ) : (
-              <p className="field-note">No activity-price providers are currently connected.</p>
             )}
 
-            <fieldset className="filter-section">
-              <legend>Opening date</legend>
-              {!hasConfirmedHours && <p className="field-note">Date filtering requires confirmed hours. Raw hours may still be shown in place details.</p>}
-              <label className="filter-checkbox">
-                <input
-                  checked={applicableFilters.openOnDate !== null} disabled={!hasConfirmedHours}
-                  onChange={(event) => setFilters((current) => ({
-                    ...current,
-                    openOnDate: event.target.checked ? localDateKey(new Date()) : null,
-                  }))}
-                  type="checkbox"
-                />
-                Open on selected date
-              </label>
-              {filters.openOnDate && (
-                <>
-                  <label htmlFor="open-on-date">
-                    Selected date
-                    <input
-                      id="open-on-date"
-                      onChange={(event) => setFilters((current) => ({ ...current, openOnDate: event.target.value }))}
-                      type="date"
-                      value={filters.openOnDate}
-                    />
-                  </label>
-                  <div className="opening-time-range">
-                    <label htmlFor="open-from-time">
-                      Open from (optional)
+            {hasConfirmedHours && (
+              <fieldset className="filter-section">
+                <legend>Opening date</legend>
+                <label className="filter-checkbox">
+                  <input
+                    checked={applicableFilters.openOnDate !== null}
+                    onChange={(event) => setFilters((current) => ({
+                      ...current,
+                      openOnDate: event.target.checked ? localDateKey(new Date()) : null,
+                    }))}
+                    type="checkbox"
+                  />
+                  Open on selected date
+                </label>
+                {filters.openOnDate && (
+                  <>
+                    <label htmlFor="open-on-date">
+                      Selected date
                       <input
-                        id="open-from-time"
-                        onChange={(event) => setFilters((current) => ({ ...current, openFromTime: event.target.value }))}
-                        type="time"
-                        value={filters.openFromTime}
+                        id="open-on-date"
+                        onChange={(event) => setFilters((current) => ({ ...current, openOnDate: event.target.value }))}
+                        type="date"
+                        value={filters.openOnDate}
                       />
                     </label>
-                    <label htmlFor="open-until-time">
-                      Open until (optional)
-                      <input
-                        id="open-until-time"
-                        onChange={(event) => setFilters((current) => ({ ...current, openUntilTime: event.target.value }))}
-                        type="time"
-                        value={filters.openUntilTime}
-                      />
-                    </label>
-                  </div>
-                  <p className="field-note">Times use the activity's local time. If both are set, the place must be open for the entire range.</p>
-                  {openingTimeError && <p className="inline-error" role="alert">{openingTimeError}</p>}
-                </>
-              )}
-            </fieldset>
+                    <div className="opening-time-range">
+                      <label htmlFor="open-from-time">
+                        Open from (optional)
+                        <input
+                          id="open-from-time"
+                          onChange={(event) => setFilters((current) => ({ ...current, openFromTime: event.target.value }))}
+                          type="time"
+                          value={filters.openFromTime}
+                        />
+                      </label>
+                      <label htmlFor="open-until-time">
+                        Open until (optional)
+                        <input
+                          id="open-until-time"
+                          onChange={(event) => setFilters((current) => ({ ...current, openUntilTime: event.target.value }))}
+                          type="time"
+                          value={filters.openUntilTime}
+                        />
+                      </label>
+                    </div>
+                    <p className="field-note">Times use the activity's local time. If both are set, the place must be open for the entire range.</p>
+                    {openingTimeError && <p className="inline-error" role="alert">{openingTimeError}</p>}
+                  </>
+                )}
+              </fieldset>
+            )}
+
+            {places.length > 0 && (!hasRatings || !hasPriceLevels && !hasQuotes || !hasConfirmedHours) && (
+              <p className="field-note">Rating, price and opening-date filters appear when results include matching data.</p>
+            )}
 
             <label htmlFor="activity-category">Activity category</label>
             <select id="activity-category" value={filters.categoryIds?.[0] ?? ''} onChange={(event) => {
@@ -1067,10 +1077,15 @@ export function ExplorePage({
               value={applicableFilters.sortBy}
             >
               <option value="closest">Closest</option>
-              <option value="highest-rated" disabled={!hasRatings}>Highest rated</option>
-              <option value="lowest-price-level" disabled={!hasPriceLevels}>Lowest price level</option>
-              <option value="lowest-exact-price" disabled={!hasQuotes}>Lowest exact ticket price</option>
+              <option value="alphabetical">Name (A–Z)</option>
+              <option value="category">Category</option>
+              {hasRatings && <option value="highest-rated">Highest rated</option>}
+              {hasPriceLevels && <option value="lowest-price-level">Lowest price level</option>}
+              {hasQuotes && <option value="lowest-exact-price">Lowest exact ticket price</option>}
             </select>
+            {geoapifyPilot && dataset && <p className="field-note" role="status">
+              {filteredPlaces.length} places match these filters
+            </p>}
             <button
               className="secondary-button"
               onClick={() => {

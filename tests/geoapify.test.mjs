@@ -46,7 +46,7 @@ test('missing key and provider failures are explicit and no sample data is subst
   const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 429 }))
   await assert.rejects(searchGeoapify(request, undefined, ''), /free-tier key/)
   assert.equal(fetch.mock.callCount(), 0)
-  await assert.rejects(searchGeoapify(request, undefined, 'controlled-fixture'), /rate limited or out of pilot credits/)
+  await assert.rejects(searchGeoapify(request, undefined, 'controlled-fixture'), /usage limit/)
   assert.equal(fetch.mock.callCount(), 1)
 })
 
@@ -61,4 +61,36 @@ test('provider taxonomy crosswalk keeps operational categories separate', () => 
     assert.equal(pilotCategoryForOsm(tags)?.id, expected)
     assert.equal(pilotCategoryForGeo([geo])?.id, expected)
   }
+})
+
+test('a capped center triggers four outer samples in the same circle and deduplicates IDs', async (t) => {
+  const queries = []
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    const params = new URL(url).searchParams
+    const bias = params.get('bias')
+    queries.push(bias)
+    assert.equal(params.get('limit'), '20')
+    assert.equal(params.get('filter'), 'circle:-111.891,40.7608,3219')
+    if (queries.length === 2) return new Response(null, { status: 503 })
+    const properties = queries.length === 1
+      ? Array.from({ length: 20 }, (_, i) => ({ ...sample, place_id: String(i) }))
+      : [ { ...sample, place_id: '0' }, { ...sample, place_id: bias, lat: center.latitude + .02 } ]
+    return Response.json({ type: 'FeatureCollection', features: properties.map((row) => ({ properties: row })) })
+  })
+  const result = await searchGeoapify({ ...request, distribute: true }, undefined, 'controlled-fixture')
+  assert.equal(new Set(queries).size, 5)
+  assert.equal(result.places.length, 23)
+  assert.equal(result.duplicateCount, 3)
+  assert.equal(result.failedQueryCount, 1)
+  assert.equal(result.resultLimitReached, true)
+  assert.equal(result.requestedCredits, 4)
+  assert.equal(result.requestCount, 5)
+})
+
+test('an uncapped center uses one request including for an empty result', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ type: 'FeatureCollection', features: [] }))
+  const result = await searchGeoapify({ ...request, distribute: true }, undefined, 'controlled-fixture')
+  assert.equal(fetch.mock.callCount(), 1)
+  assert.equal(result.resultLimitReached, false)
+  assert.equal(result.coveragePartial, false)
 })

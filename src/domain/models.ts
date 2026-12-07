@@ -97,7 +97,7 @@ export interface SavedSearch {
   openOnDate?: string
   openFromTime?: string
   openUntilTime?: string
-  sortBy: 'closest' | 'highest-rated' | 'lowest-price-level' | 'lowest-exact-price'
+  sortBy: 'closest' | 'alphabetical' | 'category' | 'highest-rated' | 'lowest-price-level' | 'lowest-exact-price'
 }
 
 export interface OpeningInterval {

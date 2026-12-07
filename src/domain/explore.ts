@@ -202,6 +202,14 @@ function comparePlaces(
   right: ExploreResult,
   sortBy: SearchFilters['sortBy'],
 ): number {
+  if (sortBy === 'alphabetical') {
+    return left.name.localeCompare(right.name)
+  }
+
+  if (sortBy === 'category') {
+    return left.category.localeCompare(right.category) || left.name.localeCompare(right.name)
+  }
+
   if (sortBy === 'closest') {
     return left.distanceMeters - right.distanceMeters
   }

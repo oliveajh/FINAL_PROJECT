@@ -96,10 +96,25 @@ origin. Keep that build local because the restricted browser key is visible in i
 
 - `node tests/places-pilot.mjs` runs the live Overpass benchmark with three city
   centers, four radii, a shared category crosswalk, and a cap of 40 records.
-- On the approved local Vite origin, run the same Geoapify benchmark in the
-  browser console with
-  `await import('/FINAL_PROJECT/tests/places-pilot.mjs').then(m => m.runPilot('geoapify'))`.
-  It makes 12 sequential searches and prints counts and estimated credits only.
+- On the approved local Vite origin, compare the original centered search and
+  the updated Geoapify pilot in the browser console with
+  `await import('/FINAL_PROJECT/tests/places-pilot.mjs').then(async m => { for (const distribute of [false, true]) await m.runPilot('geoapify', console.log, { distribute }) })`.
+  This runs 12 searches per strategy and prints counts, reach, timings, and
+  estimated credits. Each updated search uses one center request for up to 20
+  rows. A full page triggers four requests biased toward different parts of the
+  same circle. The updated search uses up to five credits. Result limits and
+  failed requests are reported separately. The circle is a search boundary and
+  returned places are a sample.
+- Select a smaller radius to narrow cached results. Select a larger preset or
+  choose **Search activities** after typing a larger radius to fetch more places
+  when the cached search does not cover that distance. Category, name and sort
+  controls work on the fetched results without using Geoapify credits.
+- In place details, **Find more information** appears for places with a linked
+  Wikidata ID. The lookup uses the record's English short description and links
+  to its official site and Wikipedia when available. No images are imported.
+  A future photo feature should verify each Commons file's license and author
+  before displaying it, and preserve any required attribution and license links.
+  See [Commons reuse guidance](https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia/en).
 - For controlled Geoapify browser tests, use
   `NEAR_ME_TEST_URL=http://localhost:5173/FINAL_PROJECT/ node tests/explore.browser.mjs --geoapify`.
   Set `NEAR_ME_WEBDRIVER` as above for Safari, or add `--live` for real provider
