@@ -187,3 +187,7 @@
 - Asked where to access the website link a teammate published.
 - Found Olivea’s GitHub Pages URL, https://oliveajh.github.io/FINAL_PROJECT/, in the project log and deployment configuration.
 - The public URL returned HTTP 200. No application calculations changed.
+
+- Asked to investigate and remediate deployed Explore regressions involving filters, repeated city searches, endless loading, and Demo/Live transitions, then verify the production build in Chromium and Safari.
+- Reproduced the reset regression in the baseline production bundle. Separated raw nearby and text-search results, added cancelable request deadlines and latest-response guards, corrected the European Overpass endpoint, and added a labeled partial-live fallback for overloaded searches. Added lifecycle regression tests and a reusable browser suite.
+- All 43 automated tests, typecheck, lint, production build, and whitespace checks passed. Chromium passed the controlled acceptance suite and a live Salt Lake City, New York, London, Salt Lake City sequence without refresh. Safari WebDriver timed out while creating a session, leaving Safari acceptance open. The build still reports the existing bundle-size warning.

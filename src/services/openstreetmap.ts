@@ -1,20 +1,21 @@
 import type { SearchLocation } from '../domain/models'
 import type { PlaceSearchRequest, PlaceSearchResponse, PlaceSearchResult } from './contracts'
 import { haversineMeters, isValidCoordinates } from '../domain/explore.ts'
+import { requestJson } from './request-json.ts'
 
 const photonUrl = 'https://photon.komoot.io/api/'
-const overpassBase = 'https://ovp.dresel.systems/api-'
-const maximumOverpassRadius = 50_000
+const overpassBase = 'https://ovp.dresel.systems/api'
+export const maximumOverpassRadius = 50_000
 
-export async function geocodeLocation(query: string): Promise<SearchLocation[]> {
+export async function geocodeLocation(query: string, signal?: AbortSignal): Promise<SearchLocation[]> {
   const parameters = new URLSearchParams({ q: query, limit: '5' })
-  const response = await fetch(photonUrl + '?' + parameters)
-  if (!response.ok) throw new Error('Location search is temporarily unavailable. Please try again.')
-  const data: unknown = await response.json()
+  const data = await requestJson(photonUrl + '?' + parameters, { signal }, 'Location search', 12_000, (response) => {
+    if (!response.ok) throw new Error('Location search is temporarily unavailable. Please try again.')
+  })
   if (!isFeatureCollection(data)) throw new Error('Location search returned an unexpected response.')
   return data.features.flatMap((feature) => {
     const [longitude, latitude] = feature.geometry.coordinates
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return []
+    if (!isValidCoordinates({ latitude, longitude })) return []
     const properties = feature.properties
     const label = [properties.name, properties.street, properties.housenumber,
       properties.city ?? properties.locality, properties.state, properties.country]
@@ -26,49 +27,32 @@ export async function geocodeLocation(query: string): Promise<SearchLocation[]> 
   })
 }
 
-export async function searchOpenStreetMap(request: PlaceSearchRequest): Promise<PlaceSearchResponse> {
+export async function searchOpenStreetMap(request: PlaceSearchRequest, signal?: AbortSignal): Promise<PlaceSearchResponse> {
   const radius = Math.min(request.radiusMeters, maximumOverpassRadius)
+  if (!isValidCoordinates(request.center) || !Number.isFinite(radius) || radius <= 0) {
+    throw new Error('Choose a valid location and search radius before searching.')
+  }
+  const region = overpassRegion(request.center)
+  // The provider's European instance has no regional suffix.
+  const endpoint = overpassBase + (region === 'eu' ? '' : '-' + region) + '/interpreter'
   const queryText = request.activityQuery?.trim()
-  const selectors = queryText
-    ? ['name', 'amenity', 'tourism', 'leisure', 'natural', 'sport']
-      .map((tag) => `nwr(around:${Math.round(radius)},${request.center.latitude},${request.center.longitude})[${tag}~"${escapeOverpassRegex(queryText)}",i];`).join('')
-    : ['amenity', 'tourism', 'leisure', 'natural']
-      .map((tag) => `nwr(around:${Math.round(radius)},${request.center.latitude},${request.center.longitude})[${tag}];`).join('')
-  const query = `[out:json][timeout:20];(${selectors});out center tags 100;`
-  const endpoint = overpassBase + overpassRegion(request.center) + '/interpreter'
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 25_000)
-  let response: Response
+  let searchedRadius = radius
+  let data
+  let limitedSearch = false
   try {
-    response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-      body: new URLSearchParams({ data: query }),
-      signal: controller.signal,
-    })
+    data = await fetchNearby(endpoint, overpassBounds(request.center, radius), queryText, false, signal)
   } catch (error) {
-    if (controller.signal.aborted) {
-      throw new Error('Nearby place search took too long. Please retry.')
-    }
-    throw new Error('Nearby place search could not connect. Check your connection and retry.', { cause: error })
-  } finally {
-    clearTimeout(timeout)
+    if (signal?.aborted || !(error instanceof SearchCapacityError ||
+      (error instanceof Error && error.cause instanceof DOMException && error.cause.name === 'TimeoutError'))) throw error
   }
-  if (response.status === 429 || response.status === 502 || response.status === 503 || response.status === 504) {
-    throw new Error('OpenStreetMap place search is temporarily busy. Please try again in a moment.')
+  if (!data || (data.remark && data.elements.length === 0)) {
+    // A smaller live query can still show useful places during provider load.
+    searchedRadius = Math.min(radius, 3_200)
+    limitedSearch = true
+    data = await fetchNearby(endpoint, overpassBounds(request.center, searchedRadius), queryText, true, signal)
   }
-  if (!response.ok) throw new Error('Nearby place search returned an error. Please try again.')
-  let data: unknown
-  try {
-    data = await response.json()
-  } catch (error) {
-    throw new Error('Nearby place search returned unreadable data. Please retry.', { cause: error })
-  }
-  if (!isOverpassResponse(data)) throw new Error('Nearby place search returned an unexpected response.')
-  if ('remark' in data && typeof data.remark === 'string' && data.remark.trim()) {
-    throw new Error('Nearby place search failed. Please retry.')
-  }
-  const places = data.elements.flatMap((element): PlaceSearchResult[] => {
+  const incomplete = Boolean(data.remark?.trim())
+  const places = data.elements.filter(isOverpassElement).flatMap((element): PlaceSearchResult[] => {
     const coordinates = element.lat !== undefined && element.lon !== undefined
       ? { latitude: element.lat, longitude: element.lon }
       : element.center ? { latitude: element.center.lat, longitude: element.center.lon } : null
@@ -89,25 +73,67 @@ export async function searchOpenStreetMap(request: PlaceSearchRequest): Promise<
     }]
   })
   const unique = new Map(places.map((place) => [place.providerPlaceId, place]))
+  const nearby = [...unique.values()].filter((place) => haversineMeters(request.center, place.coordinates) <= searchedRadius)
+  if ((incomplete || limitedSearch) && !nearby.length) throw new Error('Nearby place search failed to complete. Please retry.')
   return {
-    places: [...unique.values()].filter((place) => haversineMeters(request.center, place.coordinates) <= radius),
-    coveragePartial: request.radiusMeters > maximumOverpassRadius,
-    failedQueryCount: 0,
+    places: nearby,
+    coveragePartial: limitedSearch || incomplete || request.radiusMeters > maximumOverpassRadius || data.elements.length >= 100,
+    failedQueryCount: limitedSearch || incomplete ? 1 : 0,
   }
 }
 
+class SearchCapacityError extends Error {}
+
+async function fetchNearby(endpoint: string, bounds: string, queryText: string | undefined, limited: boolean, signal?: AbortSignal) {
+  const element = limited ? 'node' : 'nwr'
+  const tags = limited ? ['tourism'] : ['amenity', 'tourism', 'leisure', 'natural']
+  const selectors = queryText
+    ? ['name', ...tags, 'sport'].map((tag) =>
+      `${element}[${tag}~${JSON.stringify(escapeOverpassRegex(queryText))},i][name](${bounds});`).join('')
+    : tags.map((tag) => `${element}[${tag}][name](${bounds});`).join('')
+  const limit = limited ? 40 : 100
+  const query = `[out:json][timeout:${limited ? 8 : 10}];(${selectors});out body center ${limit};`
+  const data = await requestJson(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+    body: new URLSearchParams({ data: query }),
+    signal,
+  }, 'Nearby place search', limited ? 10_000 : 14_000, (response) => {
+    if (response.status === 504) {
+      throw new SearchCapacityError('OpenStreetMap place search is temporarily busy. Please retry.')
+    }
+    if ([429, 502, 503].includes(response.status)) {
+      throw new Error('OpenStreetMap place search is temporarily busy. Please try again in a moment.')
+    }
+    if (!response.ok) throw new Error('Nearby place search returned an error. Please try again.')
+  })
+  if (!isOverpassResponse(data)) throw new Error('Nearby place search returned an unexpected response.')
+  return data
+}
+
+function overpassBounds(center: { latitude: number; longitude: number }, radiusMeters: number) {
+  const radians = Math.PI / 180
+  const angle = radiusMeters / 6_371_008.8
+  const latitudeDelta = angle / radians
+  const south = Math.max(-90, center.latitude - latitudeDelta)
+  const north = Math.min(90, center.latitude + latitudeDelta)
+  if (south === -90 || north === 90) return [south, -180, north, 180].join(',')
+  const longitudeDelta = Math.asin(Math.sin(angle) / Math.cos(center.latitude * radians)) / radians
+  const wrap = (longitude: number) => ((longitude + 540) % 360) - 180
+  return [south, wrap(center.longitude - longitudeDelta), north, wrap(center.longitude + longitudeDelta)].join(',')
+}
+
 function overpassRegion(center: { latitude: number; longitude: number }) {
-  if (center.longitude < -30 && center.longitude > -170) return 'na'
+  if (center.longitude < -30 && center.longitude > -170) return center.latitude < 12 ? 'sa' : 'na'
   if (center.longitude <= -170 || center.longitude >= 150) return 'oc'
   if (center.longitude >= 110) return 'as'
-  if (center.longitude >= 20 && center.longitude < 110) return 'as'
-  if (center.longitude >= -30 && center.longitude < 60 && center.latitude < 35) return 'af'
+  if (center.longitude >= -30 && center.longitude < 52 && center.latitude < 35) return 'af'
   if (center.longitude >= -30 && center.longitude < 60) return 'eu'
-  return 'sa'
+  return 'as'
 }
 
 function escapeOverpassRegex(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').slice(0, 80)
+  return value.slice(0, 80).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
 function isFeatureCollection(value: unknown): value is { features: Array<{ geometry: { coordinates: [number, number] }; properties: Record<string, unknown> }> } {
@@ -117,11 +143,22 @@ function isFeatureCollection(value: unknown): value is { features: Array<{ geome
       Array.isArray(feature.geometry.coordinates) && 'properties' in feature && !!feature.properties && typeof feature.properties === 'object')
 }
 
-function isOverpassResponse(value: unknown): value is {
-  elements: Array<{ id: number; type: string; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags: Record<string, string> }>
-  remark?: string
-} {
-  return !!value && typeof value === 'object' && 'elements' in value && Array.isArray(value.elements) &&
-    value.elements.every((element) => !!element && typeof element === 'object' && typeof element.id === 'number' &&
-      typeof element.type === 'string' && !!element.tags && typeof element.tags === 'object')
+interface OverpassElement {
+  id: number
+  type: string
+  lat?: number
+  lon?: number
+  center?: { lat: number; lon: number }
+  tags: Record<string, string>
+}
+
+function isOverpassElement(element: unknown): element is OverpassElement {
+  return !!element && typeof element === 'object' && 'id' in element && typeof element.id === 'number' &&
+    'type' in element && typeof element.type === 'string' && 'tags' in element &&
+    !!element.tags && typeof element.tags === 'object' &&
+    Object.values(element.tags).every((tag) => typeof tag === 'string')
+}
+
+function isOverpassResponse(value: unknown): value is { elements: unknown[]; remark?: string } {
+  return !!value && typeof value === 'object' && 'elements' in value && Array.isArray(value.elements)
 }

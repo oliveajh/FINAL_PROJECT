@@ -11,6 +11,7 @@ import type {
 import {
   filterAndSortPlaces,
   isValidRadius,
+  isValidCoordinates,
   isValidTimeRange,
   milesToMeters,
   metersToKilometers,
@@ -25,11 +26,11 @@ import { DisplayPrice } from '../components/DisplayPrice'
 import { CurrencyContext } from '../components/currency-context'
 import { QuoteDetails } from '../components/ActivityEditor'
 import { WeatherPanel } from '../components/WeatherPanel'
-import { geocodeLocation, searchOpenStreetMap } from '../services/openstreetmap'
+import { geocodeLocation, maximumOverpassRadius, searchOpenStreetMap } from '../services/openstreetmap'
 import { loadWeatherForecast } from '../services/open-meteo'
 import { currencyForCountry, formatCurrencyInput } from '../domain/currency'
 import { displayRate, displayToUsd, usdToDisplay } from '../services/pricing'
-import type { PlaceSearchResult } from '../services/contracts'
+import type { PlaceSearchResponse, PlaceSearchResult } from '../services/contracts'
 
 interface ExplorePageProps {
   demoMode: boolean
@@ -49,6 +50,18 @@ interface ExplorePageProps {
   onSchedule: (activity: SavedActivity) => void
   onNavigateToSaved: () => void
   onSelectCurrency: (code: string) => void
+}
+
+const emptyPlaces: PlaceSearchResult[] = []
+
+function locationKey(location: SearchLocation) {
+  return `${location.latitude}:${location.longitude}`
+}
+
+interface ActivityDataset extends PlaceSearchResponse {
+  query: string
+  center: string
+  requestRadius: number
 }
 
 const defaultFilters: SearchFilters = {
@@ -94,14 +107,14 @@ export function ExplorePage({
   const [filters, setFilters] = useState<SearchFilters>(() => initialSearch ? filtersFromSavedSearch(initialSearch) : defaultFilters)
   const [radiusDraft, setRadiusDraft] = useState(String(filters.radius))
   const [radiusError, setRadiusError] = useState<string | null>(null)
-  const [locationMatches, setLocationMatches] = useState<SearchLocation[]>([])
+  const [locationMatches, setLocationMatches] = useState<SearchLocation[]>(() => demoMode && !initialSearch ? DEMO_LOCATIONS : [])
   const [locationError, setLocationError] = useState<string | null>(null)
   const [searchError, setSearchError] = useState<string | null>(null)
   const [isGeocoding, setIsGeocoding] = useState(false)
   const [isSearching, setIsSearching] = useState(false)
-  const [hasSearched, setHasSearched] = useState(false)
-  const [places, setPlaces] = useState<PlaceSearchResult[]>([])
-  const [coveragePartial, setCoveragePartial] = useState(false)
+  const [dataset, setDataset] = useState<ActivityDataset | null>(null)
+  const places = dataset?.places ?? emptyPlaces
+  const coveragePartial = Boolean(dataset?.coveragePartial || (!demoMode && radiusToMeters(filters.radius, filters.distanceUnit) > maximumOverpassRadius))
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null)
   const [mobileResultsView, setMobileResultsView] = useState<'map' | 'list'>('map')
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -115,9 +128,20 @@ export function ExplorePage({
   const [placeToSave, setPlaceToSave] = useState<ExploreResult | null>(null)
   const [chosenListIds, setChosenListIds] = useState<string[]>([])
   const [newListName, setNewListName] = useState('')
+  const geocodeRequest = useRef<AbortController | null>(null)
+  const activityRequest = useRef<AbortController | null>(null)
+  const weatherRequest = useRef<AbortController | null>(null)
+  const activityCache = useRef(new Map<string, ActivityDataset>())
+  const latestFilters = useRef(filters)
+  useEffect(() => { latestFilters.current = filters }, [filters])
+  useEffect(() => () => {
+    geocodeRequest.current?.abort()
+    activityRequest.current?.abort()
+    weatherRequest.current?.abort()
+  }, [])
   const restoredSearchId = useRef<string | null>(null)
   const radiusMeters = radiusToMeters(filters.radius, filters.distanceUnit)
-  const expansionMeters = Math.min(milesToMeters(5), 50_000 - radiusMeters)
+  const expansionMeters = Math.min(milesToMeters(5), maximumOverpassRadius - radiusMeters)
   const expandedRadiusMeters = radiusMeters + Math.max(0, expansionMeters)
   const expandedRadius = filters.distanceUnit === 'miles'
     ? metersToMiles(expandedRadiusMeters)
@@ -150,11 +174,13 @@ export function ExplorePage({
     return filterAndSortPlaces(places, location, resultFilters)
   }, [demoMode, filters, location, places])
   const additionalPlaces = useMemo(() => {
-    if (!location || demoMode || !hasSearched || expansionMeters < 100) return []
-    const expandedFilters = { ...filters, radius: expandedRadius }
+    if (!location || demoMode || expansionMeters < 100 || dataset?.center !== locationKey(location)) return []
+    const expandedFilters = { ...filters, radius: expandedRadius, activitySearchText: '' }
     return filterAndSortPlaces(places, location, expandedFilters)
       .filter((place) => place.distanceMeters > radiusMeters)
-  }, [demoMode, expansionMeters, expandedRadius, filters, hasSearched, location, places, radiusMeters])
+  }, [dataset, demoMode, expansionMeters, expandedRadius, filters, location, places, radiusMeters])
+  const categories = [...new Map(places.map((place) => [place.categoryId, place.category])).entries()]
+    .sort((left, right) => left[1].localeCompare(right[1]))
   const providerNames = [...new Set(places.flatMap((place) => place.providerOffers.map((offer) => offer.providerName)))]
   const openingTimeError =
     filters.openOnDate && !isValidTimeRange(filters.openFromTime, filters.openUntilTime)
@@ -162,6 +188,10 @@ export function ExplorePage({
       : null
 
   const fetchWeather = useCallback(async (target: SearchLocation) => {
+    weatherRequest.current?.abort()
+    const request = new AbortController()
+    weatherRequest.current = request
+    setWeather(null)
     setWeatherLoading(true)
     setWeatherMessage(null)
     setWeatherCacheMessage(null)
@@ -175,15 +205,16 @@ export function ExplorePage({
     try {
       const startDate = localDateKey(new Date())
       const endDate = localDateKey(addDays(new Date(), 6))
-      const result = await loadWeatherForecast(target, startDate, endDate)
+      const result = await loadWeatherForecast(target, startDate, endDate, request.signal)
+      if (request.signal.aborted) return
       setWeather(result.forecast)
       setWeatherCacheMessage(result.cacheMessage ?? (result.freshness === 'stale'
         ? 'Showing a stale forecast because the weather service could not refresh it.'
         : result.freshness === 'cached' ? 'Showing a cached forecast.' : null))
     } catch {
-      setWeatherMessage('Weather unknown. The forecast could not be loaded.')
+      if (!request.signal.aborted) setWeatherMessage('Weather unknown. The forecast could not be loaded.')
     } finally {
-      setWeatherLoading(false)
+      if (!request.signal.aborted) setWeatherLoading(false)
     }
   }, [demoMode])
 
@@ -192,7 +223,7 @@ export function ExplorePage({
       ? { ...savedSearch.coordinates, label: savedSearch.locationText, countryCode: savedSearch.countryCode }
       : location)
     const activeFilters = selectedFilters ?? (savedSearch ? filtersFromSavedSearch(savedSearch) : filters)
-    if (!activeLocation) {
+    if (!activeLocation || !isValidCoordinates(activeLocation)) {
       setSearchError('Choose a location before searching for activities.')
       return
     }
@@ -204,10 +235,23 @@ export function ExplorePage({
       setRadiusError(`Enter a radius from 0.1 to ${activeFilters.distanceUnit === 'miles' ? '3,000 miles' : '4,828.032 kilometers'}.`)
       return
     }
-    if (radiusError && !savedSearch) {
+    if (radiusError && !savedSearch && !selectedFilters) {
       setSearchError('Fix the search radius before searching.')
       return
     }
+
+    geocodeRequest.current?.abort()
+    setIsGeocoding(false)
+    activityRequest.current?.abort()
+    const request = new AbortController()
+    activityRequest.current = request
+    const center = locationKey(activeLocation)
+    const newLocation = !location || locationKey(location) !== center
+    const query = activeFilters.activitySearchText.trim()
+    const cacheKey = JSON.stringify([center, query.toLocaleLowerCase()])
+    const requestRadius = radiusToMeters(activeFilters.radius, activeFilters.distanceUnit) + milesToMeters(5)
+    const cached = activityCache.current.get(cacheKey)
+    const cacheCoversSearch = cached && cached.failedQueryCount === 0 && cached.requestRadius >= Math.min(requestRadius, maximumOverpassRadius)
 
     setLocationError(null)
     setLocationMatches([])
@@ -215,34 +259,39 @@ export function ExplorePage({
     setLocationQuery(activeLocation.label)
     setFilters(activeFilters)
     setRadiusDraft(String(activeFilters.radius))
+    setRadiusError(null)
     setSearchError(null)
-    setHasSearched(true)
-    setIsSearching(true)
-    setPlaces([])
     setSelectedPlaceId(null)
-    setCoveragePartial(false)
+    if (newLocation) setDataset(null)
+    if (newLocation || !weatherRequest.current) void fetchWeather(activeLocation)
 
-    try {
-      if (demoMode) {
-        setPlaces(DEMO_PLACES[activeLocation.label] ?? [])
-        setCoveragePartial(false)
-      } else {
-        const searchText = activeFilters.activitySearchText.trim()
-        const response = await searchOpenStreetMap({
-          center: activeLocation,
-          radiusMeters: Math.min(radiusToMeters(activeFilters.radius, activeFilters.distanceUnit) + milesToMeters(5), 50_000),
-          activityQuery: searchText || undefined,
-          openOnDate: activeFilters.openOnDate ?? undefined,
-        })
-        setPlaces(response.places)
-        setCoveragePartial(response.coveragePartial)
-      }
-
-      void fetchWeather(activeLocation)
-    } catch (error) {
-      setSearchError(error instanceof Error ? error.message : 'Nearby activities could not be loaded.')
-    } finally {
+    if (demoMode) {
+      setDataset({ query, center, requestRadius, places: DEMO_PLACES[activeLocation.label] ?? [],
+        coveragePartial: false, failedQueryCount: 0 })
       setIsSearching(false)
+      return
+    }
+    if (cacheCoversSearch) {
+      setDataset(cached)
+      setIsSearching(false)
+      return
+    }
+
+    setIsSearching(true)
+    try {
+      const response = await searchOpenStreetMap({ center: activeLocation, radiusMeters: requestRadius,
+        activityQuery: query || undefined }, request.signal)
+      if (request.signal.aborted) return
+      const next = { ...response, center, query, requestRadius }
+      const cache = activityCache.current
+      cache.delete(cacheKey)
+      cache.set(cacheKey, next)
+      if (cache.size > 12) cache.delete(cache.keys().next().value!)
+      setDataset(next)
+    } catch (error) {
+      if (!request.signal.aborted) setSearchError(error instanceof Error ? error.message : 'Nearby activities could not be loaded.')
+    } finally {
+      if (!request.signal.aborted) setIsSearching(false)
     }
   }, [demoMode, fetchWeather, filters, location, radiusError])
 
@@ -250,30 +299,39 @@ export function ExplorePage({
     if (!initialSearch || restoredSearchId.current === initialSearch.id) {
       return
     }
-    restoredSearchId.current = initialSearch.id
-    const localCurrency = currencyForCountry(initialSearch.countryCode)
-    if (localCurrency) onSelectCurrency(localCurrency)
-    void Promise.resolve().then(() => runSearch(initialSearch)).finally(() => onRestoreComplete?.())
+    const start = setTimeout(() => {
+      restoredSearchId.current = initialSearch.id
+      const localCurrency = currencyForCountry(initialSearch.countryCode)
+      if (localCurrency) onSelectCurrency(localCurrency)
+      void runSearch(initialSearch)
+      onRestoreComplete?.()
+    }, 0)
+    return () => clearTimeout(start)
   }, [initialSearch, onRestoreComplete, onSelectCurrency, runSearch])
 
   async function resolveLocation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    geocodeRequest.current?.abort()
     setLocationError(null)
     setLocationMatches([])
     const query = locationQuery.trim()
     if (!query) {
+      setIsGeocoding(false)
       setLocationError('Enter a place name, address, or postal code.')
       return
     }
 
+    activityRequest.current?.abort()
+    setIsSearching(false)
+    const request = new AbortController()
+    geocodeRequest.current = request
     setIsGeocoding(true)
     try {
-      const matches = demoMode
-        ? searchDemoLocations(query)
-        : await geocodeLocation(query)
-
-      if (matches.length === 0) {
-        setLocationError('Location not found. Your previous location has not changed.')
+      const matches = demoMode ? searchDemoLocations(query) : await geocodeLocation(query, request.signal)
+      if (request.signal.aborted) return
+      if (!matches.length) {
+        setLocationError(demoMode ? 'No Demo location matches. Choose a bundled location.' :
+          'Location not found. Your previous location has not changed.')
         return
       }
       if (matches.length > 1) {
@@ -281,19 +339,21 @@ export function ExplorePage({
         return
       }
       chooseLocation(matches[0])
-    } catch {
-      setLocationError('Location could not be found. Your previous location has not changed.')
+    } catch (error) {
+      if (!request.signal.aborted) setLocationError(error instanceof Error ? error.message : 'Location search failed. Please retry.')
     } finally {
-      setIsGeocoding(false)
+      if (!request.signal.aborted) setIsGeocoding(false)
     }
   }
 
   function chooseLocation(match: SearchLocation) {
-    setLocationMatches([])
-    setLocationError(null)
     const localCurrency = currencyForCountry(match.countryCode)
     if (localCurrency) onSelectCurrency(localCurrency)
-    void runSearch(undefined, match)
+    // Search the newly selected place even if a previous filter draft was invalid.
+    const current = latestFilters.current
+    const validFilters = isValidTimeRange(current.openFromTime, current.openUntilTime)
+      ? current : { ...current, openFromTime: '', openUntilTime: '' }
+    void runSearch(undefined, match, validFilters)
   }
 
   function updateRadiusDraft(value: string) {
@@ -314,7 +374,7 @@ export function ExplorePage({
     const converted = unit === 'miles'
       ? metersToMiles(radiusToMeters(filters.radius, filters.distanceUnit))
       : metersToKilometers(radiusToMeters(filters.radius, filters.distanceUnit))
-    const rounded = Number(converted.toFixed(3))
+    const rounded = Math.max(0.1, Number(converted.toFixed(9)))
     setFilters((current) => ({ ...current, distanceUnit: unit, radius: rounded }))
     setRadiusDraft(String(rounded))
     setRadiusError(null)
@@ -344,7 +404,7 @@ export function ExplorePage({
       activitySearchText: filters.activitySearchText.trim() || undefined,
       radius: filters.radius,
       distanceUnit: filters.distanceUnit,
-      categoryIds: [],
+      categoryIds: filters.categoryIds ?? [],
       minimumRating: filters.minimumRating ?? undefined,
       maximumPriceLevel: filters.maximumPriceLevel ?? undefined,
       maximumExactPriceUsdPerPerson: filters.maximumExactPriceUsdPerPerson ?? undefined,
@@ -461,8 +521,8 @@ export function ExplorePage({
                   placeholder="City, address, or postal code"
                   value={locationQuery}
                 />
-                <button className="primary-button" disabled={isGeocoding} type="submit">
-                  {isGeocoding ? 'Finding…' : 'Find'}
+                <button className="primary-button" type="submit">
+                  Find
                 </button>
               </div>
               {demoMode && (
@@ -472,6 +532,7 @@ export function ExplorePage({
               )}
             </form>
 
+            {isGeocoding && <p role="status">Finding location…</p>}
             {locationError && <p className="inline-error" role="alert">{locationError}</p>}
             {locationMatches.length > 0 && (
               <div className="location-matches" role="group" aria-label="Choose a matching location">
@@ -592,16 +653,19 @@ export function ExplorePage({
             {filteredPlaces.length > 0 && (
               <p className="field-note">Numbered pins match the activity results below.</p>
             )}
-            {searchError && <p className="inline-error" role="alert">{searchError}</p>}
-            {searchError && location && (
-              <button className="secondary-button" disabled={isSearching}
+            {searchError && <p className="inline-error" role="alert">{searchError}
+              {dataset && ' Showing results from the last successful search for this location.'}</p>}
+            {(searchError || Boolean(dataset?.failedQueryCount)) && location && (
+              <button className="secondary-button"
                 onClick={() => void runSearch(undefined, location, filters)} type="button">
                 Retry activity search
               </button>
             )}
             {coveragePartial && (
               <p className="partial-coverage" role="status">
-                Some areas could not be searched or a provider result limit was reached. Results show partial coverage.
+                {dataset?.failedQueryCount
+                  ? 'The provider could not complete the full search. Showing partial live results.'
+                  : 'Some areas could not be searched or a provider result limit was reached. Results show partial coverage.'}
               </p>
             )}
             {isSearching && <p className="inline-status" role="status">Loading activities…</p>}
@@ -612,7 +676,7 @@ export function ExplorePage({
             )}
             {location && places.length === 0 && !isSearching && !searchError && (
               <div className="empty-panel">
-                {hasSearched ? (
+                {dataset ? (
                   <>
                     <p>No activities found within {filters.radius} {filters.distanceUnit}.</p>
                     <p>Active filters: {filterSummary(filters)}</p>
@@ -622,9 +686,9 @@ export function ExplorePage({
                 )}
               </div>
             )}
-            {places.length > 0 && filteredPlaces.length === 0 && (
+            {places.length > 0 && filteredPlaces.length === 0 && !isSearching && !searchError && (
               <div className="empty-panel">
-                <p>No activities found within {filters.radius} {filters.distanceUnit}.</p>
+                <p>No activities match the filters within {filters.radius} {filters.distanceUnit}.</p>
                 <p>Try changing the activity search or other filters.</p>
               </div>
             )}
@@ -736,9 +800,12 @@ export function ExplorePage({
                       className="radius-preset"
                       key={miles}
                       onClick={() => {
-                        setFilters((current) => ({ ...current, radius: value }))
+                        const next = { ...filters, radius: value }
+                        setFilters(next)
                         setRadiusDraft(String(value))
                         setRadiusError(null)
+                        if (location && !demoMode && radiusToMeters(value, filters.distanceUnit) >
+                          (dataset?.requestRadius ?? 0)) void runSearch(undefined, location, next)
                       }}
                       type="button"
                     >
@@ -939,6 +1006,17 @@ export function ExplorePage({
               )}
             </fieldset>
 
+            <label htmlFor="activity-category">Activity category</label>
+            <select id="activity-category" value={filters.categoryIds?.[0] ?? ''} onChange={(event) => {
+              const category = event.target.value
+              setFilters((current) => ({ ...current, categoryIds: category ? [category] : [] }))
+            }}>
+              <option value="">All categories</option>
+              {filters.categoryIds?.filter((id) => !categories.some(([category]) => category === id)).map((id) =>
+                <option key={id} value={id}>{id.replaceAll('_', ' ')}</option>)}
+              {categories.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </select>
+
             <label htmlFor="sort-results">Sort by</label>
             <select
               id="sort-results"
@@ -959,6 +1037,7 @@ export function ExplorePage({
                 setFilters(defaultFilters)
                 setRadiusDraft(String(defaultFilters.radius))
                 setRadiusError(null)
+                if (location) void runSearch(undefined, location, defaultFilters)
               }}
               type="button"
             >
@@ -967,7 +1046,6 @@ export function ExplorePage({
             <button
               className="primary-button"
               disabled={
-                isSearching ||
                 !location ||
                 Boolean(radiusError) ||
                 Boolean(openingTimeError)
@@ -975,7 +1053,7 @@ export function ExplorePage({
               onClick={() => void runSearch()}
               type="button"
             >
-              {isSearching ? 'Searching nearby…' : 'Search activities'}
+              Search activities
             </button>
           </aside>
         )}
@@ -1036,6 +1114,7 @@ export function ExplorePage({
 
 function filtersFromSavedSearch(search: SavedSearch): SearchFilters {
   return {
+    categoryIds: search.categoryIds.filter((id) => id !== 'other'),
     radius: search.radius,
     distanceUnit: search.distanceUnit,
     activitySearchText: search.activitySearchText ??

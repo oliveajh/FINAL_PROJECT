@@ -46,6 +46,7 @@ export async function loadWeatherForecast(
   coordinates: Coordinates,
   startDate: string,
   endDate: string,
+  signal?: AbortSignal,
 ): Promise<WeatherLoadResult> {
   const key = `${coordinates.latitude.toFixed(5)},${coordinates.longitude.toFixed(5)}:${startDate}:${endDate}:us`
   const cached = readCache()
@@ -70,13 +71,17 @@ export async function loadWeatherForecast(
   })
   let forecast: WeatherForecast
   try {
-    const response = await fetch(`https://api.open-meteo.com/v1/forecast?${parameters}`)
+    const timeout = AbortSignal.timeout(15_000)
+    const response = await fetch(`https://api.open-meteo.com/v1/forecast?${parameters}`, {
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    })
     if (!response.ok) throw new Error('The weather service could not load a forecast.')
     const data: unknown = await response.json()
     if (!isOpenMeteoResponse(data)) throw new Error('The weather service returned an unexpected forecast.')
     forecast = toWeatherForecast(data)
     if (!forecast.daily.length) throw new Error('The weather service returned no dates.')
   } catch (error) {
+    if (signal?.aborted) throw error
     if (match) return { forecast: match.forecast, freshness: 'stale', cacheMessage: cached.message }
     throw error
   }

@@ -57,3 +57,22 @@ base URL. The browser sends requests to these endpoints:
 Keep supplier and exchange-rate credentials on the server. Demo uses bundled sample
 quotes and exchange rates. Without a live adapter, live plans support USD budgets,
 manual cost estimates, and unknown-cost reporting.
+
+### Explore browser regression checks
+
+Build and serve the production bundle with `npm run build` and
+`npm run preview -- --host 127.0.0.1 --port 4191`.
+
+- Chromium: start an isolated browser profile with remote debugging on port
+  `9227`, then run `node tests/explore.browser.mjs`.
+- Safari: enable **Allow Remote Automation**, start `safaridriver -p 9544`,
+  then run `NEAR_ME_WEBDRIVER=http://127.0.0.1:9544 node tests/explore.browser.mjs`.
+- Set `NEAR_ME_TEST_URL` to test a different preview or deployed URL.
+  Append `--live` to report real-provider city-search outcomes. The default
+  suite intercepts search provider calls in the browser for repeatable failure,
+  recovery, timeout, and stale-response checks.
+
+Explore logs request outcomes, durations, and HTTP statuses at debug level with
+the `[near-me search]` label. If the provider cannot complete the full nearby
+query, Explore can show clearly labeled partial live results from a smaller
+area. Search errors and partial results can be retried from Explore.

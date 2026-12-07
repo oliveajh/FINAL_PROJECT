@@ -6,6 +6,7 @@ export interface SearchFilters {
   radius: number
   distanceUnit: DistanceUnit
   activitySearchText: string
+  categoryIds?: string[]
   minimumRating: number | null
   maximumPriceLevel: 0 | 1 | 2 | 3 | 4 | null
   maximumExactPriceUsdPerPerson: number | null
@@ -90,6 +91,7 @@ export function filterAndSortPlaces(
       distanceMeters: haversineMeters(center, place.coordinates),
     }))
     .filter((place) => place.distanceMeters <= radiusMeters)
+    .filter((place) => !filters.categoryIds?.length || filters.categoryIds.includes(place.categoryId))
     .filter((place) => matchesActivitySearch(place, filters.activitySearchText))
     .filter((place) => {
       if (filters.minimumRating === null) {
