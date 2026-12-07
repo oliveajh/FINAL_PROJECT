@@ -4,13 +4,13 @@ Near Me is a local-first trip-planning web app for discovering nearby activities
 
 ## Explore and Saved build
 
-Explore uses OpenStreetMap data for location lookup and nearby place search, with no API key or sign-in required. The map scrolls with the page; activity search lives in Filter and Sort, and results appear below the map. Open-Meteo provides forecasts. Public geocoding, place-search, routing, and map-tile services require an internet connection and may throttle requests or be temporarily unavailable. The map displays OpenStreetMap attribution.
+Explore uses Photon for location lookup, Geoapify for the live pilot when its origin-restricted browser key is configured, and Overpass as the manual fallback. Live searches are limited to a 50-kilometer radius. Geoapify samples the area using a center query and, when capped, up to four directional queries; provider result limits and failed subqueries are disclosed. Results are not a complete list of nearby activities. The map scrolls with the page; category and local name/type filters, sorting, and activity details work on the fetched dataset. Open-Meteo provides forecasts. Public geocoding, place-search, routing, weather, currency-rate, and map-tile services require an internet connection and may throttle requests or be temporarily unavailable. The map displays OpenStreetMap attribution.
 
-Google Maps and Places are no longer used. Google Calendar remains an optional separate integration. No authorized activity-price provider is configured, so live results do not show fabricated supplier offers. The application always starts in live search mode.
+Google Maps and Places are not used. Live Google Calendar synchronization and reconciliation, live supplier ticket pricing, and live walking, bicycling, and transit routing are outside this submission. The Trip page retains its built-in itinerary, budget and live driving routes, and exports one-time `.ics` calendar files. Other travel modes remain available in Demo. Live ratings and venue price levels are not supplied by the current discovery sources; rating and price controls appear only when the current data includes those fields. Descriptions, opening hours, websites and Wikidata enrichment are optional and appear only when supplied. Currency conversion and user-entered expense estimates remain available.
 
 User searches, saved activities, and lists are stored in the browser's `localStorage`; they are not synchronized between devices. Demo workspace changes are temporary and separate from user data.
 
-App data uses versioned local storage with validated migrations. Use **Backup and restore** near the top of the app to download a JSON backup, preview and confirm an import, or reset saved app data. Backups exclude credential-named fields; Google Calendar access tokens are not stored in app data. If saved data cannot be loaded or migrated, the recovery panel opens automatically and preserves the original data until reset or successful restore.
+App data uses versioned local storage with validated migrations. Use **Backup and restore** near the top of the app to download a JSON backup, preview and confirm an import, or reset saved app data. Backups exclude credential-named fields. If saved data cannot be loaded or migrated, the recovery panel opens automatically and preserves the original data until reset or successful restore.
 
 ## Development
 
@@ -24,12 +24,13 @@ npm run dev
 ## Validation
 
 ```sh
+node --test tests/*.test.mjs
 npm run typecheck
 npm run lint
 npm run build
 ```
 
-See [spec.md](./spec.md) for product requirements and the staged implementation plan.
+The tested browser for this submission is Chromium. Other browser compatibility has not been verified. See [spec.md](./spec.md) for product requirements and the staged implementation plan.
 
 ## Plan and pricing
 
@@ -42,21 +43,13 @@ Demo changes to Explore and Saved still last only for the current session.
 
 Run the planning and remediation tests with `node --test tests/*.test.mjs`.
 
-Live supplier quotes and display exchange rates can be connected through an approved
-server-side pricing adapter. Set `VITE_PRICING_API_URL` in `.env.local` to its public
-base URL. The browser sends requests to these endpoints:
+The public ExchangeRate-API feed supplies display-currency conversion. Live supplier
+ticket pricing is out of scope. The optional pricing adapter is retained for future
+work; it is not part of this submission. Manual cost estimates and Demo sample quotes
+remain available.
 
-- `GET /rates?base=USD` returns a source name, timestamp, supported currency codes
-  in `currencies`, and units per USD indexed by code in `rates`.
-- `GET /offers` accepts `placeId`, `date`, and JSON objects in `travelers` and
-  `ages`. Age-sensitive ticket groups can send an age array in years for each
-  ticket type. The endpoint returns authorized offers in the app's `ProviderOffer`
-  format.
-  The adapter should only mark applicability confirmed for the requested date and party.
-
-Keep supplier and exchange-rate credentials on the server. Demo uses bundled sample
-quotes and exchange rates. Without a live adapter, live plans support USD budgets,
-manual cost estimates, and unknown-cost reporting.
+Live routes use OSRM for driving only. Walking, bicycling, and transit estimates are
+available only in Demo. Currency-rate access requires no application credential.
 
 ### Explore browser regression checks
 
@@ -65,8 +58,6 @@ Build and serve the production bundle with `npm run build` and
 
 - Chromium: start an isolated browser profile with remote debugging on port
   `9227`, then run `node tests/explore.browser.mjs`.
-- Safari: enable **Allow Remote Automation**, start `safaridriver -p 9544`,
-  then run `NEAR_ME_WEBDRIVER=http://127.0.0.1:9544 node tests/explore.browser.mjs`.
 - Set `NEAR_ME_TEST_URL` to test a different preview or deployed URL.
   Append `--live` to report real-provider city-search outcomes. The default
   suite intercepts search provider calls in the browser for repeatable failure,
@@ -81,8 +72,9 @@ area. Search errors and partial results can be retried from Explore.
 
 Geoapify is the default when a browser key is configured. Explore displays the
 active provider. **Use Overpass fallback** reruns the current location search
-with Overpass. With no key configured, Explore starts on Overpass. Demo uses
-bundled data independently of both providers.
+with Overpass. With no key configured, Explore starts on Overpass. Both live
+providers enforce the 50-kilometer radius limit. Demo uses bundled data independently
+of both providers.
 
 For local use, add `VITE_GEOAPIFY_API_KEY` to the ignored `.env.local` and restart
 Vite. Use a separate Free-plan key restricted to your exact local origin, such
@@ -107,8 +99,9 @@ For GitHub Pages:
    fallback**. If the secret is missing, the workflow warns and builds with
    Overpass.
 
-See [Submission scope audit](SUBMISSION_SCOPE_AUDIT.md) for proposed scope
-revisions and open acceptance checks.
+The published app is at <https://oliveajh.github.io/FINAL_PROJECT/>. See
+[Submission scope audit](SUBMISSION_SCOPE_AUDIT.md) for the approved scope and
+[final validation report](FINAL_SUBMISSION_VALIDATION.md) for current evidence.
 
 - `node tests/places-pilot.mjs` runs the live Overpass benchmark with three city
   centers, four radii, a shared category crosswalk, and a cap of 40 records.

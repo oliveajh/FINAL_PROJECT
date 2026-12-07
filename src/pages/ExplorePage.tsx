@@ -17,7 +17,6 @@ import {
   metersToKilometers,
   metersToMiles,
   radiusToMeters,
-  withinRadius,
   type ExploreResult,
   type SearchFilters,
 } from '../domain/explore'
@@ -72,7 +71,9 @@ function placeCacheKey(center: string, geoapify: boolean, query: string) {
 }
 
 function validSearchRadius(radius: number, unit: DistanceUnit, demo: boolean) {
-  return isValidRadius(radius, unit) && (demo || withinRadius(radiusToMeters(radius, unit), maximumOverpassRadius))
+  if (!demo) return isValidRadius(radius, unit)
+  const maximum = unit === 'miles' ? 3000 : 4828.032
+  return Number.isFinite(radius) && radius >= 0.1 && radius <= maximum
 }
 
 function radiusLimitMessage(unit: DistanceUnit, demo: boolean) {

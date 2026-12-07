@@ -2,6 +2,8 @@ import { quoteDateApplies, quoteUsd, ticketKey } from './quotes.ts'
 import type { DistanceUnit, Coordinates, SavedSearch } from './models'
 import type { PlaceSearchResult } from '../services/contracts'
 
+export const maximumLiveRadiusMeters = 50_000
+
 export interface SearchFilters {
   radius: number
   distanceUnit: DistanceUnit
@@ -43,8 +45,8 @@ export function radiusToMeters(radius: number, unit: DistanceUnit): number {
 }
 
 export function isValidRadius(radius: number, unit: DistanceUnit): boolean {
-  const maximum = unit === 'miles' ? 3000 : 4828.032
-  return Number.isFinite(radius) && radius >= 0.1 && radius <= maximum
+  return Number.isFinite(radius) && radius >= 0.1 &&
+    radiusToMeters(radius, unit) <= maximumLiveRadiusMeters
 }
 
 export function withinRadius(distanceMeters: number, radiusMeters: number): boolean {

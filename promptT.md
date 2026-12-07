@@ -115,4 +115,8 @@
 - Asked: Pull the latest repository changes.
 - Changed: Pulled the latest `origin/main` updates and reviewed the current project specification; added this prompt log entry.
 - Worked: The pull fast-forwarded `main` to `c023f22`. The working tree was clean before this log update.
+
+- Asked: Revise the final specification to the approved scope, review all 161 validation checks, fix confirmed bugs, run submission validation, and deploy and verify GitHub Pages.
+- Changed: Enforced the 50-kilometer maximum for live searches in shared validation and both providers; clarified out-of-scope Calendar, supplier-pricing, unsupported live-routing, and unsupported ratings/pricing behavior; updated the specification, README, scope audit, outstanding checks, and final validation report; and fixed phone layout issues.
+- Worked: All 59 automated tests, TypeScript, lint, production build, and whitespace checks passed. The revised 142 in-scope checks account for 132 PASS, 0 FAIL, 2 BLOCKED, and 8 NOT TESTED; 19 checks are archived. The production preview showed no horizontal overflow on Explore, Saved, Plan, and Trip at 320-pixel, 375-pixel, and 768-pixel viewport widths. Push and published-site verification remain pending.
 *** End of File

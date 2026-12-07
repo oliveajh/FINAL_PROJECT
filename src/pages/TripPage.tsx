@@ -6,7 +6,6 @@ import type { ExploreResult } from '../domain/explore'
 import { activityInstants, clockLabel, dateLabel, shiftDate, totals } from '../domain/planning'
 import { createIcs } from '../domain/calendar'
 import { calculateItineraryRoutes, DemoRouteProvider, OpenStreetMapRouteProvider, orderedActivities, routeStops } from '../services/routing'
-import { GoogleCalendarProvider } from '../services/google-calendar'
 import type { RouteResult } from '../domain/models'
 
 export type TripState = Pick<
@@ -237,128 +236,8 @@ export function TripPage({ state, demo, onChange, onViewPlan }: Props) {
       : `Downloaded .ics for ${plan.scheduledActivities.length} activities. This is a one-time import, not calendar synchronization.`)
   }
 
-  function keepRemovedEvent(activityId: string) {
-    onChange({
-      plans: state.plans.map((item) => item.id === plan.id
-        ? {
-          ...item,
-          calendarEvents: {
-            ...item.calendarEvents,
-            [activityId]: { ...item.calendarEvents[activityId], syncStatus: 'kept-outside-plan' },
-          },
-        }
-        : item),
-    })
-    setCalendarMessage('The external event was kept outside the plan.')
-  }
-
-  async function deleteRemovedEvent(activityId: string) {
-    const mapping = plan.calendarEvents[activityId]
-    if (!mapping) return
-    if (demo) {
-      setCalendarMessage('Demo: deletion was not performed against a real Google Calendar.')
-      return
-    }
-    const clientId = import.meta.env.VITE_GOOGLE_CALENDAR_CLIENT_ID?.trim()
-    if (!clientId) {
-      setCalendarMessage('Google Calendar authorization is not configured; the mapping was retained.')
-      return
-    }
-    try {
-      await new GoogleCalendarProvider(clientId).deleteEvent!(mapping.eventId)
-      onChange({
-        plans: state.plans.map((item) => {
-          if (item.id !== plan.id) return item
-          const calendarEvents = { ...item.calendarEvents }
-          delete calendarEvents[activityId]
-          return { ...item, calendarEvents }
-        }),
-      })
-      setCalendarMessage('The external event was deleted and its mapping was removed.')
-    } catch (error) {
-      onChange({
-        plans: state.plans.map((item) => item.id === plan.id
-          ? {
-            ...item,
-            calendarEvents: {
-              ...item.calendarEvents,
-              [activityId]: { ...mapping, syncStatus: 'deletion-failed' },
-            },
-          }
-          : item),
-      })
-      setCalendarMessage(error instanceof Error ? error.message : 'Deletion failed; the mapping was retained.')
-    }
-  }
-
-  function keepDeletedPlanEvent(tombstoneId: string) {
-    onChange({
-      calendarTombstones: state.calendarTombstones.filter((item) => item.id !== tombstoneId),
-    })
-    setCalendarMessage('The event was kept in Google Calendar and detached from the deleted plan.')
-  }
-
-  async function deleteDeletedPlanEvent(tombstoneId: string) {
-    const tombstone = state.calendarTombstones.find((item) => item.id === tombstoneId)
-    if (!tombstone) return
-    if (demo) {
-      setCalendarMessage('Demo: deletion was not performed against a real Google Calendar.')
-      return
-    }
-    const clientId = import.meta.env.VITE_GOOGLE_CALENDAR_CLIENT_ID?.trim()
-    if (!clientId) {
-      setCalendarMessage('Google Calendar authorization is not configured; the event decision was retained.')
-      return
-    }
-    try {
-      await new GoogleCalendarProvider(clientId).deleteEvent(tombstone.eventId)
-      onChange({
-        calendarTombstones: state.calendarTombstones.filter((item) => item.id !== tombstoneId),
-      })
-      setCalendarMessage('The external event was deleted and its reconciliation record was removed.')
-    } catch (error) {
-      onChange({
-        calendarTombstones: state.calendarTombstones.map((item) => item.id === tombstoneId
-          ? { ...item, syncStatus: 'deletion-failed' }
-          : item),
-      })
-      setCalendarMessage(error instanceof Error ? error.message : 'Deletion failed; the event decision was retained.')
-    }
-  }
-
-  async function saveCalendar() {
-    if (demo) {
-      setCalendarMessage(`Demo: No real Google Calendar event was created for ${plan.name}.`)
-      return
-    }
-    const clientId = import.meta.env.VITE_GOOGLE_CALENDAR_CLIENT_ID?.trim()
-    if (!clientId) {
-      setCalendarMessage('Live Google Calendar authorization is not configured. Download the .ics file instead.')
-      return
-    }
-    setCalendarMessage('Opening Google Calendar authorization…')
-    try {
-      const result = await new GoogleCalendarProvider(clientId).syncPlan(plan)
-      onChange({
-        plans: state.plans.map((item) => item.id === plan.id
-          ? {
-            ...item,
-            calendarEvents: {
-              ...item.calendarEvents,
-              ...Object.fromEntries(Object.entries(result.eventIds).map(([activityId, eventId]) => [
-                activityId,
-                { eventId, syncStatus: 'current' as const },
-              ])),
-            },
-          }
-          : item),
-      })
-      setCalendarMessage(`Saved ${plan.name}: ${result.createdEventCount} created, ${result.updatedEventCount} updated.`)
-    } catch (error) {
-      setCalendarMessage(error instanceof Error
-        ? `${error.message} Your plan is unchanged; download the .ics file instead.`
-        : 'Google Calendar could not be reached. Your plan is unchanged.')
-    }
+  function simulateCalendarSave() {
+    setCalendarMessage(`Demo: No real Google Calendar event was created for ${plan.name}.`)
   }
 
   return (
@@ -379,9 +258,9 @@ export function TripPage({ state, demo, onChange, onViewPlan }: Props) {
           <select value={plan.tripPreferences.travelMode} onChange={(event) =>
             updatePlanTripPreferences({ travelMode: event.target.value as TravelMode })}>
             <option value="driving">Driving</option>
-            <option value="walking">Walking</option>
-            <option value="bicycling">Bicycling</option>
-            <option value="transit">Transit</option>
+            <option disabled={!demo} value="walking">Walking{demo ? '' : ' (Demo only)'}</option>
+            <option disabled={!demo} value="bicycling">Bicycling{demo ? '' : ' (Demo only)'}</option>
+            <option disabled={!demo} value="transit">Transit{demo ? '' : ' (Demo only)'}</option>
           </select>
         </label>
         <label className="trip-return">
@@ -392,6 +271,7 @@ export function TripPage({ state, demo, onChange, onViewPlan }: Props) {
           Return to starting location
         </label>
       </div>
+      {!demo && <p className="field-note">Live routing supports driving only. Walking, bicycling, and transit are available in Demo.</p>}
 
       <fieldset className="trip-day-controls">
         <legend>Days to display</legend>
@@ -496,30 +376,13 @@ export function TripPage({ state, demo, onChange, onViewPlan }: Props) {
       )}
 
       <div className="trip-calendar-actions">
-        <button type="button" onClick={saveCalendar}>Save selected plan to Google Calendar</button>
+        {demo
+          ? <button type="button" onClick={simulateCalendarSave}>Simulate Google Calendar save (Demo)</button>
+          : <p className="field-note">Live Google Calendar authorization, synchronization, and event management are out of scope. Use .ics for a one-time calendar import.</p>}
         <button type="button" onClick={downloadIcs}>Download .ics file</button>
         {calendarMessage && <p role="status">{calendarMessage}</p>}
-        {!demo && state.calendarTombstones.map((tombstone) => (
-          <div className="trip-calendar-decision" key={tombstone.id}>
-            <strong>Calendar event needs a decision</strong>
-            <span>{tombstone.activityName} from deleted plan {tombstone.planName}.</span>
-            <button type="button" onClick={() => keepDeletedPlanEvent(tombstone.id)}>Keep in Google Calendar</button>
-            <button type="button" onClick={() => void deleteDeletedPlanEvent(tombstone.id)}>
-              {tombstone.syncStatus === 'deletion-failed' ? 'Retry deletion' : 'Confirm delete'}
-            </button>
-          </div>
-        ))}
-        {Object.entries(plan.calendarEvents).filter(([, mapping]) =>
-          mapping.syncStatus === 'decision-required' ||
-          mapping.syncStatus === 'deletion-failed')
-          .map(([activityId, mapping]) => (
-            <div className="trip-calendar-decision" key={activityId}>
-              <strong>Calendar event needs a decision</strong>
-              <span>{mapping.syncStatus === 'deletion-failed' ? 'Deletion failed; retry or keep it outside the plan.' : 'This activity is no longer scheduled.'}</span>
-              <button type="button" onClick={() => keepRemovedEvent(activityId)}>Keep in Google Calendar</button>
-              <button type="button" onClick={() => void deleteRemovedEvent(activityId)}>Confirm delete</button>
-            </div>
-          ))}
+        {!demo && (state.calendarTombstones.length > 0 || Object.keys(plan.calendarEvents).length > 0) &&
+          <p className="field-note">Previously saved external calendar references are preserved but not synchronized or reconciled in this release.</p>}
       </div>
     </section>
   )

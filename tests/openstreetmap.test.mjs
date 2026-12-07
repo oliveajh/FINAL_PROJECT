@@ -37,6 +37,22 @@ test('Overpass returns nearby named places and uses the regional no-key endpoint
   } finally { globalThis.fetch = originalFetch }
 })
 
+test('Overpass rejects live searches above 50 kilometers before requesting the provider', async () => {
+  const originalFetch = globalThis.fetch
+  let requests = 0
+  globalThis.fetch = async () => {
+    requests += 1
+    return Response.json({ elements: [] })
+  }
+  try {
+    await assert.rejects(searchOpenStreetMap({
+      center: { latitude: 52, longitude: 21 },
+      radiusMeters: 50_001,
+    }), /valid location and search radius/)
+    assert.equal(requests, 0)
+  } finally { globalThis.fetch = originalFetch }
+})
+
 test('place search returns provider descriptions with each result', async () => {
   const originalFetch = globalThis.fetch
   globalThis.fetch = async () => Response.json({ elements: [

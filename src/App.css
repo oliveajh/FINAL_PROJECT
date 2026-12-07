@@ -1703,7 +1703,7 @@ button:disabled {
 }
 
 .app-shell.layout-mode-phone .demo-toggle {
-  min-height: 2.3rem;
+  min-height: 44px;
   padding-inline: 0.45rem;
   font-size: 0.65rem;
   white-space: nowrap;
@@ -2211,10 +2211,23 @@ button:disabled {
 }
 
 @media (max-width: 640px) {
+  .app-shell .site-header button,
+  .app-shell .main-navigation button,
+  .app-shell .page-container button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .weather-week {
+    grid-template-columns: repeat(7, minmax(44px, 1fr));
+    overflow-x: auto;
+  }
+
   .plan-workspace { grid-template-columns: minmax(0, 1fr); }
   .plan-saved-desktop { display: none; }
   .plan-saved-trigger { display: block; justify-self: start; }
   .plan-days { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .currency-controls { justify-content: flex-start; }
+  .trip-workspace { grid-template-columns: minmax(0, 1fr); }
   .trip-calendar-decision { grid-template-columns: minmax(0, 1fr); }
 }

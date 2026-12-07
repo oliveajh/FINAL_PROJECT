@@ -1,10 +1,19 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { filterAndSortPlaces, haversineMeters, milesToMeters, radiusToMeters } from '../src/domain/explore.ts'
+import { filterAndSortPlaces, haversineMeters, isValidRadius, milesToMeters, radiusToMeters } from '../src/domain/explore.ts'
 import { geocodeLocation, searchOpenStreetMap } from '../src/services/openstreetmap.ts'
 import { requestJson } from '../src/services/request-json.ts'
 
 const center = { latitude: 40.7608, longitude: -111.891 }
+
+test('live radius validation accepts 50 km in either unit and rejects anything larger', () => {
+  const maximumMiles = 50_000 / 1609.344
+  assert.equal(isValidRadius(50, 'kilometers'), true)
+  assert.equal(isValidRadius(maximumMiles, 'miles'), true)
+  assert.equal(isValidRadius(50.001, 'kilometers'), false)
+  assert.equal(isValidRadius(maximumMiles + 0.001, 'miles'), false)
+  assert.equal(isValidRadius(0.099, 'kilometers'), false)
+})
 
 test('sorting, category filters, and unit changes derive results from the same dataset', () => {
   const places = [

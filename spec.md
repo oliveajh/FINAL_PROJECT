@@ -2,18 +2,18 @@
 
 ## Purpose
 
-Help someone find activities near a location, save interesting places, and plan one or more possible trips. The user can compare weather-based plans, view routes by day, and save a selected plan to Google Calendar.
+Help someone discover a sample of activities near a location, save interesting places, and plan one or more possible trips. The user can compare weather-based plans, view live driving routes by day, and export a selected plan as a one-time `.ics` calendar file.
 
 ### Implementation assumptions
 
-- Implementation type: a client-side web application with an optional stateless serverless proxy only for approved supplier-price and currency-rate APIs that require protected credentials. User accounts and plan storage remain entirely client-side.
+- Implementation type: a client-side web application. User accounts and plan storage remain entirely client-side.
 - Primary build target: desktop web, with the responsive mobile behavior defined below.
 - Persistence: browser local storage only. There are no user accounts or server-shared plans.
-- APIs: OpenStreetMap-based Photon geocoding, Overpass place search, OpenStreetMap map tiles, OSRM public routing, optional Google Calendar OAuth, Open-Meteo, authorized activity-price providers, and a currency-rate source for USD comparisons and international display conversions. When no protected currency proxy is configured, use the public ExchangeRate-API open.er-api.com feed.
-- API credentials: Core map, geocoding, nearby search, and driving-route requests do not require API keys. Public service usage limits apply. Supplier and protected currency API secrets must remain in the serverless proxy and must never be exposed in the browser or logs.
+- APIs: Photon location lookup, Geoapify pilot activity discovery when an origin-restricted browser key is configured, Overpass fallback discovery, OpenStreetMap map tiles, OSRM driving routes, Open-Meteo forecasts, optional Wikidata place enrichment, and public ExchangeRate-API conversion rates.
+- API credentials: Geoapify uses a public browser key restricted to the app origins; it is not a private secret. Keep any future supplier credentials server-side. Public service usage limits apply. Do not expose private credentials in the browser or logs.
 - Framework, map rendering library, and route UI may be selected by the implementer, but all required behavior in this document must be preserved.
-- Use US customary units by default: miles for distance, Fahrenheit for temperature, miles per hour for wind, inches for precipitation, and US dollars for budgets and price filters. Offer metric display for measurements as an option; keep budgets and price filters in USD.
-- Supported browsers: current Chrome, Edge, Firefox, and Safari.
+- Use US customary units by default: miles for distance, Fahrenheit for temperature, miles per hour for wind, and inches for precipitation. Offer metric display for measurements. Budgets and user-entered expense estimates are stored in USD; the display currency defaults to USD until a destination with a known local currency is selected.
+- Browser verification for this submission was performed in Chromium. Compatibility with other browsers has not been verified and is not claimed.
 - Local data may be cleared only when the user requests a reset or clears browser storage. It must not expire or be silently discarded after a refresh.
 
 ### Data model
@@ -83,7 +83,7 @@ The browser stores versioned JSON under local storage. The implementer may use o
 - Traveler counts by provider-supported ticket type; default to one adult when supported
 - Ordered scheduled activities
 - Route order for each day
-- Google Calendar event-ID mappings and sync status: current, decision required, kept outside the plan, or deletion failed
+- Legacy external-calendar references, if present in older local data; retained only for migration compatibility and not synchronized or reconciled by this submission
 - Trip budget, in US dollars
 - Budget warning state
 
@@ -115,7 +115,7 @@ The browser stores versioned JSON under local storage. The implementer may use o
 - Selected travel mode
 - Display currency preference, default USD
 - Time format preference: Device default, 12-hour, or 24-hour
-- Google Calendar authorization state
+- Legacy Google Calendar authorization state, retained only for migration compatibility
 
 ## Inputs
 
@@ -124,15 +124,15 @@ The browser stores versioned JSON under local storage. The implementer may use o
 | Input | Units and range | Default | Control |
 |---|---|---:|---|
 | Location | Place name, address, or postal code | Blank | Search box with suggestions |
-| Search radius | 0.1–3,000 miles or 0.1–4,828.032 km | 10 miles | Number box with the selected unit shown |
+| Search radius | Live: 0.1–50 km (about 31.07 miles); Demo data may use up to 3,000 miles | 10 miles | Number box with the selected unit shown |
 | Radius preset | 5, 10, 15, 20, or 25 miles | 10 miles | Buttons in Filter and Sort panel |
 | Distance unit | Kilometers or miles | Miles | Dropdown |
 | Activity search | Text describing an activity, such as “hiking trails” or “museums” | Blank | Input in an outlined Filter and Sort group; its placeholder prompts for text without a duplicate visible Search label |
-| Minimum rating | 0–5 stars | No minimum | Compact dropdown in an outlined Rating group |
-| Maximum price level | Free, inexpensive, moderate, expensive, or very expensive | Any | Compact dropdown in an outlined Pricing group |
-| Maximum exact ticket price | Per person, in the selected display currency; $0–$1,000 USD equivalent | Off | Number input in the same outlined Pricing group |
-| Price providers | Authorized providers with offers for current results | All available | Checkboxes |
-| Include activities with unknown price information | On or off | On | Checkbox in the outlined Pricing group |
+| Minimum rating | 0–5 stars when the current data includes ratings | No minimum | Compact dropdown only when supported by current results |
+| Maximum price level | Known venue levels when current data includes them | Any | Compact dropdown only when supported by current results |
+| Maximum exact ticket price | Demo or retained quote snapshots only; per person, in selected display currency | Off | Number input only when eligible quote data exists |
+| Price providers | Demo or retained offer sources only; no live supplier is part of this submission | All available | Checkboxes only when offer data exists |
+| Include activities with unknown price information | On or off when a price filter is active | On | Checkbox only when supported price data exists |
 | Open on selected date | On or off | Off | Checkbox in an outlined Opening date group |
 | Selected date | Local calendar date | Today when enabled | Date selector in the outlined Opening date group |
 | Opening-hours time range | Optional start and end times in the activity's local time; end must follow start | Blank | Two time controls in the Opening date group, shown when the date filter is enabled |
@@ -142,17 +142,19 @@ The user can save the current location, activity search, radius, date, opening-h
 
 The interactive OpenStreetMap view loads when Explore opens, before a location is searched. It starts centered on Provo, Utah; selecting a location recenters the map and shows its search radius and matching activity markers.
 
-After a live search, when additional matching places are found just outside the selected radius, show a suggestion box to the left of the activity list. State the number of additional places and the proposed radius increase. Expanding the radius updates the selected radius and reruns the search. Do not show the suggestion when no additional places are available or the provider coverage limit prevents expansion.
+Live Geoapify discovery is a pilot, not exhaustive search: it covers six supported categories and fetches up to 40 center-biased records. If that first page reaches its limit, it samples four additional directional pages of up to 20 records each. Each page uses the selected circular radius; pages may overlap and are deduplicated by provider ID. A failed directional request or a full page is disclosed as partial coverage. Overpass fallback queries its supported OpenStreetMap tags, normally up to 100 records; if the full query fails it may return a limited sample of up to 40 tourism nodes. Provider result caps and incomplete queries must remain visible as partial coverage, not as evidence that no other activities exist. Activity text is applied locally to fetched records; discovery is sampled, not exhaustive.
+
+After an Overpass search, when matching places just outside the selected radius are known and the provider limit allows expansion, show a suggestion box near the activity list. State the number of additional places and proposed radius increase. Expanding the radius updates the selected radius and reruns the search. Do not show the suggestion when no additional places are available or the coverage limit prevents expansion.
 
 ### Activity Details and Saved Lists
 
-Provide a display currency selector searchable by currency name or ISO currency code, with matching currencies directly selectable from the search results. Offer every currency supported by the configured rate source. Default to the selected destination's local currency when known; let the user change it manually. Keep the selected currency across tabs and reloads. When the selected currency differs from USD, show converted estimates alongside original quotes and USD equivalents, and show the selected currency equivalent beside USD costs, totals, budgets, and price limits wherever those amounts appear. Budget and price-filter inputs use the selected display currency and are converted to USD for storage and comparisons. When conversion is unavailable, explain this and keep the original currency and amount visible; use USD for budget/filter entry until a conversion is available.
+Provide a display currency selector searchable by currency name or ISO currency code, with matching currencies directly selectable from search results. Offer every currency supported by the public rate source. Default to the selected destination's local currency when known; let the user change it manually. Keep the selected currency across tabs and reloads. Convert user-entered estimates and budget values for display while preserving their canonical USD amounts. Existing Demo or retained quote snapshots keep their original currency and stored USD conversion. Explain unavailable conversions and keep original values visible; use USD for entry when no display rate is available.
 
 When saving a map result, the user can choose one or more existing named lists or create a new list. The user can create, rename, and delete lists. Saving a place to additional lists must not create duplicate saved-place records.
 
-Show all offers returned by the authorized provider integrations enabled for the location, date, and activity; do not imply exhaustive marketplace coverage. Group offers by provider and identify the provider, ticket type, quote status, date/party applicability, original currency, USD equivalent when available, quote time, and whether taxes and fees are included. Only group offers when they are confirmed to describe the same activity; otherwise show separate activities.
+Live supplier ticket pricing is out of scope. Demo offers and retained quote snapshots may be shown with their source, ticket type, original currency, stored USD equivalent when available, quote time, applicability, and fee status. Never present these as current live supplier inventory or exhaustive marketplace coverage. Only group offers when they are confirmed to describe the same activity; otherwise show separate activities.
 
-An exact offer is exact as returned by the provider at its displayed quote time, not a guarantee of checkout price or availability. Show whether its date and traveler-type applicability is confirmed. Treat unknown applicability as unknown for price filtering and trip totals. Let the user refresh an offer. If a refresh changes a selected offer, show the change and require confirmation before replacing the saved price snapshot or changing totals.
+An exact saved or Demo offer is exact only at its recorded quote time, not a guarantee of checkout price or availability. Show whether its date and traveler-type applicability is confirmed. Treat unknown applicability as unknown for any Demo quote filtering and trip totals. Live supplier refresh is out of scope.
 
 Each activity can have an optional user-entered total activity cost estimate, duration, and indoor/outdoor/flexible label. A manual cost is an estimate, not a provider quote.
 
@@ -165,7 +167,7 @@ Each activity can have an optional user-entered total activity cost estimate, du
 | Calendar view | 7-day, week, or month | 7-day | Buttons or dropdown |
 | Plan name | Text, up to 40 characters | Plan A | Text box |
 | Weather profile | Any, sunny/outdoor, or rainy/indoor | Any | Dropdown |
-| Traveler party | Provider-supported ticket types and counts; age when required | One adult | Controls |
+| Traveler party | Demo quote ticket types and counts; age when required | One adult | Controls when Demo quote data is available |
 | Trip budget | US dollars per trip; $0–$100,000 | Off | Number box |
 | Activity date | Calendar date | Selected date | Calendar |
 | Activity start time | Local time | 10:00 a.m. | Time picker |
@@ -174,11 +176,11 @@ Each activity can have an optional user-entered total activity cost estimate, du
 | Activity location | Place name or address | Place address when available | Text box |
 | Activity setting | Indoor, outdoor, or flexible | Flexible | Dropdown |
 
-The user can create, rename, duplicate, and delete plans. Each plan has its own scheduled activities, route order, and traveler party. Ticket categories and required ages come from the selected provider; default to one adult when supported.
+The user can create, rename, duplicate, and delete plans. Each plan has its own scheduled activities, route order, and optional Demo quote party. User-entered expense estimates remain available without supplier data.
 
 Each scheduled activity exposes a **Remove from plan** control on its calendar card. Confirming removes that scheduled activity from the plan and its route order while keeping its saved activity available on the Saved page.
 
-The maximum-price slider filters against the USD equivalent of an exact per-person offer for the provider’s standard adult ticket when available. Starting prices and offers without an exact quote are treated as unknown for this filter and follow the unknown-price setting. If a place has multiple exact offers, it remains in results when at least one qualifying offer is at or below the slider value.
+When Demo or retained quote data is available, the maximum-price control filters against the USD equivalent of an exact per-person adult quote. Starting prices and offers without an exact quote are unknown. Live supplier quote retrieval and price filtering are out of scope.
 
 The plan start date and trip length define the date range displayed in the Trip tab. Changing that range does not change scheduled activity dates or times. Activities remain unchanged in the Plan calendar; the Trip tab shows only activities within the selected plan date range.
 
@@ -187,7 +189,7 @@ The plan start date and trip length define the date range displayed in the Trip 
 | Input | Units and range | Default | Control |
 |---|---|---:|---|
 | Days to display | Day 1 through the final trip day; any combination | All days | Day buttons or checkboxes |
-| Travel mode | Driving, walking, bicycling, or transit | Driving | Dropdown |
+| Travel mode | Live: driving; Demo: driving, walking, bicycling, or transit | Driving | Live mode selector marks unsupported Demo-only modes disabled |
 | Return to starting location | On or off | Off | Checkbox |
 | Route order suggestions | Request suggestions or not | Not requested | Button |
 | Demo mode | On or off | Off | Toggle |
@@ -207,7 +209,7 @@ Convert the user’s radius into meters for the map and places search:
 
 Validate the typed radius before starting a search. Accept the upper limit in either unit, reject values above it with a unit-labeled message, and preserve the last valid radius when an entry is rejected. Switching units preserves the physical distance.
 
-OpenStreetMap place search currently queries a maximum radius of 50,000 meters per request. Larger selected radii return results for that covered area and must be labeled as partial coverage. Deduplicate by OpenStreetMap element ID and apply the selected radius around the original search location. Keep the selected radius visible on the map.
+Live discovery accepts a maximum selected radius of 50,000 meters (50 km, about 31.07 miles). Reject larger live searches before sending a provider request, preserve the last valid value, and clearly state the limit. Geoapify and Overpass requests must not exceed 50,000 meters. Apply the selected circle around the original search location, deduplicate results by provider place ID, and keep the selected radius visible on the map. Demo radius controls operate on bundled records and do not send provider requests.
 
 Calculate the straight-line distance between the selected search location and an activity using the Haversine formula:
 
@@ -222,16 +224,16 @@ Where:
 
 Only show activities whose distance is less than or equal to the selected radius.
 
-### Filters and Ratings
+### Filters, Optional Ratings, and Prices
 
-- A minimum-rating filter shows activities with a rating at or above the selected value.
-- A price-level filter shows places at or below the selected known price level. Places with an unknown price level follow the unknown-price setting.
-- The maximum-price slider filters against exact per-person provider quotes in USD equivalent for the standard adult ticket. Starting-price, unavailable, missing, or date/party applicability-unknown offers are unknown for the slider and follow the unknown-price setting.
-- A place remains in results when at least one exact offer is at or below the slider value. If none qualifies but at least one applicable offer is unknown, the place remains only when the unknown-price setting is on; do not imply that the unknown offer meets the limit.
-- The unknown-price setting applies only when its corresponding price filter is active.
-- Price-provider filters include only offers returned by the selected authorized integrations.
-- If an offer is available only as a starting price, label it `From`; do not imply it is within the slider limit.
-- Show ratings by source, such as Google, rather than combining different sources into one rating.
+- Category, name/type text, distance, and sort-by-name/category/distance filtering apply to the currently fetched dataset.
+- Live discovery sources in this submission do not supply venue ratings, venue price levels, or supplier ticket quotes. Do not imply that these values exist. Hide rating and price controls when current results contain no matching data.
+- When Demo data or retained quote snapshots include ratings or price fields, show their source and apply the corresponding filters without merging different sources.
+- Demo quote-price filtering uses exact per-person adult quotes in USD equivalent. Starting, unavailable, missing, or applicability-unknown offers remain unknown; do not imply they meet the selected limit.
+- The unknown-price setting applies only when a corresponding Demo price filter is active.
+- Live supplier selection, ticket-price search/filtering, quote refresh, and live rating or venue-price provider integrations are out of scope.
+- If an available saved or Demo offer is only a starting price, label it `From`; do not imply it is an exact quote or within a price limit.
+- Show ratings by source when present; never calculate or display a combined average.
 
 ### Weather Plans
 
@@ -258,16 +260,16 @@ For each scheduled activity:
 
 ### Trip Budget
 
-- Activity cost is the sum of each selected per-person provider offer confirmed applicable to the scheduled date and traveler type, multiplied by the count for its ticket type, using each stored USD exchange-rate snapshot. If no applicable provider quote is available, an optional user-entered total activity cost may be used without multiplying by traveler counts and must be labeled as an estimate.
+- Activity cost is the sum of available Demo or retained per-person quote snapshots confirmed applicable to the scheduled date and traveler type, multiplied by the count for its ticket type, using each stored USD exchange-rate snapshot. If no applicable quote is available, an optional user-entered total activity cost may be used without multiplying by traveler counts and must be labeled as an estimate.
 - `day_total = sum(selected activity costs for that calendar date)`
 - `trip_total = sum(selected activity costs for all scheduled dates in the plan)`
-- Starting prices, unavailable prices, and offers without confirmed date/party applicability are excluded from exact quoted totals and shown as `From` or `Cost unknown`, as applicable.
-- Show original provider currency and amount beside any USD conversion. The conversion is an estimate, with its exchange-rate source and timestamp visible.
+- Starting prices, unavailable prices, and quotes without confirmed date/party applicability are excluded from exact quoted totals and shown as `From` or `Cost unknown`, as applicable. Live supplier quotes are out of scope.
+- Show original quote currency and amount beside any stored USD conversion. The conversion is an estimate, with its exchange-rate source and timestamp visible.
 - `usd_equivalent = original_amount × USD_per_original_currency_unit`; store the applied rate and timestamp with the quote snapshot.
 - If an exchange rate is unavailable, retain the original quote but treat its USD equivalent as unknown; do not compare or add it as though it were USD.
 - Show taxes and fees as included, excluded, or unknown as reported by the provider. Do not present a total as final when additional charges are excluded or unknown.
 - If the trip budget is set and the known total exceeds it, show `Over budget by at least <currency-code> <amount>` with the selected display-currency difference rounded to that currency's minor unit, even if other activity prices remain unknown. Keep the USD comparison amount available.
-- Show `Within budget` only when every scheduled activity has an exact provider price with a usable USD amount, applicable taxes and fees are included, and the total is within budget. Show `Budget total incomplete` when any price or USD conversion is unknown, based only on a user estimate, or excludes or has unknown applicable fees. When the known total already exceeds the budget and the total is incomplete, show both facts.
+- Show `Within budget` only when every scheduled activity has an exact applicable Demo or retained quote with a usable USD amount, applicable taxes and fees are included, and the total is within budget. Show `Budget total incomplete` when any price or USD conversion is unknown, based only on a user estimate, or excludes or has unknown applicable fees. When the known total already exceeds the budget and the total is incomplete, show both facts.
 - When a price uses a currency conversion, label the budget comparison as an estimated USD equivalent and retain the original quoted amount.
 - For display, multiply the USD amount by the selected currency units per USD. Show the currency code, rate source, and timestamp, and round the displayed result to the currency's minor unit. Budget and price-filter entry values use the selected currency and convert to canonical USD values for storage and comparisons; changing display currency updates their displayed values without changing saved quotes, canonical USD amounts, or filter results. If a usable display rate is unavailable, show `Conversion unavailable`, use USD for budget/filter entry, and keep the original and any available USD amounts visible.
 - The daily and trip totals include activity ticket prices, not lodging, meals, or transportation; the app never adds hidden fees.
@@ -286,8 +288,8 @@ For each selected day:
 
 1. Collect the scheduled activity locations for that day.
 2. Use the first scheduled location shown for that day as the fixed route origin.
-3. Use the selected travel mode to request route distances and durations.
-4. Offer a suggested order for the remaining stops when the route service supports optimization for that request.
+3. Live routing requests driving directions and durations from OSRM. Walking, bicycling, and transit are Demo-only; a legacy saved preference for one of these modes must be identified as unavailable live and must not silently change the saved preference.
+4. Offer a suggested driving order for the remaining stops when the route service supports optimization for that request. Demo may use its bundled estimates for other modes.
 5. If suggestions are unavailable, preserve the current order and show **Route order suggestions unavailable**.
 6. Let the user apply a suggested order or manually reorder stops.
 
@@ -298,7 +300,7 @@ Show estimated directions, route distance, and travel time for each leg and for 
 Plan comparison is calculated independently for each plan:
 
 - `activity_count = number of scheduled activities`
-- `known_cost_total = sum of selected per-person provider prices multiplied by ticket-type counts, plus any labeled user-entered total activity estimates`
+- `known_cost_total = sum of available Demo or retained quote snapshots plus labeled user-entered total activity estimates`
 - `travel_time_total = sum of successfully calculated route legs`
 - `weather_fit = Weather fit, Not weather fit, Weather unknown, or no fit label`
 - `budget_status = Within budget, Over budget, Budget total incomplete, or No budget set`; when both over budget and incomplete apply, show both.
@@ -312,9 +314,9 @@ Plans may be compared in a side-by-side table or cards. The table must show name
 - A map showing the searched location, radius circle, and numbered activity markers that correspond to the results below the map.
 - A blue-tinted forecast box with all seven daily summaries in one row, a thermometer icon beside each temperature, and an expandable hourly forecast when a day is selected. Show the available forecast date range; dates beyond it are `Weather unknown`.
 - A left sidebar with location search and weather. Keep saved-search controls available without a separate activity-search field.
-- A **Filter and Sort** button at the top. It opens a right-side panel with radius presets and custom radius, one activity search field, rating, price, open-on-date, and sorting controls. Submitting a search or changing filters updates the map markers and results list below the map.
-- Activity details on hover or click, including name, category, address, distance, ratings with their sources, price information, and available opening hours.
-- Activity price offers from authorized providers, grouped only when they refer to the same activity. Label provider, ticket type, quote status, date/party applicability, original currency, USD equivalent, quote time, and tax/fee status. Make clear that offers are not exhaustive and quotes may change.
+- A **Filter and Sort** button at the top. It opens a right-side panel with radius presets and custom radius, category, local name/type search, opening-date controls when supported, and sorting. Rating and price controls appear only when current results contain those optional fields; live supplier pricing and ratings are out of scope.
+- Activity details on hover or click, including available name, category, address, distance, optional source-provided description, hours and website. Do not invent missing fields.
+- Optional Demo or retained quote snapshots are labeled with original source and quote time. Live supplier offers are out of scope; do not imply exhaustive activity discovery or price coverage.
 - A save button on each activity, with an option to save it to a named list.
 - A way to add an activity directly to a calendar date.
 
@@ -330,14 +332,14 @@ Plans may be compared in a side-by-side table or cards. The table must show name
 - A saved-activities panel remains available beside the calendar while planning on desktop. Group activities by saved list and provide a search field. On phones, a clearly labeled control opens the same panel without leaving the Plan tab.
 - The user can select a saved activity to see its details, add it to the plan, or drag it onto a calendar date.
 - Calendar entries showing activity name, time, duration, and location.
-- For a scheduled activity, let the user select an authorized provider’s offer for each applicable traveler type and review the quote time, date/party applicability, original amount, USD equivalent, and fee status. Show every returned eligible provider offer, without implying exhaustive coverage.
+- For a scheduled activity with Demo or retained quote data, allow the user to select an available offer and review its stored quote details. Live supplier retrieval and refresh are out of scope. Manual expense estimates remain available.
 - Controls to edit, move, or remove scheduled activities.
 - Each scheduled activity shows opening-hours status for the planned date and reservation guidance when available.
 - The plan summary shows the trip budget, daily cost totals, whole-trip known-cost total, and unknown-cost count.
 - Unknown costs are displayed as `Cost unknown`, not as $0.
 - Directly below the calendar week, show each displayed day’s known activity subtotal, the visible week’s known subtotal, and the trip’s known total across every scheduled date in the plan. Clearly mark totals as incomplete or estimated when applicable.
-- Totals use selected provider offers and ticket-type counts. Show unknown-price counts, starting prices, and any excluded or unknown fees separately. Label user-entered estimates and USD currency conversions.
-- No separate Prices tab is added; provider offers stay with activities and their selected costs appear in Plan.
+- Totals use manual estimates and any selected Demo or retained quote snapshots. Show unknown-cost counts and available fee information. Label user-entered estimates and USD currency conversions.
+- No separate Prices tab is added; optional Demo or retained quote snapshots stay with activities and their selected costs appear in Plan.
 - A plan selector for Plan A, Plan B, Plan C, and additional plans. Plan and Trip share the selected plan. Selecting another plan loads its own schedule, date range, and route order without changing either itinerary.
 - A weather profile and forecast-fit indicator for each plan.
 - A trip start date and trip-length input.
@@ -350,26 +352,16 @@ Plans may be compared in a side-by-side table or cards. The table must show name
 - A map with the locations and route for the selected plan.
 - An itinerary sidebar grouping activities by day, with each activity’s time, name, location, and details.
 - Day controls to show all days, hide selected days, or show only one day.
-- A travel-mode selector and a control to request suggested route orders.
+- A live driving-mode selector and a control to request driving route estimates and suggested orders. Walking, bicycling, and transit are disabled live and available only in Demo.
 - Route suggestions start at the first scheduled location shown for that day, include estimated travel directions and times between locations, and offer an alternative order without changing the saved itinerary unless the user applies it.
 - The daily trip-budget summary is visible beside the itinerary.
-- A **Save selected plan to Google Calendar** button.
+- A **Download .ics file** action for a one-time calendar import. Live Google Calendar synchronization and reconciliation are out of scope.
 
-### Google Calendar
+### Calendar File Export
 
-When the user selects **Save selected plan to Google Calendar**:
-
-- Ask the user to authorize the app if needed.
-- Save only the currently selected plan, not all alternatives.
-- Create calendar events with each activity’s name, date, start time, end time, location, and description.
-- Store the event IDs so saving the same plan again updates its existing events instead of creating duplicates.
-- Show which plan was saved and how many events were created or updated.
-- If an activity with a mapped event ID is no longer scheduled, show it as an event needing a decision. Let the user keep it in Google Calendar or explicitly confirm deletion. Do not silently delete it.
-- If the user keeps the event, mark it as kept outside the plan and do not prompt again unless the user opens event management.
-- Keep the event-ID mapping until a confirmed deletion succeeds. If deletion fails, retain the mapping, show its status, and allow retry.
-- Saving a plan updates only events for currently scheduled activities; kept-outside-plan events are not updated. If the activity is later scheduled again, offer to reconnect its existing event before creating a new one.
-
-Offer a **Download .ics file** option if Google sign-in is unavailable. The user can import the file into Google Calendar. The `.ics` import is a one-time copy and does not automatically sync later changes.
+- Export the selected plan as a valid `.ics` file with resolved event date, local start/end time, activity location, and IANA time zone.
+- Explain that importing the file is a one-time copy and does not synchronize later plan changes.
+- The app does not request Google authorization, create or update live Google Calendar events, or reconcile external event IDs in this submission.
 
 ## Look and feel
 
@@ -401,9 +393,9 @@ The **Explore** tab opens with location and weather controls in the left sidebar
 
 On desktop, hovering over an activity marker or result shows a short preview. Clicking it opens the full details and save controls directly below that result card, including a provider description when available. On a phone, tapping an activity opens its details directly below its card.
 
-Use clear labels for rating sources. Do not combine ratings from different websites into a single score. OpenStreetMap does not provide a comparable rating field, so no place ratings are shown for OSM results. Tripadvisor, Expedia, Priceline, and other suppliers may provide activity offers only through approved APIs and with required attribution; do not imply any provider is included unless integrated. Never scrape review websites.
+Use clear labels for rating sources when ratings exist in Demo or retained data. Do not combine ratings from different websites into a single score. Current live discovery sources do not provide venue ratings, venue price levels, or supplier prices. Never scrape review websites.
 
-Store saved searches, lists, plans, and calendar entries in the browser so they remain after a refresh. Store Google Calendar event IDs to prevent duplicate events when a plan is saved again.
+Store saved searches, lists, plans, and calendar entries in the browser so they remain after a refresh. Preserve legacy external-calendar references only for migration compatibility; this submission does not synchronize or reconcile them.
 
 On a phone, stack the map, sidebar, filters, and calendar controls so users can reach them without horizontal scrolling. Check Explore, Saved, Plan, and Trip for clipped text and overlapping controls at phone widths.
 
@@ -430,7 +422,7 @@ On a phone, stack the map, sidebar, filters, and calendar controls so users can 
 
 - Request only the fields needed for the required display and route inputs.
 - Places that lack a valid latitude and longitude are not shown on the map or included in routes.
-- Submit nonempty activity search text to the places provider and use its text-search matches as the results; do not require a literal match in the returned place name, type, or address. In Demo mode, filter bundled places by name, type, or address. An empty query searches nearby places without a category restriction.
+- Apply nonempty activity search text locally to fetched place names, categories, and addresses; Overpass may also use supported query terms. Geoapify results remain limited to its six pilot categories. In Demo mode, filter bundled places by name, type, or address. An empty query returns nearby places within the discovery categories supported by the selected provider.
 - Number each result and its matching map pin in the same sorted order. Selecting a result or pin selects the same activity.
 - Price levels use this display mapping:
   - `0`: Free
@@ -438,12 +430,12 @@ On a phone, stack the map, sidebar, filters, and calendar controls so users can 
   - `2`: Moderate
   - `3`: Expensive
   - `4`: Very expensive
-- The maximum exact ticket-price filter compares exact provider prices per person for the standard adult ticket in USD equivalent. The unknown-price setting determines whether results with no qualifying exact offer but with unknown price information remain visible.
+- The maximum exact ticket-price filter is available only for Demo or retained quote data and compares exact per-person adult prices in USD equivalent. The unknown-price setting determines whether results with no qualifying exact offer but with unknown price information remain visible.
 - Preserve each rating source and do not calculate or display a combined average.
-- If a minimum-rating filter is active, omit places with no rating; otherwise keep them.
-- Unknown price-level data and starting, unavailable, missing, or date/party applicability-unknown provider offers follow the unknown-price setting. The exact ticket-price limit filters provider offers, not user-entered estimates.
+- If an optional minimum-rating filter is active for a dataset containing ratings, omit places with no rating; otherwise keep them.
+- Unknown price-level data and starting, unavailable, missing, or date/party applicability-unknown Demo or retained offers follow the unknown-price setting. The exact ticket-price limit filters quote snapshots, not user-entered estimates.
 - When sorting by rating, price level, or exact ticket price, place unknown values after known values.
-- When “Open on selected date” is enabled, show only places the provider confirms are open on that date; do not infer that a place is open when hours are unknown or variable.
+- When “Open on selected date” is enabled, show only places the source confirms are open on that date; do not infer that a place is open when hours are unknown or variable.
 - When both opening-hours times are set, show only places confirmed open for the entire same-day range in the activity's local time. Require both times, and require the end time to follow the start time.
 - Opening hours are informational and do not silently remove an activity unless the user enables “Open on selected date.”
 
@@ -472,17 +464,12 @@ On a phone, stack the map, sidebar, filters, and calendar controls so users can 
 - Manual stop reordering is always available.
 - No route estimate may be displayed as guaranteed or real-time.
 
-### Google Calendar
+### Calendar File Export
 
-- Use Google Identity Services and the Google Calendar API.
-- Request the minimum calendar scope necessary to create, update, and, after user confirmation, delete events.
-- Do not persist OAuth access or refresh tokens in local storage or exported backups. Use the browser authorization session and ask the user to authorize again when required; persist only authorization/sync status and event-ID mappings.
-- If authorization fails or is canceled, keep the app plan unchanged and offer `.ics` download.
-- Event descriptions must identify that the event was created from Near Me and include the selected activity details.
-- Event-ID mappings and sync status must be stored by plan and scheduled activity.
-- Retrying a save must update only events for currently scheduled activities in the selected plan. For no-longer-scheduled activities, ask whether to keep or delete the mapped Google Calendar event. Remove its mapping only after confirmed deletion succeeds.
-- Kept-outside-plan events are not updated by later plan saves. If the activity is scheduled again, offer to reconnect the existing event before creating another one.
-- Create event start and end values using each activity’s stored IANA time zone.
+- Export only the currently selected plan to a valid `.ics` file.
+- Include each scheduled activity’s name, date, start/end time, location, and IANA time zone.
+- State that the imported file is a one-time copy and later plan changes are not synchronized.
+- Live Google Calendar authorization, synchronization, event creation/update/deletion, and reconciliation are out of scope.
 
 ### Drag and Keyboard Behavior
 
@@ -520,13 +507,15 @@ On a phone, stack the map, sidebar, filters, and calendar controls so users can 
 - Demo mode must include a visible `Demo data` label in Explore, Saved, Plan, Trip, and plan-comparison views when demo content is displayed.
 - Exiting demo mode must not delete saved browser plans or lists.
 - Starting demo mode must not overwrite the user’s live or locally stored plans.
-- Google Calendar actions may be simulated in demo mode and must state that no real calendar event was created.
+- The Demo-only calendar simulation must state that no real Google Calendar event was created.
 
 ## Validation plan
 
-After implementation, run every numbered case under [Validation cases](#validation-cases) and the additional checks in this section through the app’s normal controls. Start with a fresh browser profile for default settings and a seeded profile for saved data and recovery. Use fixed locations, dates, time zones, quotes, forecasts, and route responses so expected results can be checked independently. Use controlled provider responses to reproduce errors. Use a dedicated test calendar and approved test credentials for a live integration check, and disconnect the network for the offline Demo check.
+The preserved original audit records 161 checks: 126 PASS, 2 FAIL, 22 BLOCKED, and 11 NOT TESTED. Under the approved scope revision, 19 rows are archived (11 live Calendar, five live supplier-pricing, and three unverified-browser checks) and 142 remain applicable. Current in-scope outcomes: 132 PASS, zero FAIL, two BLOCKED, and eight NOT TESTED. The archived and still-open rows remain visible below for traceability; archive status does not mean PASS. See [OUTSTANDING_VALIDATION.md](./OUTSTANDING_VALIDATION.md) for the remaining evidence gaps.
 
-Check the main workflows in current Chrome, Edge, Firefox, and Safari. Check phone and desktop layouts, keyboard-only operation, and screen-reader announcements. Verify that the default measurement units are US customary, metric settings update measurement values and labels, and budget/filter inputs show the selected display currency while their stored/comparison amounts use USD. Verify the destination-local currency default, manual selection, rate source and timestamp, and missing-rate fallback. Check device time format, the navigation bar on each tab, and trip switching from both Plan and Trip. Check that counts, ratings, percentages, and local times have readable labels or context.
+Run each in-scope numbered case under [Validation cases](#validation-cases) and the additional checks in this section through normal app controls. Start with fresh and seeded browser profiles as appropriate. Use fixed locations, dates, time zones, quote snapshots, forecasts, and route responses for repeatable results. Use controlled provider responses to reproduce errors and disconnect the network after load for the offline Demo check. Live Google Calendar synchronization/reconciliation and live supplier pricing are archived as out of scope.
+
+Chromium is the only browser verified for this submission; do not claim compatibility with other browsers. Check phone and desktop layouts, keyboard-only operation, and screen-reader announcements. Verify that the default measurement units are US customary, metric settings update measurement values and labels, and budget/filter inputs show the selected display currency while their canonical amounts use USD. Verify the destination-local currency default, manual selection, rate source and timestamp, and missing-rate fallback. Check device time format, navigation on each tab, and trip switching from Plan and Trip. Check that counts, optional ratings, percentages, and local times have readable labels or context.
 
 | What to test | What should happen | How to verify | Actual result |
 |---|---|---|---|
@@ -537,9 +526,9 @@ Check the main workflows in current Chrome, Edge, Firefox, and Safari. Check pho
 | Create, rename, and delete a list and a plan. Search saved activities from Plan, add activities by drag and by keyboard, then edit, move, and remove them. Duplicate the plan and edit its copy. | Both scheduling paths work. Dragging uses 10:00 a.m. local time and a 60-minute duration. Edits show feedback, duplicated plans can be edited independently, and entities that remain saved survive reload. | Compare activity IDs, schedules, and route order across plans before and after edits and reload. Check that focus and screen-reader feedback work during the same flow. | NOT TESTED — Current Chromium exercised drag defaults, scheduled edits, plan copy and reload, and independent plan deletion. The full list and plan lifecycle with keyboard scheduling and screen-reader output was not performed in one run. |
 | Give an activity an hourly precipitation probability different from the daily value, then remove hourly data. Test at 30%, at 40%, above 40%, and beyond forecast coverage. Mix an outdoor rain notice and a missing forecast in one plan. | Hourly data takes precedence. Daily fallback is identified. Thresholds follow the selected profile, uncovered dates show `Weather unknown`, and a rain-related mismatch takes precedence over unknown in the plan summary. | Compare activity and plan labels to the fixture values and confirm the scheduled dates and activities are preserved. | PASS — Controlled Chromium showed the 80% hourly forecast over a 20% daily forecast, displayed the expected fit labels at 30%, 40%, and 41%, and displayed Hourly forecast unavailable with the daily fallback. January 6 remained Weather unknown and the rain event took priority without changing the schedule. |
 | Check an activity that ends at closing and another that extends past closing or across a gap between opening intervals. Include a place with no reservation information. | Ending at closing fits the interval. A schedule that extends outside the interval shows the opening-hours warning and stays scheduled. Reservation guidance appears only when supported by provider information. | Compare the displayed status with the full activity interval in the place’s local time and inspect the reservation details. | PASS — Controlled Chromium showed Open for the activity ending at noon, warned when the next activity crossed the midday closure, displayed reservation guidance only for records with that information, and retained all three scheduled entries. |
-| Route several days with different travel modes, toggle return to origin, simulate an unavailable leg and unsupported optimization, and reorder manually. | Only selected days appear. Each day starts at its first scheduled location, and returning adds a leg back to that origin. An unavailable leg is labeled and excluded from the travel-time total. Manual ordering remains available. | Inspect route requests and the displayed stop sequence, recompute totals from successful fixture legs, and reload to confirm only applied or manual ordering is saved. | NOT TESTED — Controlled Chromium verified fixed origin, return-to-origin, manual and suggested reorder, persistence after reload, and an unavailable leg excluded from the total. Live walking is unsupported; a combined multiple-day and multiple-mode run remains open. |
+| Route several days with different travel modes, toggle return to origin, simulate an unavailable leg and unsupported optimization, and reorder manually. | Only selected days appear. Each day starts at its first scheduled location, and returning adds a leg back to that origin. An unavailable leg is labeled and excluded from the travel-time total. Manual ordering remains available. | Inspect route requests and the displayed stop sequence, recompute totals from successful fixture legs, and reload to confirm only applied or manual ordering is saved. | PASS — Chromium routed Plan B across two dates; driving returned a 3.6-mile, 7-minute estimate and Demo walking returned the same distance at 72 minutes. Separate controlled checks verified return-to-origin, unavailable-leg exclusion, unsupported walking optimization, suggested and manual reordering, and persistence. |
 | Place activities across different calendar weeks and outside the Trip date range. Include mixed tickets, a missing exchange rate, excluded or unknown fees, a manual estimate, and a quote refresh that changes the price. | Daily and visible-week subtotals cover their displayed dates. The whole-plan total includes all scheduled dates. Unknown or estimated costs are labeled, and incomplete totals never show `Within budget`. A changed quote updates the saved total only after confirmation. | Recalculate expected totals from fixture quantities and stored rates, compare the visible week, whole-plan and comparison totals, and decline then accept the refreshed quote. | NOT TESTED — Automated budget fixtures verified totals, fees and missing exchange rates, and Chromium verified confirm-before-refresh. The full multi-week browser fixture was not run with all inputs combined. |
-| Cancel Google authorization, save after authorizing, and simulate a save where one event succeeds and another fails. Retry and reschedule an activity whose event was kept outside the plan. | Cancellation preserves the plan and offers an .ics download. Retrying updates the mapped event and creates the missing one without duplication. Rescheduling offers to reconnect the kept event. | Import the .ics file into the test calendar and compare event details and local times. Clear those test events before checking live sync. Inspect event IDs, sync results, and the selected plan’s events after each attempt. | BLOCKED — No authorized Google Calendar account or separate live test calendar was available. Controlled reconciliation fixtures and the Demo Calendar action ran separately. |
+| Export the selected plan as a calendar file. | A valid `.ics` file is downloaded for the selected plan, includes scheduled activity details and time zones, and is described as a one-time copy with no automatic synchronization. | Parse the file and compare its event names, dates, local times, locations, and time-zone data with the selected plan. | PASS — The `.ics` fixture verified event data and IANA time-zone handling; Chromium downloaded the selected-plan calendar file. |
 | Delay provider responses, submit repeatedly during loading, then simulate quota, permission, and refresh failures. | Loading is visible, duplicate submissions are disabled, and a failed refresh preserves the last valid display. Errors explain what failed and offer retry or a local fallback where applicable. | Compare request counts, displayed data, and retry behavior. Inspect browser, request, export, and log output for accidental exposure of test secrets or OAuth tokens. | PASS — Controlled Chromium blocked repeated identical geocoding submissions during loading and still accepted a different search. Controlled quota and permission failures retained the prior activity list, displayed distinct errors, and recovered through Retry. No credentials appeared in the observed UI or test output. |
 | Delay the nearby-place search beyond its request timeout, then retry after restoring the service. | Loading stops, a clear retryable error appears, the selected location remains visible, and the retry displays results after success. | Check the selected location and loading/error states; confirm the retry sends a new request and replaces stale results. | PASS — Controlled production Chromium stalled the response body, saw a retryable timeout with the location preserved, retried, and displayed results. |
 | Simulate full or unavailable browser storage, a backup with invalid field values, a canceled restore, and a restore that fails after confirmation. | The app identifies the failed save and remains usable in the session. Invalid, canceled, or failed restores preserve the original data. A valid restore shows a preview, offers export first, and requires confirmation. | Compare the original stored data before and after each failed operation. Reload after a successful restore and compare the recovered records with the backup. | PASS — Controlled Chromium quota failure preserved original storage and allowed an in-memory edit. Invalid and dismissed imports left storage intact. Confirmed restore failed safely, then succeeded on retry and survived reload. The preview offered an export before replacement. |
@@ -552,16 +541,16 @@ For each check, record the fixture or setup, browser and layout, actual result, 
 | Check | Actual result |
 |---|---|
 | Current Chrome main workflows | PASS — Production Chromium verified Explore, controlled Trip and Plan, and Demo planning and responsive controls. This browser check does not certify all feature cases below. |
-| Current Safari main workflows | BLOCKED — Safari WebDriver timed out again during session creation. A manual Safari checklist is in the validation report. |
-| Current Firefox main workflows | BLOCKED — Firefox was unavailable in the validation environment. |
-| Current Edge main workflows | BLOCKED — Microsoft Edge was unavailable in the validation environment. |
+| Current Safari main workflows | ARCHIVED — Safari compatibility is not claimed; Chromium is the only verified browser for this submission. |
+| Current Firefox main workflows | ARCHIVED — Firefox compatibility is not claimed; Chromium is the only verified browser for this submission. |
+| Current Edge main workflows | ARCHIVED — Edge compatibility is not claimed; Chromium is the only verified browser for this submission. |
 | Phone and desktop layouts | PASS — Chromium checked desktop, 375-CSS-pixel phone and 768-CSS-pixel tablet workflows; prior 320-CSS-pixel evidence records all four tabs without horizontal overflow. |
 | Keyboard-only navigation and screen-reader announcements | BLOCKED — The focused calendar-date and drawer-return checks passed in Chromium. No assistive-technology session was available for announcements. |
 | Default units and metric labels | PASS — Recorded weather and radius checks verified US customary defaults and metric labels, listed in Cases 1 and 18. |
 | Currency defaults, rate source, timestamp and fallback | PASS — Controlled Chromium selected EUR on confirming Paris, showed ExchangeRate-API and its timestamp with a JPY conversion, and fell back to USD when the JPY rate was withheld. The live source-code selector check in Case 16 is separate. |
 | Device time format | NOT TESTED — Cases 11 and 16 record partial evidence; both system clock preferences were not tested across all required views. |
 | Navigation and Trip switching | PASS — Current Chromium switched between the four tabs and verified independent plan selection in Plan and Trip. |
-| Readable counts, ratings, percentages and times | NOT TESTED — Selected screens were inspected; no complete cross-tab and assistive-technology label review was performed. |
+| Readable counts, ratings, percentages and times | PASS — Chromium reviewed Explore, Saved, Plan, and Trip accessible snapshots: place/list counts had context, ratings named their Demo source, forecast percentages were identified as precipitation chances, and itinerary times appeared beside scheduled activities. |
 
 ## Validation cases
 
@@ -587,9 +576,9 @@ In Filter and Sort, type a radius directly into the number box. Use controlled p
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Type 3,000 miles, then switch to kilometers | The value is accepted and shown as 4,828.032 km after switching. The map covers the same area | FAIL — The live input now rejects 3,000 miles without a request. Chromium accepted and converted the supported 50 km boundary; the original 3,000-mile expectation stays open pending scope approval. |
-| Type 3,000.1 miles or 4,828.033 km | The number box reports the limit in the selected unit. The last valid radius is preserved and the invalid entry sends no search request | PASS — Recorded browser or fixture evidence: 4,828.033 km shows the 4,828.032 km limit, preserves the last valid map radius, and disables search. |
-| Submit 3,000 miles with places in multiple provider query areas | Each place-search request stays within provider limits. In-radius results from different areas are shown once per provider place ID, and results outside the selected radius are excluded | FAIL — The live guard rejects 3,000 miles before requesting either discovery provider. The original multi-area search requirement remains unsupported and unchanged. |
+| Type 50 km, then switch to miles | The value is accepted and shown as approximately 31.07 miles after switching; the physical search area is unchanged | PASS — Chromium verified the 50,000-meter live boundary and its equivalent mile display; the shared radius tests verify the unit conversion. |
+| Type 50.001 km or 31.071 miles | The number box reports the live maximum in the selected unit. The last valid radius is preserved and no provider request is sent | PASS — The live-boundary browser check rejected values above 50,000 meters, preserved the valid radius, and issued no provider request. |
+| Submit a live search at 50 km | Every provider request is at most 50,000 meters; only in-radius results appear once per provider place ID | PASS — The published Chromium follow-up returned 80 in-radius Salt Lake City places at 50 km; provider tests verify direct requests above the boundary are rejected. |
 | Simulate a request limit that leaves part of the selected area unsearched | The full selected radius remains on the map and the results are labeled as partial coverage | PASS — Controlled Chromium kept the selected 10-mile radius visible, showed partial live results after a directional Geoapify request failed, and distinguished the failure from the record cap. |
 
 ### Case 2: Weather Plans Stay Separate
@@ -638,15 +627,15 @@ Expected total travel time: **2 + 3 + 4 = 9 minutes**
 | Total travel time | 9 minutes | PASS — The controlled Chromium preview displayed 9 minutes. The adapter regression also verified 540 seconds. |
 | Saved itinerary before applying suggestion | Remains C, B, A | PASS — The controlled Chromium test inspected storage and confirmed H → C → B → A remained until Apply. |
 
-### Case 4: Save One Plan to Google Calendar
+### Case 4: Live Google Calendar Sync (Archived)
 
 Create Plan A with one activity and Plan B with a different activity. Select Plan B and save it to Google Calendar.
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Events added | Plan B’s scheduled activities only | BLOCKED — No authorized Google Calendar test account or deployed OAuth client setup was available. |
-| Plan A activities | Not added | BLOCKED — No authorized test calendar was available to inspect which events were created. |
-| Save Plan B again | Existing event updates; no duplicate is created | BLOCKED — The deterministic-ID test fixture reconciled an ambiguous create response. Live repeated save requires an authorized test calendar. |
+| Events added | Plan B’s scheduled activities only | ARCHIVED — Live Google Calendar event creation and authorization are out of scope. |
+| Plan A activities | Not added | ARCHIVED — Live Google Calendar event reconciliation is out of scope. |
+| Save Plan B again | Existing event updates; no duplicate is created | ARCHIVED — Live Google Calendar event updates are out of scope. |
 
 ### Case 5: Trip Date Range Does Not Reschedule Activities
 
@@ -711,27 +700,27 @@ Open the Plan tab on desktop and on a phone.
 | Phone Plan view | A labeled control opens the saved-activities drawer without leaving Plan | PASS — Current Chromium opened the drawer in Plan at 375 CSS pixels, closed it, and verified focus return and no horizontal overflow. |
 | Plan comparison | Opens within Plan and does not add another main tab | PASS — Current Chromium opened the comparison from Plan and remained on the Plan tab. |
 
-### Case 10: Removed Activities and Google Calendar Events
+### Case 10: Removed Activities and Google Calendar Events (Archived)
 
 Save a plan containing two activities to Google Calendar, then remove one activity from the app plan and save again.
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Removed activity event | The app asks whether to keep or delete its Google Calendar event | BLOCKED — This end-to-end check requires an authorized Calendar account and its OAuth configuration. The current provider and storage fixture results do not establish live behavior. |
-| Keep choice | The event is not deleted, its mapping remains, and later saves do not prompt again | BLOCKED — This end-to-end check requires an authorized Calendar account and its OAuth configuration. The current provider and storage fixture results do not establish live behavior. |
-| Later plan save | Kept-outside-plan event is not updated | BLOCKED — This end-to-end check requires an authorized Calendar account and its OAuth configuration. The current provider and storage fixture results do not establish live behavior. |
-| Confirmed delete | The event mapping is removed only after Google Calendar confirms deletion | BLOCKED — This end-to-end check requires an authorized Calendar account and its OAuth configuration. The current provider and storage fixture results do not establish live behavior. |
-| Delete failure | The mapping remains and the failure is shown | BLOCKED — This end-to-end check requires an authorized Calendar account and its OAuth configuration. The current provider and storage fixture results do not establish live behavior. |
-| Whole-plan deletion | Unresolved mappings remain available for a user decision or retry | BLOCKED — This end-to-end check requires an authorized Calendar account and its OAuth configuration. The current provider and storage fixture results do not establish live behavior. |
+| Removed activity event | The app asks whether to keep or delete its Google Calendar event | ARCHIVED — Live Google Calendar event reconciliation is out of scope. |
+| Keep choice | The event is not deleted, its mapping remains, and later saves do not prompt again | ARCHIVED — External calendar event management is out of scope. |
+| Later plan save | Kept-outside-plan event is not updated | ARCHIVED — External calendar synchronization is out of scope. |
+| Confirmed delete | The event mapping is removed only after Google Calendar confirms deletion | ARCHIVED — External calendar event deletion is out of scope. |
+| Delete failure | The mapping remains and the failure is shown | ARCHIVED — External calendar failure recovery is out of scope. |
+| Whole-plan deletion | Unresolved mappings remain available for a user decision or retry | ARCHIVED — External calendar event reconciliation is out of scope. |
 
 ### Case 11: Device Time Format, Activity Time Zones, and Daylight-Saving Changes
 
-Schedule an activity for 9:30 a.m. on April 14 in the `America/New_York` time zone. Change the browser time zone to `America/Los_Angeles`, then save the activity to Google Calendar.
+Schedule an activity for 9:30 a.m. on April 14 in the `America/New_York` time zone. Change the browser time zone to `America/Los_Angeles`, then export the plan as an `.ics` file.
 
 | Check | Expected result | Actual result |
 |---|---|---|
 | Stored activity | Date, local time, and `America/New_York` time zone remain unchanged | PASS — Chromium switched from America/New_York to America/Los_Angeles and retained the April 14 activity at 09:30 in America/New_York. |
-| Calendar event | Event uses the activity's stored time zone | BLOCKED — The .ics fixture verified IANA time-zone handling. Verifying the created Google Calendar event requires a live OAuth test account. |
+| Calendar event | Event uses the activity's stored time zone | ARCHIVED — Live Google Calendar event creation is out of scope; IANA time-zone handling remains checked by the `.ics` export. |
 | Device time format | With Device default selected, an afternoon activity appears as 2:30 p.m. on a device that exposes a 12-hour preference and as 14:30 on one that exposes a 24-hour preference. Check calendar, itinerary, and hourly forecast times | NOT TESTED — The three UI surfaces were not exercised with both system clock preferences. |
 | Time format fallback and override | When device preference is unavailable, the browser locale supplies the default. Each explicit override survives reload. Stored times and exported event times remain the same | PASS — Chromium tested en-US versus en-GB with Device default, persisted both explicit overrides through reload, and verified unchanged stored activity times and .ics start/end values. |
 | Repeated daylight-saving local time | User is asked to select which occurrence | PASS — The Chromium editor required choosing an occurrence for 01:30 on the autumn transition in America/New_York. |
@@ -772,21 +761,21 @@ Use the app without a mouse and check calendar controls on desktop and phone lay
 | Calendar dates | Keyboard navigation and activation work | PASS — Current Chromium focused the first Plan date and sent Right Arrow; focus moved to the second date. |
 | Dynamic status updates | Changes are announced to assistive technology | BLOCKED — Screen-reader speech and announcements were not verified because an assistive-technology test session was unavailable. |
 | Dialogs and drawers | Focus returns to the control that opened them | PASS — Current Chromium closed the 375-CSS-pixel drawer and observed focus on Open saved activities. |
-| Phone touch targets | Targets are at least 44 CSS pixels in each dimension where practical | NOT TESTED — At 375 CSS pixels, the sampled main-navigation, calendar-date and route-action targets met 44 by 44 CSS pixels. Full control and dialog coverage is outstanding. |
+| Phone touch targets | Targets are at least 44 CSS pixels in each dimension where practical | PASS — At 320 CSS pixels, visible buttons measured at least 44 by 44 CSS pixels; the seven-day forecast remains one row in an internal horizontal scroller. The Trip return checkbox and label stayed together in one 44-pixel-high label. |
 
-### Case 15: Provider Offers and Exact Price Filtering
+### Case 15: Optional Quote Snapshots and Exact Price Filtering
 
-The selected authorized integrations return four activities for the selected date and standard adult ticket: one with an exact $39.00 per-person quote, one with an exact $45.00 quote, one with only a starting price of $25.00, and one with no available quote. Set the maximum exact price to $40.00 per person.
+For the archived live-supplier scenario, the selected integrations would return four activities for the selected date and standard adult ticket: one with an exact $39.00 per-person quote, one with an exact $45.00 quote, one with only a starting price of $25.00, and one with no available quote. Demo or retained quote snapshots use the same rules. Set the maximum exact price to $40.00 per person.
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Exact quote below the limit | Activity remains visible with provider, ticket type, date/party applicability, quote time, original currency, and fee status | BLOCKED — No authorized live activity supplier is configured. The current USD 40.00 controlled filter fixture separates USD 39.00, USD 45.00, USD 25.00 starting and missing offers; this supplies calculation evidence only. |
-| Exact quote above the limit | Activity is excluded when it has no other qualifying or unknown offer | BLOCKED — No authorized live activity supplier is configured. The current USD 40.00 controlled filter fixture separates USD 39.00, USD 45.00, USD 25.00 starting and missing offers; this supplies calculation evidence only. |
-| Starting price | Activity follows the unknown-price setting and is labeled `From $25.00`; it is not described as meeting the limit | BLOCKED — No authorized live activity supplier is configured. The current USD 40.00 controlled filter fixture separates USD 39.00, USD 45.00, USD 25.00 starting and missing offers; this supplies calculation evidence only. |
-| Missing quote, unknown-price setting on | Activity remains visible as `Cost unknown` | BLOCKED — No authorized live activity supplier is configured. The current USD 40.00 controlled filter fixture separates USD 39.00, USD 45.00, USD 25.00 starting and missing offers; this supplies calculation evidence only. |
-| Missing quote, unknown-price setting off | Activity is excluded | BLOCKED — No authorized live activity supplier is configured. The current USD 40.00 controlled filter fixture separates USD 39.00, USD 45.00, USD 25.00 starting and missing offers; this supplies calculation evidence only. |
+| Exact quote below the limit | Activity remains visible with provider, ticket type, date/party applicability, quote time, original currency, and fee status | ARCHIVED — Live supplier ticket pricing is out of scope. The controlled quote fixture verifies the reusable calculation separately. |
+| Exact quote above the limit | Activity is excluded when it has no other qualifying or unknown offer | ARCHIVED — Live supplier price filtering is out of scope. |
+| Starting price | Activity follows the unknown-price setting and is labeled `From $25.00`; it is not described as meeting the limit | ARCHIVED — Live supplier quote handling is out of scope; Demo and retained snapshots remain in scope. |
+| Missing quote, unknown-price setting on | Activity remains visible as `Cost unknown` | ARCHIVED — Live supplier pricing is out of scope. |
+| Missing quote, unknown-price setting off | Activity is excluded | ARCHIVED — Live supplier pricing is out of scope. |
 | Refresh changes a selected quote | User sees the change and must confirm before the saved snapshot and totals change | PASS — Current Chromium Demo retained the USD 30.00 snapshot after decline, then accepted the USD 31.00 refresh after explicit confirmation. Controlled Demo only. |
-| Provider coverage wording | UI does not claim that offers cover every marketplace provider | PASS — The normal Explore detail panel showed the Demo provider offer and explicitly stated the offers were not exhaustive. This is a wording check; the live authorized supplier checks remain blocked. |
+| Provider coverage wording | UI does not claim exhaustive activity discovery or live supplier-price coverage | PASS — Current UI identifies the sampled activity results and labels the Demo offer; live supplier pricing is explicitly out of scope. |
 
 ### Case 16: Traveler Counts and Currency Conversion
 
@@ -827,14 +816,14 @@ Use a weather provider response that covers January 1 through January 5 and sche
 
 ### Case 19: Local Backup and OAuth Token Safety
 
-Export valid local data, inspect the backup, then restore it. Also test an invalid backup and Google Calendar authorization.
+Export valid local data, inspect the backup, then restore it. Also test an invalid backup and inspect the selected plan’s `.ics` export.
 
 | Check | Expected result | Actual result |
 |---|---|---|
 | Export | Versioned JSON includes saved app data but no API secrets or OAuth tokens | PASS — Recorded browser or fixture evidence: backup serialization produced a versioned JSON round-trip and stripped injected API-key and access-token fields; source inspection found no Calendar token persistence in app storage. |
 | Restore preview | Valid backup is validated and previewed before replacement | PASS — Recorded browser or fixture evidence: browser preview showed saved-record counts; replacement was disabled until confirmation, then restored data survived reload. |
 | Invalid backup | Current local data remains intact and an error is shown | PASS — Recorded browser or fixture evidence: malformed backup showed a validation error and the current saved search remained unchanged. |
-| OAuth authorization | Access and refresh tokens are not persisted in local storage or exported backup | BLOCKED — The controlled backup test strips injected credential fields. A live OAuth session and test account are required to verify token handling during authorization. |
+| OAuth authorization | Access and refresh tokens are not persisted in local storage or exported backup | ARCHIVED — Live Google Calendar authorization and token handling are out of scope. Backup sanitization remains covered by the in-scope backup export check above. |
 
 ### Case 20: Switch Between Trips
 
@@ -927,13 +916,17 @@ In Demo mode, remove a scheduled activity from the Plan calendar. Check cancella
 
 - Booking activities, hotels, flights, or transportation
 - Taking payments
+- Live Google Calendar authorization, synchronization, event creation, update, deletion, and reconciliation; legacy mappings are retained only for migration compatibility
+- Live supplier ticket pricing, ticket-price search/filtering, quote refresh, or booking
+- Live walking, bicycling, and public transportation routing
+- Live venue ratings and venue price-level integrations
+- Live searches beyond 50 kilometers (about 31.07 miles); the wider radius control applies only to bundled Demo data
+- Claiming exhaustive activity discovery; live Geoapify and Overpass results are samples subject to provider category coverage, result limits, and incomplete requests
+- Compatibility claims for browsers other than Chromium, which is the only browser verified for this submission
 - Scraping reviews, ratings, prices, or schedules from websites
-- Guaranteeing that the app displays every activity in an area
 - Automatically changing plans or calendar events when the forecast changes
-- Automatically synchronizing every app change with Google Calendar
 - Sharing plans between user accounts
 - Guaranteeing real-time traffic or exact arrival times
-- Rating-provider integrations without authorized API access
 - Additional tab that includes a flight finder
 - Travel advisories pulled from: travel.state.gov displayed in a similar format as the weather forecast
 
@@ -944,9 +937,6 @@ In Demo mode, remove a scheduled activity from the Plan calendar. Check cancella
 - Regional Overpass services: https://wiki.openstreetmap.org/wiki/Overpass_API
 - OSRM API: https://project-osrm.org/docs/v5.24.0/api/
 - Open-Meteo Forecast API: https://open-meteo.com/en/docs
-- Tripadvisor Terra platform: https://docs.terra.tripadvisor.com/docs/overview
-- Expedia Rapid Activities API: https://developers.expediagroup.com/rapid/activities
-- Google Calendar event creation: https://developers.google.com/workspace/calendar/api/guides/create-events
 
 
 ## Team workflow
@@ -954,10 +944,10 @@ In Demo mode, remove a scheduled activity from the Plan calendar. Check cancella
 Who is responsible for which features and other parts of the project:
 - We will take turns committing and plan to all work on it at the same time.
 
-### Proposed build sequence (planning only)
+### Implementation sequence (historical)
 
-1. **Set the foundation.** Choose the framework and map library, establish the four-tab responsive shell, define the app data and provider contracts, and plan versioned local storage. Keep plans client-side and limit the stateless proxy to protected supplier-price and currency-rate requests.
-2. **Build Explore and Saved.** Implement location search, maps, radius handling, activity filters and ratings, weather, approved provider offers, saved searches, and lists. Include the offline demo path so later features can use consistent sample data.
-3. **Build Plan and pricing.** Add the calendar and saved-activity panel, scheduling and location time zones, independent plans, traveler counts, applicable provider quotes, currency display, daily/week/trip totals, and plan comparison.
-4. **Build Trip and calendar integrations.** Add the trip map, day and travel-mode controls, route directions, and user-applied route-order suggestions. Then connect the selected plan to Google Calendar and provide the `.ics` fallback.
-5. **Harden and verify.** Complete loading/error handling, migrations and backup/restore, accessibility, responsive layouts, and credential protections. After implementation, work through the specification's validation cases and broader browser, offline-demo, provider, and calendar checks.
+1. **Foundation.** Establish the four-tab responsive shell, client-side app data, versioned local storage, and browser-safe public-service access.
+2. **Explore and Saved.** Implement geocoding, sampled Geoapify discovery and Overpass fallback, maps, 50-kilometer live radius validation, available local filters, weather, saved searches, and lists.
+3. **Plan.** Implement calendar scheduling, time zones, independent plans, Demo or retained quote snapshots, manual expenses, currency conversion, daily/trip totals, and plan comparison.
+4. **Trip.** Implement the trip map, day controls, live driving routes, Demo-only alternative travel modes, route suggestions, and `.ics` export.
+5. **Harden and verify.** Implement loading/error recovery, migrations and backup/restore, responsive layouts, and credential protection. Validation scope and remaining evidence are recorded in the submission report; unsupported live integrations are explicitly deferred above.

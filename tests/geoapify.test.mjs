@@ -50,6 +50,16 @@ test('missing key and provider failures are explicit and no sample data is subst
   assert.equal(fetch.mock.callCount(), 1)
 })
 
+test('Geoapify rejects live searches above 50 kilometers before requesting the provider', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ type: 'FeatureCollection', features: [] }))
+  await assert.rejects(
+    searchGeoapify({ ...request, radiusMeters: 50_001 }, undefined, 'controlled-fixture'),
+    /valid location and radius/,
+  )
+  assert.equal(fetch.mock.callCount(), 0)
+})
+
 test('provider taxonomy crosswalk keeps operational categories separate', () => {
   for (const [tags, geo, expected] of [
     [{ historic: 'monument' }, 'tourism.sights.memorial.monument', 'landmark'],

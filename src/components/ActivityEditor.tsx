@@ -4,7 +4,7 @@ import { applicable, isIanaTimeZone, localOccurrences, quoteUsd, ticketKey } fro
 import { replacementQuote } from '../domain/quotes'
 import { searchDemoLocations } from '../demo/demo-data'
 import { geocodeLocation } from '../services/openstreetmap'
-import { pricingConfigured, refreshActivityOffers } from '../services/pricing'
+import { refreshActivityOffers } from '../services/pricing'
 import { DisplayPrice } from './DisplayPrice'
 import { money } from './currency-context'
 
@@ -149,9 +149,8 @@ export function ActivityEditor({ initial, place, demo, onClose, onSave }: {
     }
   }
 
-  const ticketTypes = [...new Set([...Object.keys(draft.ticketCounts), ...offers.map((offer) => ticketKey(offer.ticketType)),
-    ...draft.selectedOfferSnapshots.map((offer) => ticketKey(offer.ticketType))])]
   const visibleOffers = [...offers, ...draft.selectedOfferSnapshots.filter((snapshot) => !offers.some((offer) => offer.id === snapshot.id))]
+  const ticketTypes = [...new Set([...Object.keys(draft.ticketCounts), ...visibleOffers.map((offer) => ticketKey(offer.ticketType))])]
 
   return <dialog ref={dialog} className="plan-dialog" aria-labelledby="activity-editor-title"
     onCancel={(event) => { event.preventDefault(); onClose() }}>
@@ -192,9 +191,11 @@ export function ActivityEditor({ initial, place, demo, onClose, onSave }: {
         <label>Estimated activity total (USD)<input type="number" min={0} step=".01" value={draft.userCostEstimateUsd ?? ''} onChange={(event) => change({ userCostEstimateUsd: event.target.value === '' ? undefined : Number(event.target.value) })} />
           {draft.userCostEstimateUsd !== undefined && <small><DisplayPrice usd={draft.userCostEstimateUsd} /></small>}</label>
       </div>
-      <fieldset><legend>Tickets and provider quotes</legend>
-        <p className="field-note">{demo ? 'Demo data · Sample quotes' : 'Quotes are from configured suppliers and may change.'}</p>
-        {ticketTypes.map((type) => {
+      <fieldset><legend>Activity costs and quotes</legend>
+        <p className="field-note">{demo
+          ? 'Demo data · Sample quotes'
+          : 'Live supplier ticket pricing is out of scope. Use the user-entered estimate above; any saved quote snapshots remain labeled with their original details.'}</p>
+        {(demo || visibleOffers.length > 0) && ticketTypes.map((type) => {
           const options = (draft.providerPlaceId || draft.savedActivityId) ? visibleOffers.filter((offer) => ticketKey(offer.ticketType) === type) : []
           const snapshot = draft.selectedOfferSnapshots.find((offer) => ticketKey(offer.ticketType) === type)
           return <div className="plan-ticket" key={type}>
@@ -225,7 +226,7 @@ export function ActivityEditor({ initial, place, demo, onClose, onSave }: {
             {options.map((offer) => <QuoteDetails key={offer.id} offer={offer} />)}
           </div>
         })}
-        {(draft.providerPlaceId || place) && (demo || pricingConfigured) && <button disabled={loading || !draft.providerPlaceId} type="button" onClick={() => void refresh()}>{loading ? 'Refreshing quotes…' : 'Refresh provider quotes'}</button>}
+        {demo && (draft.providerPlaceId || place) && <button disabled={loading || !draft.providerPlaceId} type="button" onClick={() => void refresh()}>{loading ? 'Refreshing quotes…' : 'Refresh sample quotes'}</button>}
         {pendingOffers && <div className="plan-actions">
           <button type="button" onClick={() => {
             const snapshots = draft.selectedOfferSnapshots.map((old) => {

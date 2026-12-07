@@ -2,13 +2,13 @@ import { safeWebsite } from '../domain/place-fields.ts'
 
 import type { SearchLocation } from '../domain/models'
 import type { PlaceSearchRequest, PlaceSearchResponse, PlaceSearchResult } from './contracts'
-import { haversineMeters, isValidCoordinates } from '../domain/explore.ts'
+import { haversineMeters, isValidCoordinates, maximumLiveRadiusMeters } from '../domain/explore.ts'
 import { pilotCategories, pilotCategoryForOsm } from '../domain/pilot-categories.ts'
 import { requestJson } from './request-json.ts'
 
 const photonUrl = 'https://photon.komoot.io/api/'
 const overpassBase = 'https://ovp.dresel.systems/api'
-export const maximumOverpassRadius = 50_000
+export const maximumOverpassRadius = maximumLiveRadiusMeters
 
 export async function geocodeLocation(query: string, signal?: AbortSignal): Promise<SearchLocation[]> {
   const parameters = new URLSearchParams({ q: query, limit: '5' })
@@ -31,8 +31,9 @@ export async function geocodeLocation(query: string, signal?: AbortSignal): Prom
 }
 
 export async function searchOpenStreetMap(request: PlaceSearchRequest, signal?: AbortSignal): Promise<PlaceSearchResponse> {
-  const radius = Math.min(request.radiusMeters, maximumOverpassRadius)
-  if (!isValidCoordinates(request.center) || !Number.isFinite(radius) || radius <= 0) {
+  const radius = request.radiusMeters
+  if (!isValidCoordinates(request.center) || !Number.isFinite(radius) || radius <= 0 ||
+    radius > maximumOverpassRadius) {
     throw new Error('Choose a valid location and search radius before searching.')
   }
   const region = overpassRegion(request.center)

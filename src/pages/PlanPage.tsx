@@ -377,7 +377,7 @@ export function PlanPage({ state, activities, lists, demo, pendingActivity, onPe
           calendarTombstones: [...state.calendarTombstones, ...unresolvedEvents],
         })
         setMessage(unresolvedEvents.length
-          ? `${plan.name} deleted. ${unresolvedEvents.length} Google Calendar event${unresolvedEvents.length === 1 ? '' : 's'} need a decision in Trip.`
+          ? `${plan.name} deleted. ${unresolvedEvents.length} external calendar reference${unresolvedEvents.length === 1 ? ' was' : 's were'} preserved; synchronization and reconciliation are out of scope.`
           : `${plan.name} deleted.`)
       }}>Delete plan</button>
       <button type="button" aria-expanded={comparison} onClick={() => setComparison(!comparison)}>{comparison ? 'Close comparison' : 'Compare Plans'}</button>

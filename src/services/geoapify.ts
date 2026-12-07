@@ -1,4 +1,9 @@
-import { haversineMeters, isValidCoordinates, withinRadius } from '../domain/explore.ts'
+import {
+  haversineMeters,
+  isValidCoordinates,
+  maximumLiveRadiusMeters,
+  withinRadius,
+} from '../domain/explore.ts'
 import { pilotCategories, pilotCategoryForGeo } from '../domain/pilot-categories.ts'
 import { safeWebsite } from '../domain/place-fields.ts'
 import type { Coordinates } from '../domain/models'
@@ -23,7 +28,8 @@ export async function searchGeoapify(
 ): Promise<PlaceSearchResponse> {
   if (!key) throw new Error('Geoapify requires a configured browser key.')
   const { center, radiusMeters } = request
-  if (!isValidCoordinates(center) || !Number.isFinite(radiusMeters) || radiusMeters <= 0) {
+  if (!isValidCoordinates(center) || !Number.isFinite(radiusMeters) || radiusMeters <= 0 ||
+    radiusMeters > maximumLiveRadiusMeters) {
     throw new Error('Choose a valid location and radius.')
   }
   // Keep small pages to bound both payload size and free-tier credit usage.
