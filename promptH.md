@@ -191,3 +191,7 @@
 - Asked to investigate and remediate deployed Explore regressions involving filters, repeated city searches, endless loading, and Demo/Live transitions, then verify the production build in Chromium and Safari.
 - Reproduced the reset regression in the baseline production bundle. Separated raw nearby and text-search results, added cancelable request deadlines and latest-response guards, corrected the European Overpass endpoint, and added a labeled partial-live fallback for overloaded searches. Added lifecycle regression tests and a reusable browser suite.
 - All 43 automated tests, typecheck, lint, production build, and whitespace checks passed. Chromium passed the controlled acceptance suite and a live Salt Lake City, New York, London, Salt Lake City sequence without refresh. Safari WebDriver timed out while creating a session, leaving Safari acceptance open. The build still reports the existing bundle-size warning.
+
+- Asked for an assessment of activity data providers after Safari testing showed sparse and partial live results.
+- Audited the live OSM integration, measured payload and displayed-field completeness in Salt Lake City, New York, and London, and compared provider capabilities, costs, licensing, and credential architecture.
+- All three live samples returned partial coverage. The assessment separates missing source data from app mapping and filter issues. This entry is documentation only. No provider, credential, subscription, or application change was introduced.
