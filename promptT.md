@@ -110,4 +110,9 @@
 - Asked: Review remaining specification and Phase 5 gaps (excluding Google Maps), retain OSM/OSRM and Google Calendar scope, and implement per-plan Trip preferences.
 - Changed: Added per-plan Trip preferences and schema migration, stale-route invalidation, Calendar create/delete reconciliation and whole-plan tombstones, focused tests, documentation updates, and the missing Try Demo / Exit Demo control.
 - Worked: All 38 Node tests, lint, TypeScript/build, and whitespace checks passed. Browser checks confirmed Trip's no-plan guidance and that Try Demo opens the Plan A itinerary; live Calendar/supplier access, cold-offline Demo, broad browser/accessibility, and controlled routing scenarios remain unverified or externally blocked.
+
+## 2026-12-07
+- Asked: Pull the latest repository changes.
+- Changed: Pulled the latest `origin/main` updates and reviewed the current project specification; added this prompt log entry.
+- Worked: The pull fast-forwarded `main` to `c023f22`. The working tree was clean before this log update.
 *** End of File
