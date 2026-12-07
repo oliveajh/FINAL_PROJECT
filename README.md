@@ -1,6 +1,7 @@
 # Near Me
 
 Near Me is a local-first trip-planning web app for discovering nearby activities, saving places, and organizing trip days.
+Website: https://oliveajh.github.io/FINAL_PROJECT/
 
 ## Explore and Saved build
 
