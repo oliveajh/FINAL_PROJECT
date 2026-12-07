@@ -44,7 +44,7 @@ test('Geoapify requests the six pilot groups and carries source fields without c
 
 test('missing key and provider failures are explicit and no sample data is substituted', async (t) => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 429 }))
-  await assert.rejects(searchGeoapify(request, undefined, ''), /free-tier key/)
+  await assert.rejects(searchGeoapify(request, undefined, ''), /configured browser key/)
   assert.equal(fetch.mock.callCount(), 0)
   await assert.rejects(searchGeoapify(request, undefined, 'controlled-fixture'), /usage limit/)
   assert.equal(fetch.mock.callCount(), 1)

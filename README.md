@@ -77,22 +77,38 @@ the `[near-me search]` label. If the provider cannot complete the full nearby
 query, Explore can show clearly labeled partial live results from a smaller
 area. Search errors and partial results can be retried from Explore.
 
-### Local Geoapify place-discovery pilot
+### Activity discovery and GitHub Pages
 
-Overpass is the default. To opt into the Geoapify pilot, create a **Free**
-project in [Geoapify MyProjects](https://myprojects.geoapify.com/), keep billing
-disabled, and restrict the browser key to the exact local origin you will use
-(for example, `http://localhost:5173`). Geoapify's
-[API key guide](https://myprojects.geoapify.com/help/api-keys/) describes origin
-and referrer restrictions. Don't use an unrestricted key or add the key to a
-commit, screenshot, or public Pages build.
+Geoapify is the default when a browser key is configured. Explore displays the
+active provider. **Use Overpass fallback** reruns the current location search
+with Overpass. With no key configured, Explore starts on Overpass. Demo uses
+bundled data independently of both providers.
 
-Put `VITE_GEOAPIFY_API_KEY` in the ignored `.env.local` file and restart Vite.
-Open `http://localhost:5173/FINAL_PROJECT/?places=geoapify`. Remove the query
-parameter to return to Overpass. Normal production builds exclude the key and
-disable the pilot. A local production-style pilot build can use
-`npm run build -- --mode pilot` and preview on a separately allowed local
-origin. Keep that build local because the restricted browser key is visible in it.
+For local use, add `VITE_GEOAPIFY_API_KEY` to the ignored `.env.local` and restart
+Vite. Use a separate Free-plan key restricted to your exact local origin, such
+as `http://localhost:5173`. Add `?places=overpass` to the URL to start on Overpass
+for testing.
+
+For GitHub Pages:
+
+1. Create a separate Free-plan browser key in
+   [Geoapify MyProjects](https://myprojects.geoapify.com/). Use an access
+   restriction for the published origin, `https://oliveajh.github.io`. The
+   `/FINAL_PROJECT/` path is outside the origin. Follow the
+   [Geoapify API key guide](https://myprojects.geoapify.com/help/api-keys/).
+2. In the upstream repository, go to **Settings → Secrets and variables →
+   Actions → New repository secret** and save it as `GEOAPIFY_BROWSER_KEY`.
+   Keep keys out of source control, screenshots, and logs. The compiled site
+   exposes its restricted browser key to visitors by design. Keep private
+   server and supplier credentials out of Vite and Pages.
+3. Run **Deploy GitHub Pages** from the Actions tab after changing the secret.
+   In the published Explore view, confirm Geoapify is listed before switching
+   providers. Search a city and confirm places appear. Then test **Use Overpass
+   fallback**. If the secret is missing, the workflow warns and builds with
+   Overpass.
+
+See [Submission scope audit](SUBMISSION_SCOPE_AUDIT.md) for proposed scope
+revisions and open acceptance checks.
 
 - `node tests/places-pilot.mjs` runs the live Overpass benchmark with three city
   centers, four radii, a shared category crosswalk, and a cap of 40 records.
@@ -115,7 +131,7 @@ origin. Keep that build local because the restricted browser key is visible in i
   A future photo feature should verify each Commons file's license and author
   before displaying it, and preserve any required attribution and license links.
   See [Commons reuse guidance](https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia/en).
-- For controlled Geoapify browser tests, use
+- For controlled Geoapify browser tests with a configured local browser key, use
   `NEAR_ME_TEST_URL=http://localhost:5173/FINAL_PROJECT/ node tests/explore.browser.mjs --geoapify`.
   Set `NEAR_ME_WEBDRIVER` as above for Safari, or add `--live` for real provider
   smoke checks. The controlled test intercepts provider requests in the browser.

@@ -28,7 +28,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Validate app
-        run: npm run build
+        run: |
+          npm run lint
+          node --test tests/*.test.mjs
+      - name: Build Pages site
+        env:
+          VITE_GEOAPIFY_API_KEY: ${{ secrets.GEOAPIFY_BROWSER_KEY }}
+        run: |
+          if [ -z "$VITE_GEOAPIFY_API_KEY" ]; then
+            echo "::warning::GEOAPIFY_BROWSER_KEY is missing; Pages will use Overpass."
+          fi
+          npm run build
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload site artifact

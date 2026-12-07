@@ -1,6 +1,6 @@
 // Run directly for OSM. For Geoapify, import via the Vite dev origin in a browser.
 import { searchOpenStreetMap } from '../src/services/openstreetmap.ts'
-import { geoapifyPilotKey, searchGeoapify } from '../src/services/geoapify.ts'
+import { geoapifyKey, searchGeoapify } from '../src/services/geoapify.ts'
 import { pilotCategories } from '../src/domain/pilot-categories.ts'
 import { haversineMeters, milesToMeters, metersToMiles } from '../src/domain/explore.ts'
 
@@ -12,7 +12,7 @@ const cities = [
 const radii = [2, 5, 10, 20]
 
 export async function runPilot(provider = 'overpass', log = console.log, { distribute = false, searchRadii = radii } = {}) {
-  if (provider === 'geoapify' && !geoapifyPilotKey) throw new Error('Configure the free-tier Geoapify key in .env.local first.')
+  if (provider === 'geoapify' && !geoapifyKey) throw new Error('Configure the free-tier Geoapify key in .env.local first.')
   if (!['overpass', 'geoapify'].includes(provider)) throw new Error('Choose overpass or geoapify.')
   const search = provider === 'geoapify' ? searchGeoapify : searchOpenStreetMap
   const reports = []

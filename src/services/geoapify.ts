@@ -5,8 +5,8 @@ import type { Coordinates } from '../domain/models'
 import type { PlaceSearchRequest, PlaceSearchResponse, PlaceSearchResult } from './contracts'
 import { requestJson } from './request-json.ts'
 
-export const geoapifyPilotEnabled = Boolean(import.meta.env?.DEV || import.meta.env?.MODE === 'pilot')
-export const geoapifyPilotKey = geoapifyPilotEnabled ? import.meta.env.VITE_GEOAPIFY_API_KEY?.trim() : undefined
+const configuredKey = import.meta.env?.VITE_GEOAPIFY_API_KEY?.trim()
+export const geoapifyKey = configuredKey === 'YOUR_ACTUAL_API_KEY' ? undefined : configuredKey
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' ? value as Record<string, unknown> : {}
@@ -19,9 +19,9 @@ function text(value: unknown) {
 export async function searchGeoapify(
   request: PlaceSearchRequest,
   signal?: AbortSignal,
-  key = geoapifyPilotKey,
+  key = geoapifyKey,
 ): Promise<PlaceSearchResponse> {
-  if (!key) throw new Error('The Geoapify pilot needs an approved free-tier key.')
+  if (!key) throw new Error('Geoapify requires a configured browser key.')
   const { center, radiusMeters } = request
   if (!isValidCoordinates(center) || !Number.isFinite(radiusMeters) || radiusMeters <= 0) {
     throw new Error('Choose a valid location and radius.')
@@ -88,7 +88,7 @@ async function fetchPage(center: Coordinates, bias: Coordinates, radiusMeters: n
   const response = record(await requestJson('https://api.geoapify.com/v2/places?' + params, { signal },
     'Place search', 9_000, (result) => {
       if (result.status === 429) throw new Error('Place search has reached its usage limit. Try again later.')
-      if (result.status === 401 || result.status === 403) throw new Error('The pilot key is unavailable for this site.')
+      if (result.status === 401 || result.status === 403) throw new Error('Geoapify did not authorize search for this site.')
       if (!result.ok) throw new Error('Place search is temporarily unavailable. Please try again.')
     }))
   if (response.type !== 'FeatureCollection' || !Array.isArray(response.features)) {

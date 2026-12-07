@@ -28,7 +28,7 @@ import { QuoteDetails } from '../components/ActivityEditor'
 import { PlaceInfo } from '../components/PlaceInfo'
 import { WeatherPanel } from '../components/WeatherPanel'
 import { geocodeLocation, maximumOverpassRadius, searchOpenStreetMap } from '../services/openstreetmap'
-import { geoapifyPilotEnabled, geoapifyPilotKey, searchGeoapify } from '../services/geoapify'
+import { geoapifyKey, searchGeoapify } from '../services/geoapify'
 import { loadWeatherForecast } from '../services/open-meteo'
 import { currencyForCountry, formatCurrencyInput } from '../domain/currency'
 import { displayRate, displayToUsd, usdToDisplay } from '../services/pricing'
@@ -95,7 +95,9 @@ export function ExplorePage({
   onNavigateToSaved,
   onSelectCurrency,
 }: ExplorePageProps) {
-  const geoapifyPilot = geoapifyPilotEnabled && !demoMode && new URLSearchParams(window.location.search).get('places') === 'geoapify'
+  const [preferGeoapify, setPreferGeoapify] = useState(() =>
+    Boolean(geoapifyKey) && new URLSearchParams(window.location.search).get('places') !== 'overpass')
+  const useGeoapify = preferGeoapify && !demoMode
   const { code: displayCurrency, catalog: currencies } = useContext(CurrencyContext)
   const [locationQuery, setLocationQuery] = useState(initialSearch?.locationText ?? '')
   const [location, setLocation] = useState<SearchLocation | null>(
@@ -174,7 +176,7 @@ export function ExplorePage({
   const hasConfirmedHours = places.some((place) => Object.keys(place.openingHoursByDate ?? {}).length > 0)
   const applicableFilters = useMemo(() => ({
     ...filters,
-    activitySearchText: demoMode || geoapifyPilot ? filters.activitySearchText : '',
+    activitySearchText: demoMode || useGeoapify ? filters.activitySearchText : '',
     minimumRating: hasRatings ? filters.minimumRating : null,
     maximumPriceLevel: hasPriceLevels ? filters.maximumPriceLevel : null,
     maximumExactPriceUsdPerPerson: hasQuotes ? filters.maximumExactPriceUsdPerPerson : null,
@@ -182,7 +184,7 @@ export function ExplorePage({
     sortBy: ((filters.sortBy === 'highest-rated' && !hasRatings) ||
       (filters.sortBy === 'lowest-price-level' && !hasPriceLevels) ||
       (filters.sortBy === 'lowest-exact-price' && !hasQuotes)) ? 'closest' as const : filters.sortBy,
-  }), [demoMode, filters, geoapifyPilot, hasConfirmedHours, hasPriceLevels, hasQuotes, hasRatings])
+  }), [demoMode, filters, useGeoapify, hasConfirmedHours, hasPriceLevels, hasQuotes, hasRatings])
   const filteredPlaces = useMemo(() => {
     if (!location) {
       return []
@@ -191,10 +193,10 @@ export function ExplorePage({
     return filterAndSortPlaces(places, location, applicableFilters)
   }, [applicableFilters, location, places])
   const additionalPlaces = useMemo(() => {
-    if (!location || demoMode || geoapifyPilot || expansionMeters < 100 || dataset?.center !== locationKey(location)) return []
+    if (!location || demoMode || useGeoapify || expansionMeters < 100 || dataset?.center !== locationKey(location)) return []
     return filterAndSortPlaces(places, location, { ...applicableFilters, radius: expandedRadius })
       .filter((place) => place.distanceMeters > radiusMeters)
-  }, [applicableFilters, dataset, demoMode, expansionMeters, geoapifyPilot, expandedRadius, location, places, radiusMeters])
+  }, [applicableFilters, dataset, demoMode, expansionMeters, useGeoapify, expandedRadius, location, places, radiusMeters])
   const categories = [...new Map(places.map((place) => [place.categoryId, place.category])).entries()]
     .sort((left, right) => left[1].localeCompare(right[1]))
   const providerNames = [...new Set(places.flatMap((place) => place.providerOffers.map((offer) => offer.providerName)))]
@@ -234,7 +236,7 @@ export function ExplorePage({
     }
   }, [demoMode])
 
-  const runSearch = useCallback(async (savedSearch?: SavedSearch, selectedLocation?: SearchLocation, selectedFilters?: SearchFilters, forceRefresh = false) => {
+  const runSearch = useCallback(async (savedSearch?: SavedSearch, selectedLocation?: SearchLocation, selectedFilters?: SearchFilters, forceRefresh = false, useGeoapifyForSearch = useGeoapify) => {
     const activeLocation = selectedLocation ?? (savedSearch
       ? { ...savedSearch.coordinates, label: savedSearch.locationText, countryCode: savedSearch.countryCode }
       : location)
@@ -264,8 +266,8 @@ export function ExplorePage({
     const center = locationKey(activeLocation)
     const newLocation = !location || locationKey(location) !== center
     const query = activeFilters.activitySearchText.trim()
-    const cacheKey = JSON.stringify([center, geoapifyPilot ? '' : query.toLocaleLowerCase()])
-    const buffer = geoapifyPilot ? 0 : milesToMeters(5)
+    const cacheKey = JSON.stringify([center, useGeoapifyForSearch, useGeoapifyForSearch ? '' : query.toLocaleLowerCase()])
+    const buffer = useGeoapifyForSearch ? 0 : milesToMeters(5)
     const requestRadius = radiusToMeters(activeFilters.radius, activeFilters.distanceUnit) + buffer
     const cached = activityCache.current.get(cacheKey)
     const requiredRadius = Math.min(radiusToMeters(activeFilters.radius, activeFilters.distanceUnit), maximumOverpassRadius)
@@ -280,7 +282,7 @@ export function ExplorePage({
     setRadiusError(null)
     setSearchError(null)
     setSelectedPlaceId(null)
-    if (newLocation) setDataset(null)
+    if (newLocation || useGeoapifyForSearch !== useGeoapify) setDataset(null)
     if (newLocation || !weatherRequest.current) void fetchWeather(activeLocation)
 
     if (demoMode) {
@@ -299,9 +301,9 @@ export function ExplorePage({
 
     setIsSearching(true)
     try {
-      const search = geoapifyPilot ? searchGeoapify : searchOpenStreetMap
+      const search = useGeoapifyForSearch ? searchGeoapify : searchOpenStreetMap
       const response = await search({ center: activeLocation, radiusMeters: Math.min(requestRadius, maximumOverpassRadius),
-        distribute: geoapifyPilot, activityQuery: geoapifyPilot ? undefined : query || undefined }, request.signal)
+        distribute: useGeoapifyForSearch, activityQuery: useGeoapifyForSearch ? undefined : query || undefined }, request.signal)
       if (request.signal.aborted) return
       const next = { ...response, center, query, requestRadius }
       const cache = activityCache.current
@@ -314,7 +316,7 @@ export function ExplorePage({
     } finally {
       if (!request.signal.aborted) setIsSearching(false)
     }
-  }, [dataset, demoMode, fetchWeather, filters, geoapifyPilot, hasConfirmedHours, location, radiusError])
+  }, [dataset, demoMode, fetchWeather, filters, useGeoapify, hasConfirmedHours, location, radiusError])
 
   useEffect(() => {
     if (!initialSearch || restoredSearchId.current === initialSearch.id) {
@@ -682,17 +684,25 @@ export function ExplorePage({
                 Retry activity search
               </button>
             )}
-            {geoapifyPilot && <p className="field-note">Geoapify pilot · <a href="https://www.geoapify.com/">Powered by Geoapify</a>
-              {' · '}<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>.
-              {!geoapifyPilotKey && ' Configure a restricted free-tier key for this pilot.'}
-            </p>}
+            {!demoMode && <div className="field-note">
+              {useGeoapify ? <><a href="https://www.geoapify.com/">Powered by Geoapify</a>
+                {' · '}<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></> :
+                <>Overpass fallback · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></>}
+              {geoapifyKey && <>{' · '}<button className="text-button" type="button" disabled={Boolean(location && radiusError)}
+                onClick={() => {
+                  setPreferGeoapify(!useGeoapify)
+                  if (location) void runSearch(undefined, location, filters, false, !useGeoapify)
+                }}>
+                {useGeoapify ? 'Use Overpass fallback' : 'Use Geoapify'}
+              </button></>}
+            </div>}
             {location && dataset && !demoMode && <p className="field-note">
               Requested radius: {filters.radius} {filters.distanceUnit}. Provider query radius:{' '}
               {formatDistance(dataset.effectiveRadiusMeters, filters.distanceUnit)}.
-              {geoapifyPilot ? ' Showing a selection of places.' : ' Coverage may vary within this area.'}
+              {useGeoapify ? ' Showing a selection of places.' : ' Coverage may vary within this area.'}
             </p>}
-            {geoapifyPilot && dataset?.resultLimitReached && <p className="field-note">Result limit reached. More places may be available in this area.</p>}
-            {coveragePartial && (!geoapifyPilot || Boolean(dataset?.failedQueryCount)) && (
+            {useGeoapify && dataset?.resultLimitReached && <p className="field-note">Result limit reached. More places may be available in this area.</p>}
+            {coveragePartial && (!useGeoapify || Boolean(dataset?.failedQueryCount)) && (
               <p className="partial-coverage" role="status">
                 {dataset?.failedQueryCount
                   ? 'The provider could not complete the full search. Showing partial live results.'
@@ -869,7 +879,7 @@ export function ExplorePage({
                 </select>
               </div>
               {radiusError && <p className="inline-error" id="radius-error" role="alert">{radiusError}</p>}
-              {geoapifyPilot && dataset && !isSearching && !radiusError && radiusMeters > dataset.effectiveRadiusMeters && (
+              {useGeoapify && dataset && !isSearching && !radiusError && radiusMeters > dataset.effectiveRadiusMeters && (
                 <p className="field-note">Select Search activities to look farther out.</p>
               )}
             </fieldset>
@@ -886,7 +896,7 @@ export function ExplorePage({
                 placeholder="Museums, hiking, live music…"
                 value={filters.activitySearchText}
               />
-              <p className="field-note">{geoapifyPilot ? 'Filter nearby places by name or type.' :
+              <p className="field-note">{useGeoapify ? 'Filter nearby places by name or type.' :
                 'Search activity names and types. Leave blank to show nearby places.'}</p>
             </fieldset>
 
@@ -1083,7 +1093,7 @@ export function ExplorePage({
               {hasPriceLevels && <option value="lowest-price-level">Lowest price level</option>}
               {hasQuotes && <option value="lowest-exact-price">Lowest exact ticket price</option>}
             </select>
-            {geoapifyPilot && dataset && <p className="field-note" role="status">
+            {useGeoapify && dataset && <p className="field-note" role="status">
               {filteredPlaces.length} places match these filters
             </p>}
             <button
