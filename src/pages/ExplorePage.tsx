@@ -646,6 +646,7 @@ export function ExplorePage({
           </div>
           <div className="map-display">
             <ActivityMap
+              showTiles={!demoMode}
               center={location}
               distanceUnit={filters.distanceUnit}
               onSelectPlace={setSelectedPlaceId}
@@ -701,6 +702,9 @@ export function ExplorePage({
               {formatDistance(dataset.effectiveRadiusMeters, filters.distanceUnit)}.
               {useGeoapify ? ' Showing a selection of places.' : ' Coverage may vary within this area.'}
             </p>}
+            {!demoMode && dataset && radiusMeters > maximumOverpassRadius && (
+              <p className="partial-coverage" role="status">Partial coverage. This provider searches a smaller area than requested.</p>
+            )}
             {useGeoapify && dataset?.resultLimitReached && <p className="field-note">Result limit reached. More places may be available in this area.</p>}
             {coveragePartial && (!useGeoapify || Boolean(dataset?.failedQueryCount)) && (
               <p className="partial-coverage" role="status">

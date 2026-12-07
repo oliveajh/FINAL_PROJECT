@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { activityDraft, activityEnd, budgetStatus, localOccurrences, newPlan, openingStatus, planWeather, totals, weatherFit } from '../src/domain/planning.ts'
+import { activityCost, activityDraft, activityEnd, budgetStatus, localOccurrences, newPlan, openingStatus, planWeather, totals, weatherFit } from '../src/domain/planning.ts'
 
 const date = '2026-01-03'
 
@@ -19,6 +19,7 @@ test('multiplies ticket counts, uses stored rates and keeps a complete total', (
   plan.scheduledActivities = [a, b]
   assert.equal(totals([a]).usd, 75)
   assert.equal(totals([b]).usd, 55)
+  assert.deepEqual([...activityCost(b).originalTotals], [['EUR', 50]])
   assert.deepEqual(totals([a, b]), { usd: 130, unknown: 0, fees: false, estimated: false, converted: true })
   assert.deepEqual(budgetStatus(plan), { incomplete: false, over: -10, state: 'none' })
 })
@@ -78,4 +79,34 @@ test('hourly weather takes precedence and adverse weather takes priority over un
   assert.equal(fit([]).hourlyUnavailable, true)
   assert.equal(planWeather(['Weather unknown', fit([]).label]), 'Not weather fit')
   assert.equal(weatherFit(activity, 'any').label, 'Weather unknown')
+})
+
+test('separate sunny and rainy plans classify exactly the specification precipitation probabilities', () => {
+  const plan = newPlan('Weather validation')
+  const outdoor = { ...activityDraft(plan, date), setting: 'outdoor' }
+  const indoor = { ...activityDraft(plan, date), setting: 'indoor' }
+  function labels(precipitationProbabilityPct) {
+    const forecast = {
+      availableStartDate: date, availableEndDate: date,
+      daily: [{ date, precipitationProbabilityPct: 15 }],
+      hourly: [{ time: date + 'T10:00', precipitationProbabilityPct }],
+    }
+    return [weatherFit(outdoor, 'sunny-outdoor', forecast).label, weatherFit(indoor, 'rainy-indoor', forecast).label]
+  }
+  assert.deepEqual(labels(80), ['Not weather fit', 'Weather fit'])
+  assert.deepEqual(labels(20), ['Weather fit', ''])
+  assert.deepEqual(labels(35), ['', ''])
+  assert.deepEqual(labels(40), ['', ''])
+})
+
+test('three exact quotes give USD 70 known with one unknown and a USD 10 budget overage', () => {
+  const plan = { ...newPlan('Budget validation'), tripBudgetUsd: 60 }
+  plan.scheduledActivities = [
+    ...[20, 35, 15].map((amount) => ({ ...activityDraft(plan, date), selectedOfferSnapshots: [quote('Adult', amount)] })),
+    activityDraft(plan, date),
+  ]
+  const total = totals(plan.scheduledActivities)
+  assert.equal(total.usd, 70)
+  assert.equal(total.unknown, 1)
+  assert.deepEqual(budgetStatus(plan), { incomplete: true, over: 10, state: 'over-budget-incomplete' })
 })

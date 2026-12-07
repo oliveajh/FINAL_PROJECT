@@ -16,7 +16,7 @@ const sample = {
 test('Geoapify requests the six pilot groups and carries source fields without creating estimates', async (t) => {
   t.mock.method(globalThis, 'fetch', async (url) => {
     const params = new URL(url).searchParams
-    assert.equal(params.get('filter'), 'circle:-111.891,40.7608,3219')
+    assert.equal(params.get('filter'), 'circle:-111.891,40.7608,3218.688')
     assert.equal(params.get('limit'), '3')
     for (const key of ['entertainment.museum', 'leisure.park', 'tourism.attraction',
       'catering.restaurant', 'tourism.sights', 'natural']) assert.ok(params.get('categories').includes(key))
@@ -70,7 +70,7 @@ test('a capped center triggers four outer samples in the same circle and dedupli
     const bias = params.get('bias')
     queries.push(bias)
     assert.equal(params.get('limit'), '20')
-    assert.equal(params.get('filter'), 'circle:-111.891,40.7608,3219')
+    assert.equal(params.get('filter'), 'circle:-111.891,40.7608,3218.688')
     if (queries.length === 2) return new Response(null, { status: 503 })
     const properties = queries.length === 1
       ? Array.from({ length: 20 }, (_, i) => ({ ...sample, place_id: String(i) }))

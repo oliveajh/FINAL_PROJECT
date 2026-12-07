@@ -88,3 +88,33 @@ test('an overloaded regional query can return clearly marked partial live result
   assert.equal(data.failedQueryCount, 1)
   assert.deepEqual(data.places.map((place) => place.name), ['Live museum'])
 })
+
+test('unknown ratings, prices and opening hours follow the validation rules', () => {
+  const date = '2027-01-01'
+  const quote = (originalAmount, priceStatus = 'exact') => ({
+    originalAmount, priceStatus, providerName: 'Demo provider', originalCurrency: 'USD', ticketType: 'Adult', applicability: 'confirmed',
+  })
+  const base = { name: 'Fixture place', coordinates: center, categoryId: 'museum', providerOffers: [] }
+  const places = [
+    { ...base, providerPlaceId: 'unknown' },
+    { ...base, providerPlaceId: 'starting', providerOffers: [quote(25, 'starting')], openingHoursStatusByDate: { [date]: 'variable' } },
+    { ...base, providerPlaceId: 'above', priceLevel: 3, rating: { value: 4 }, providerOffers: [quote(45)] },
+    { ...base, providerPlaceId: 'qualifies', priceLevel: 1, rating: { value: 5 }, providerOffers: [quote(39)],
+      openingHoursByDate: { [date]: [{ opensAt: '09:00', closesAt: '18:00' }] } },
+  ]
+  const filters = { radius: 10, distanceUnit: 'miles', activitySearchText: '', minimumRating: null,
+    maximumPriceLevel: null, maximumExactPriceUsdPerPerson: null, providerIds: [], includeUnknownPriceInformation: true,
+    openOnDate: null, openFromTime: '', openUntilTime: '', sortBy: 'closest' }
+  const ids = (patch = {}) => filterAndSortPlaces(places, center, { ...filters, ...patch }).map((place) => place.providerPlaceId)
+  assert.equal(ids().length, 4)
+  assert.deepEqual(ids({ minimumRating: 4 }), ['above', 'qualifies'])
+  assert.deepEqual(ids({ maximumPriceLevel: 1 }), ['unknown', 'starting', 'qualifies'])
+  assert.deepEqual(ids({ maximumPriceLevel: 1, includeUnknownPriceInformation: false }), ['qualifies'])
+  assert.deepEqual(ids({ maximumExactPriceUsdPerPerson: 40 }), ['unknown', 'starting', 'qualifies'])
+  assert.deepEqual(ids({ maximumExactPriceUsdPerPerson: 40, includeUnknownPriceInformation: false }), ['qualifies'])
+  assert.deepEqual(ids({ includeUnknownPriceInformation: false }), ids())
+  for (const sortBy of ['highest-rated', 'lowest-price-level', 'lowest-exact-price']) {
+    assert.deepEqual(ids({ sortBy }), ['qualifies', 'above', 'unknown', 'starting'])
+  }
+  assert.deepEqual(ids({ openOnDate: date }), ['qualifies'])
+})

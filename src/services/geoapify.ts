@@ -80,7 +80,7 @@ export async function searchGeoapify(
 async function fetchPage(center: Coordinates, bias: Coordinates, radiusMeters: number, limit: number, key: string, signal?: AbortSignal) {
   const params = new URLSearchParams({
     categories: pilotCategories.flatMap((category) => category.geo).join(','),
-    filter: `circle:${center.longitude},${center.latitude},${Math.ceil(radiusMeters)}`,
+    filter: `circle:${center.longitude},${center.latitude},${radiusMeters}`,
     bias: `proximity:${bias.longitude},${bias.latitude}`,
     limit: String(limit),
     apiKey: key,

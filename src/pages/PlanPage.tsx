@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from 'react'
 import { ActivityEditor, QuoteDetails } from '../components/ActivityEditor'
 import { DisplayPrice } from '../components/DisplayPrice'
-import { CurrencyContext } from '../components/currency-context'
+import { CurrencyContext, money } from '../components/currency-context'
 import { DEMO_WEATHER, demoTravelMinutes } from '../demo/demo-data'
 import type { AppState, Plan, SavedActivity, ScheduledActivity } from '../domain/models'
 import { activityCost, activityDraft, activityEnd, budgetStatus, clockLabel, dateKey, dateLabel, localOccurrences,
@@ -429,6 +429,7 @@ export function PlanPage({ state, activities, lists, demo, pendingActivity, onPe
             const end = activityEnd(activity)
             const fit = weather(activity)
             const forecast = forecastFor(activity)
+            const originalTotals = activityCost(activity).originalTotals
             return <article key={activity.id} className="plan-event" draggable onDragStart={(event) =>
               event.dataTransfer.setData('application/x-near-me-scheduled', activity.id)}>
               <button type="button" className="plan-event-title" aria-label={`Edit ${activity.name}`} onClick={() =>
@@ -448,6 +449,8 @@ export function PlanPage({ state, activities, lists, demo, pendingActivity, onPe
                     forecast ? 'Fresh forecast' : 'Forecast unavailable'}</p>}
                 {forecast && <p>Forecast coverage {dateLabel(forecast.availableStartDate)} – {dateLabel(forecast.availableEndDate)}</p>}
                 <p><Cost activities={[activity]} hideUnknown /></p>
+                {[...originalTotals].map(([currency, amount]) =>
+                  <p key={currency}>Known quoted total in {currency}: {money(amount, currency)}</p>)}
                 {activity.selectedOfferSnapshots.map((offer) => <div key={offer.id}>
                   {activity.unmatchedQuoteIds?.includes(offer.id) && <p>Historical quote · No confirmed replacement found</p>}
                   <QuoteDetails offer={offer} count={activity.ticketCounts[ticketKey(offer.ticketType)]} />
@@ -455,8 +458,8 @@ export function PlanPage({ state, activities, lists, demo, pendingActivity, onPe
                 {activity.availableOffers?.filter((offer) => offer.priceStatus === 'starting' &&
                   !activity.selectedOfferSnapshots.some((snapshot) => snapshot.id === offer.id)).map((offer) =>
                   <QuoteDetails key={offer.id} offer={offer} />)}
-                <button type="button" onClick={() => removeActivity(activity)}>Remove activity</button>
               </details>
+              <button className="plan-remove-button" type="button" onClick={() => removeActivity(activity)}>Remove from plan</button>
             </article>
           })}
         </section>)}</div>

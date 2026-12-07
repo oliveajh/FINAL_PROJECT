@@ -1,0 +1,27 @@
+# Final specification validation
+
+Audit date is December 6, 2026. The original requirements and expected results remain in [spec.md](spec.md#validation-plan). Every validation row has a classification. An entry marked NOT TESTED may contain partial evidence, with the missing part identified. A controlled or Demo result applies only to that setup.
+
+## Coverage and evidence
+
+- [Validation plan](spec.md#validation-plan) records the 14 additional scenario rows and 11 cross-cutting checks. [Validation cases](spec.md#validation-cases) records the results for all 26 numbered cases. Of 161 checks, 118 are PASS, 2 are FAIL, 22 are BLOCKED, and 19 are NOT TESTED. Counts are by check row; controls with partial evidence remain open when the full expected result was not exercised.
+- Chromium production preview verified the controlled Explore lifecycle, including failed provider response, stalled response body, retry, and stale-response protection. The previous published release verified authenticated Geoapify and the live Overpass fallback. A new published-origin Geoapify request confirmed acceptance of a decimal radius; the updated app’s actual wire value and large-radius disclosure were checked in Chromium with controlled responses.
+- Controlled Chromium Trip used the specified road-time matrix. The visible suggestion was **H → A → B → C, 9 minutes** and the stored route remained **H → C → B → A** until Apply. Chromium also verified the return-to-origin request, unsupported walking optimization, manual reorder, independent Trip settings, and preserving scheduled activities after changing the plan date range. The missing A → B leg was explicitly labeled and excluded from the total. A separate live OSRM request returned a four-by-four matrix.
+- Chromium Plan and Demo verified drag defaults, independent plan duplication, persistence after reentering Demo following reload, quote-refresh decline and acceptance, desktop and phone planning, and saved-drawer focus return. Chromium also verified the New York-to-Los Angeles system-zone override, both DST editor cases, direct calendar removal and confirmation, saving one Museum of Art record to two lists, and exercising all Demo tabs with zero external requests after going offline. A controlled currency fixture verified USD 130.00, EUR 50.00 and JPY 19,500. The live public rate feed returned 166 codes and all appeared as enabled selector options.
+- Current automated evidence (54 passing tests) is reproducible with `node --test tests/*.test.mjs`. The exact radius and filter-related fixtures are in [explore-lifecycle.test.mjs](tests/explore-lifecycle.test.mjs) and [geoapify.test.mjs](tests/geoapify.test.mjs). The exact budget and weather inputs are in [planning.test.mjs](tests/planning.test.mjs). The routing and Calendar fixtures are in [phase4.test.mjs](tests/phase4.test.mjs) and [google-calendar.test.mjs](tests/google-calendar.test.mjs). Storage and conversion coverage is in [remediation.test.mjs](tests/remediation.test.mjs) and [currency.test.mjs](tests/currency.test.mjs).
+- For the controlled Explore browser suite, serve a production preview on port 4191 with Chromium DevTools Protocol on port 9227 and run `node tests/explore.browser.mjs`. For the configured Geoapify browser workflow, follow the [README](README.md#activity-discovery-and-github-pages).
+- Safari WebDriver returned a session-creation timeout. Edge, Firefox, a screen-reader test session, a configured OAuth test calendar, and authorized live supplier integration were unavailable. Calendar event creation, deletion, and token handling during live authorization were not signed off.
+
+## Remaining failures and estimated effort
+
+| Severity | Observed gap | Estimated effort |
+|---|---|---|
+| High | The 3,000-mile input can be displayed, but the live query is capped at 50,000 meters. Coverage across the selected provider areas is unmet. | 2–4 engineering days to design and validate bounded multi-area search within quota. A provider-aligned radius and explicit sampling policy require approval. |
+| Medium | The live comparison shows each plan’s own costs, count and weather, but reports travel time unavailable even for a routable multi-stop itinerary. | 1–2 engineering days to reuse per-plan route estimates in comparison, preserve their date and mode inputs, and cover partial results. |
+| Medium | Trip shows leg endpoints, distances, durations and missing legs. Detailed driving instructions and independent per-day totals still lack complete acceptance evidence. | 1–2 engineering days for directions and day-level display and browser checks. |
+
+Remaining acceptance work is estimated at 2–3 engineering days for browser, accessibility, controls, and storage scenarios once the test setup is available. Allow another 0.5–1 engineering day for OAuth and Calendar import verification after credentials and a test calendar are provided. Authorized supplier onboarding and external approval are separate dependencies.
+
+## Scope proposals for approval
+
+Keep the [submission scope proposals](SUBMISSION_SCOPE_AUDIT.md) separate from this result. In particular, approve any proposed provider coverage cap and Overpass fallback search bounds, local activity-text filtering, source-dependent price/rating/hour controls, driving-only live routes, or .ics-first Calendar submission before changing any expected outcome. Approved scope changes would require rerunning the affected cases. None of these proposals was applied to the original requirements.

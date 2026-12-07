@@ -251,7 +251,8 @@ function compareKnownAscending(left: number | undefined, right: number | undefin
 }
 
 function compareKnownDescending(left: number | undefined, right: number | undefined): number {
-  return compareKnownAscending(right, left)
+  if (left === undefined || right === undefined) return compareKnownAscending(left, right)
+  return right - left
 }
 
 function toRadians(degrees: number): number {

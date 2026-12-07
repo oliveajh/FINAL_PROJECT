@@ -1,5 +1,6 @@
 import type { RouteLeg, RouteResult } from '../domain/models'
 import type { RouteProvider, RouteRequest } from './contracts'
+import { requestJson } from './request-json.ts'
 
 const speedMph = {
   driving: 30,
@@ -79,34 +80,74 @@ export class OpenStreetMapRouteProvider implements RouteProvider {
       ? [...request.stops, request.stops[0]] : request.stops
     if (stops.length < 2) return { legs: [], totalDistanceMeters: 0, totalDurationSeconds: 0 }
     const coordinates = stops.map((stop) => `${stop.coordinates.longitude},${stop.coordinates.latitude}`).join(';')
-    const response = await fetch(`https://router.project-osrm.org/route/v1/driving/${coordinates}?overview=false&steps=false`)
-    if (!response.ok) throw new Error('OpenStreetMap routing is temporarily unavailable. Try again later.')
-    const data: unknown = await response.json()
+    const data = await requestJson(
+      `https://router.project-osrm.org/route/v1/driving/${coordinates}?overview=false&steps=false`,
+      {}, 'Driving route', 12_000, (response) => {
+        if (!response.ok) throw new Error('OpenStreetMap routing is temporarily unavailable. Try again later.')
+      },
+    )
     if (!data || typeof data !== 'object' || !('routes' in data) || !Array.isArray(data.routes) || !data.routes[0] || !('legs' in data.routes[0]) || !Array.isArray(data.routes[0].legs)) {
       throw new Error('OpenStreetMap routing returned no route.')
     }
-    const routeLegs = data.routes[0].legs as Array<{ distance: number; duration: number }>
-    const legs = routeLegs.flatMap((leg, index) => {
-      const from = stops[index]
-      const to = stops[index + 1]
-      return from && to && Number.isFinite(leg.distance) && Number.isFinite(leg.duration)
-        ? [{ fromStopId: from.id, toStopId: to.id, distanceMeters: leg.distance, durationSeconds: leg.duration }] : []
+    const routeLegs = data.routes[0].legs as Array<{ distance: number; duration: number } | null>
+    const legs: RouteLeg[] = []
+    const unavailableLegs: NonNullable<RouteResult['unavailableLegs']> = []
+    stops.slice(1).forEach((to, index) => {
+      const pair = { fromStopId: stops[index].id, toStopId: to.id }
+      const leg = routeLegs[index]
+      if (leg && Number.isFinite(leg.distance) && leg.distance >= 0 && Number.isFinite(leg.duration) && leg.duration >= 0) {
+        legs.push({ ...pair, distanceMeters: leg.distance, durationSeconds: leg.duration })
+      } else {
+        unavailableLegs.push(pair)
+      }
     })
-    return { legs, totalDistanceMeters: legs.reduce((sum, leg) => sum + leg.distanceMeters, 0),
+    return { legs, unavailableLegs, totalDistanceMeters: legs.reduce((sum, leg) => sum + leg.distanceMeters, 0),
       totalDurationSeconds: legs.reduce((sum, leg) => sum + leg.durationSeconds, 0) }
   }
 
   async suggestOrder(request: RouteRequest): Promise<string[] | null> {
     if (request.stops.length < 3) return request.stops.map((stop) => stop.id)
     if (request.travelMode !== 'driving') return null
+    // A small day can be optimized exactly from pairwise road times.
+    // OSRM Trip's open-route mode pins both endpoints, but only our origin is fixed.
+    if (request.stops.length > 8) return null
     const coords = request.stops.map((stop) => `${stop.coordinates.longitude},${stop.coordinates.latitude}`).join(';')
-    const response = await fetch(`https://router.project-osrm.org/trip/v1/driving/${coords}?roundtrip=false&source=first&destination=last&overview=false`)
-    if (!response.ok) return null
-    const data: unknown = await response.json()
-    if (!data || typeof data !== 'object' || !('trips' in data) || !Array.isArray(data.trips) || !data.trips[0] || !('waypoints' in data) || !Array.isArray(data.waypoints)) return null
-    const order = (data.waypoints as Array<{ waypoint_index: number }>).map((point) => point.waypoint_index)
-    if (order.length !== request.stops.length || new Set(order).size !== order.length || order.some((index) => !Number.isInteger(index) || index < 0 || index >= request.stops.length)) return null
-    return order.map((index) => request.stops[index].id)
+    const data = await requestJson(
+      `https://router.project-osrm.org/table/v1/driving/${coords}?annotations=duration`,
+      {}, 'Route suggestions', 12_000, (response) => {
+        if (!response.ok) throw new Error('Route order suggestions unavailable.')
+      },
+    )
+    if (!data || typeof data !== 'object' || !('durations' in data) || !Array.isArray(data.durations)) return null
+    const durations = data.durations as unknown[]
+    const indices = request.stops.map((_, index) => index)
+    let shortest = Infinity
+    const best: { order?: number[] } = {}
+
+    function duration(from: number, to: number) {
+      const row = durations[from]
+      const value: unknown = Array.isArray(row) ? row[to] : undefined
+      return typeof value === 'number' && value >= 0 && Number.isFinite(value) ? value : Infinity
+    }
+
+    function visit(order: number[], remaining: number[], seconds: number) {
+      if (seconds >= shortest) return
+      const last = order[order.length - 1]
+      if (remaining.length === 0) {
+        const total = seconds + (request.returnToOrigin ? duration(last, 0) : 0)
+        if (total < shortest) {
+          shortest = total
+          best.order = order
+        }
+        return
+      }
+      for (const next of remaining) {
+        visit([...order, next], remaining.filter((index) => index !== next), seconds + duration(last, next))
+      }
+    }
+
+    visit([0], indices.slice(1), 0)
+    return best.order?.map((index) => request.stops[index].id) ?? null
   }
 }
 

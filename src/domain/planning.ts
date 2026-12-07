@@ -109,6 +109,7 @@ export function applicable(offer: ProviderOffer, activity: ScheduledActivity) {
 
 export function activityCost(activity: ScheduledActivity) {
   let knownUsd = 0
+  const originalTotals = new Map<string, number>()
   let unknown = false
   let fees = false
   let converted = false
@@ -124,6 +125,10 @@ export function activityCost(activity: ScheduledActivity) {
     }
     exact = true
     fees ||= quote.taxesAndFees !== 'included'
+    if (quote.originalCurrency && quote.originalCurrency !== 'USD' && quote.originalAmount !== null &&
+      Number.isFinite(quote.originalAmount) && quote.originalAmount >= 0) {
+      originalTotals.set(quote.originalCurrency, (originalTotals.get(quote.originalCurrency) ?? 0) + quote.originalAmount * count)
+    }
     const usd = quoteUsd(quote)
     if (usd === undefined) {
       unknown = true
@@ -138,7 +143,7 @@ export function activityCost(activity: ScheduledActivity) {
     knownUsd = activity.userCostEstimateUsd!
     unknown = false
   }
-  return { knownUsd, known: known || estimated, unknown: unknown || (!exact && !estimated), fees, converted, estimated }
+  return { knownUsd, originalTotals, known: known || estimated, unknown: unknown || (!exact && !estimated), fees, converted, estimated }
 }
 
 function roundUsd(amount: number) {

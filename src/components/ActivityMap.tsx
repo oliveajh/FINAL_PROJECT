@@ -9,20 +9,21 @@ interface ActivityMapProps {
   center: SearchLocation | null
   radiusMeters: number
   distanceUnit: DistanceUnit
+  showTiles: boolean
   places: ExploreResult[]
   selectedPlaceId: string | null
   onSelectPlace: (placeId: string) => void
 }
 
-export function ActivityMap({ center, radiusMeters, distanceUnit, places, selectedPlaceId, onSelectPlace }: ActivityMapProps) {
+export function ActivityMap({ center, radiusMeters, distanceUnit, showTiles, places, selectedPlaceId, onSelectPlace }: ActivityMapProps) {
   const mapCenter = center ?? { label: 'Provo, Utah', latitude: 40.2338, longitude: -111.6585 }
   const radius = distanceUnit === 'miles' ? `${(radiusMeters / 1609.344).toFixed(1)} miles` : `${(radiusMeters / 1000).toFixed(1)} kilometers`
   return <div className="google-map-frame osm-map-frame">
     <MapContainer center={[mapCenter.latitude, mapCenter.longitude]} zoom={center ? zoomForRadius(radiusMeters) : 11} scrollWheelZoom className="openstreetmap-map">
-      <TileLayer
+      {showTiles && <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-      />
+      />}
       <MapViewport center={mapCenter} radiusMeters={center ? radiusMeters : 0} />
       {center && <Circle center={[center.latitude, center.longitude]} radius={radiusMeters} pathOptions={{ color: '#be6243', fillOpacity: 0.08 }} />}
       {places.map((place, index) => <Marker
@@ -32,7 +33,7 @@ export function ActivityMap({ center, radiusMeters, distanceUnit, places, select
         eventHandlers={{ click: () => onSelectPlace(place.providerPlaceId) }}
       ><Popup><strong>{index + 1}. {place.name}</strong><br />{place.category}</Popup></Marker>)}
     </MapContainer>
-    <div className="osm-map-caption">{center ? `Requested search area: ${radius} around ${center.label}` : 'Map ready · Search a location to find nearby activities'} · © OpenStreetMap contributors</div>
+    <div className="osm-map-caption">{center ? `Requested search area: ${radius} around ${center.label}` : 'Map ready · Search a location to find nearby activities'}{showTiles && ' · © OpenStreetMap contributors'}</div>
   </div>
 }
 

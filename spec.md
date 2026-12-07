@@ -528,24 +528,40 @@ After implementation, run every numbered case under [Validation cases](#validati
 
 Check the main workflows in current Chrome, Edge, Firefox, and Safari. Check phone and desktop layouts, keyboard-only operation, and screen-reader announcements. Verify that the default measurement units are US customary, metric settings update measurement values and labels, and budget/filter inputs show the selected display currency while their stored/comparison amounts use USD. Verify the destination-local currency default, manual selection, rate source and timestamp, and missing-rate fallback. Check device time format, the navigation bar on each tab, and trip switching from both Plan and Trip. Check that counts, ratings, percentages, and local times have readable labels or context.
 
-| What to test | What should happen | How to verify |
-|---|---|---|
-| Search for an ambiguous location, an unrecognized location, and a valid location with no activities. If geolocation is offered, deny permission and simulate a timeout. | An ambiguous match requires a choice before querying Places. A failed lookup or geolocation attempt preserves the last valid location. Empty results show the active radius and filters. | Compare the map center and search fields before and after each attempt, and record whether a Places request was made. |
-| Use places just inside, exactly on, and just outside the search radius. Include a result with invalid coordinates. Exercise radius presets and both unit settings. | The boundary result is included, the outside result is excluded, and invalid coordinates produce no map marker or route stop. Radius requests use the correct meter value. | Calculate fixture distances independently and compare result IDs, markers, route stops, and request parameters. |
-| Combine category, minimum rating, maximum price level, provider selection, exact price, and open-on-date filtering. Include an exact quote equal to the cap, an unconfirmed quote, and distinct activities with the same name. Save the search and reopen it after a refresh. | Each filter applies its own rule. The qualifying quote at the cap is included, unconfirmed quotes follow the unknown-price setting, and unrelated offers remain separate. The saved search restores its settings and reruns. | Compare results and sort order against fixture IDs, check rating source and offer attribution, and compare the restored controls and outgoing request with the saved settings. |
-| Try the stated minimum and maximum values, then values outside the supported bounds. Include fractional trip days, invalid duration increments, and names over their character limits. | Supported boundary values are accepted. Invalid entries receive feedback and do not become saved values or invalid API inputs. | Inspect feedback and confirm stored values and outgoing requests after each submission. |
-| Create, rename, and delete a list and a plan. Search saved activities from Plan, add activities by drag and by keyboard, then edit, move, and remove them. Duplicate the plan and edit its copy. | Both scheduling paths work. Dragging uses 10:00 a.m. local time and a 60-minute duration. Edits show feedback, duplicated plans can be edited independently, and entities that remain saved survive reload. | Compare activity IDs, schedules, and route order across plans before and after edits and reload. Check that focus and screen-reader feedback work during the same flow. |
-| Give an activity an hourly precipitation probability different from the daily value, then remove hourly data. Test at 30%, at 40%, above 40%, and beyond forecast coverage. Mix an outdoor rain notice and a missing forecast in one plan. | Hourly data takes precedence. Daily fallback is identified. Thresholds follow the selected profile, uncovered dates show `Weather unknown`, and a rain-related mismatch takes precedence over unknown in the plan summary. | Compare activity and plan labels to the fixture values and confirm the scheduled dates and activities are preserved. |
-| Check an activity that ends at closing and another that extends past closing or across a gap between opening intervals. Include a place with no reservation information. | Ending at closing fits the interval. A schedule that extends outside the interval shows the opening-hours warning and stays scheduled. Reservation guidance appears only when supported by provider information. | Compare the displayed status with the full activity interval in the place’s local time and inspect the reservation details. |
-| Route several days with different travel modes, toggle return to origin, simulate an unavailable leg and unsupported optimization, and reorder manually. | Only selected days appear. Each day starts at its first scheduled location, and returning adds a leg back to that origin. An unavailable leg is labeled and excluded from the travel-time total. Manual ordering remains available. | Inspect route requests and the displayed stop sequence, recompute totals from successful fixture legs, and reload to confirm only applied or manual ordering is saved. |
-| Place activities across different calendar weeks and outside the Trip date range. Include mixed tickets, a missing exchange rate, excluded or unknown fees, a manual estimate, and a quote refresh that changes the price. | Daily and visible-week subtotals cover their displayed dates. The whole-plan total includes all scheduled dates. Unknown or estimated costs are labeled, and incomplete totals never show `Within budget`. A changed quote updates the saved total only after confirmation. | Recalculate expected totals from fixture quantities and stored rates, compare the visible week, whole-plan and comparison totals, and decline then accept the refreshed quote. |
-| Cancel Google authorization, save after authorizing, and simulate a save where one event succeeds and another fails. Retry and reschedule an activity whose event was kept outside the plan. | Cancellation preserves the plan and offers an .ics download. Retrying updates the mapped event and creates the missing one without duplication. Rescheduling offers to reconnect the kept event. | Import the .ics file into the test calendar and compare event details and local times. Clear those test events before checking live sync. Inspect event IDs, sync results, and the selected plan’s events after each attempt. |
-| Delay provider responses, submit repeatedly during loading, then simulate quota, permission, and refresh failures. | Loading is visible, duplicate submissions are disabled, and a failed refresh preserves the last valid display. Errors explain what failed and offer retry or a local fallback where applicable. | Compare request counts, displayed data, and retry behavior. Inspect browser, request, export, and log output for accidental exposure of test secrets or OAuth tokens. |
-| Delay the nearby-place search beyond its request timeout, then retry after restoring the service. | Loading stops, a clear retryable error appears, the selected location remains visible, and the retry displays results after success. | Check the selected location and loading/error states; confirm the retry sends a new request and replaces stale results. |
-| Simulate full or unavailable browser storage, a backup with invalid field values, a canceled restore, and a restore that fails after confirmation. | The app identifies the failed save and remains usable in the session. Invalid, canceled, or failed restores preserve the original data. A valid restore shows a preview, offers export first, and requires confirmation. | Compare the original stored data before and after each failed operation. Reload after a successful restore and compare the recovered records with the backup. |
-| Enter Demo with live data already saved, disconnect the network, and navigate every tab and the plan comparison. Simulate Calendar export to Google, then exit Demo. | Demo remains usable offline and labels every demo view. Its Calendar action states that no real event was created. Live plans and lists are preserved. | Inspect the network log for live API requests and compare the saved live data before and after Demo. |
+| What to test | What should happen | How to verify | Actual result |
+|---|---|---|---|
+| Search for an ambiguous location, an unrecognized location, and a valid location with no activities. If geolocation is offered, deny permission and simulate a timeout. | An ambiguous match requires a choice before querying Places. A failed lookup or geolocation attempt preserves the last valid location. Empty results show the active radius and filters. | Compare the map center and search fields before and after each attempt, and record whether a Places request was made. | NOT TESTED — The current production Explore suite verified failed geocode and recovery. Current offline Demo showed Springfield choices. The combined live ambiguous result and empty result assertions were not completed. Browser geolocation is optional. |
+| Use places just inside, exactly on, and just outside the search radius. Include a result with invalid coordinates. Exercise radius presets and both unit settings. | The boundary result is included, the outside result is excluded, and invalid coordinates produce no map marker or route stop. Radius requests use the correct meter value. | Calculate fixture distances independently and compare result IDs, markers, route stops, and request parameters. | NOT TESTED — Current fixtures verified conversion, invalid coordinates and partial results. The exact equality boundary, marker IDs and routing exclusions were not exercised together. |
+| Combine category, minimum rating, maximum price level, provider selection, exact price, and open-on-date filtering. Include an exact quote equal to the cap, an unconfirmed quote, and distinct activities with the same name. Save the search and reopen it after a refresh. | Each filter applies its own rule. The qualifying quote at the cap is included, unconfirmed quotes follow the unknown-price setting, and unrelated offers remain separate. The saved search restores its settings and reruns. | Compare results and sort order against fixture IDs, check rating source and offer attribution, and compare the restored controls and outgoing request with the saved settings. | NOT TESTED — The controlled filter fixture covers the exact cap, unknown ratings and prices, and date filtering. The combined provider/category and same-name saved-search reload scenario remains incomplete. |
+| Try the stated minimum and maximum values, then values outside the supported bounds. Include fractional trip days, invalid duration increments, and names over their character limits. | Supported boundary values are accepted. Invalid entries receive feedback and do not become saved values or invalid API inputs. | Inspect feedback and confirm stored values and outgoing requests after each submission. | NOT TESTED — The recorded radius limit and current calendar arithmetic test cover some bounds. Fractional trip lengths, invalid duration increments and every name limit were not checked through the UI. |
+| Create, rename, and delete a list and a plan. Search saved activities from Plan, add activities by drag and by keyboard, then edit, move, and remove them. Duplicate the plan and edit its copy. | Both scheduling paths work. Dragging uses 10:00 a.m. local time and a 60-minute duration. Edits show feedback, duplicated plans can be edited independently, and entities that remain saved survive reload. | Compare activity IDs, schedules, and route order across plans before and after edits and reload. Check that focus and screen-reader feedback work during the same flow. | NOT TESTED — Current Chromium exercised drag defaults, scheduled edits, plan copy and reload, and independent plan deletion. The full list and plan lifecycle with keyboard scheduling and screen-reader output was not performed in one run. |
+| Give an activity an hourly precipitation probability different from the daily value, then remove hourly data. Test at 30%, at 40%, above 40%, and beyond forecast coverage. Mix an outdoor rain notice and a missing forecast in one plan. | Hourly data takes precedence. Daily fallback is identified. Thresholds follow the selected profile, uncovered dates show `Weather unknown`, and a rain-related mismatch takes precedence over unknown in the plan summary. | Compare activity and plan labels to the fixture values and confirm the scheduled dates and activities are preserved. | NOT TESTED — The controlled weather fixture verified hourly precedence, a labeled daily fallback flag, the 30%, 40% and 41% thresholds, unknown coverage, and mismatch priority. The computation is verified; the complete display fixture was not repeated. |
+| Check an activity that ends at closing and another that extends past closing or across a gap between opening intervals. Include a place with no reservation information. | Ending at closing fits the interval. A schedule that extends outside the interval shows the opening-hours warning and stays scheduled. Reservation guidance appears only when supported by provider information. | Compare the displayed status with the full activity interval in the place’s local time and inspect the reservation details. | NOT TESTED — The controlled opening-hours fixture verified ending at closing, spanning a gap and continuing to display an unknown-hours activity. Recorded Demo evidence verified a reservation-required label. |
+| Route several days with different travel modes, toggle return to origin, simulate an unavailable leg and unsupported optimization, and reorder manually. | Only selected days appear. Each day starts at its first scheduled location, and returning adds a leg back to that origin. An unavailable leg is labeled and excluded from the travel-time total. Manual ordering remains available. | Inspect route requests and the displayed stop sequence, recompute totals from successful fixture legs, and reload to confirm only applied or manual ordering is saved. | NOT TESTED — Controlled Chromium verified fixed origin, return-to-origin, manual and suggested reorder, persistence after reload, and an unavailable leg excluded from the total. Live walking is unsupported; a combined multiple-day and multiple-mode run remains open. |
+| Place activities across different calendar weeks and outside the Trip date range. Include mixed tickets, a missing exchange rate, excluded or unknown fees, a manual estimate, and a quote refresh that changes the price. | Daily and visible-week subtotals cover their displayed dates. The whole-plan total includes all scheduled dates. Unknown or estimated costs are labeled, and incomplete totals never show `Within budget`. A changed quote updates the saved total only after confirmation. | Recalculate expected totals from fixture quantities and stored rates, compare the visible week, whole-plan and comparison totals, and decline then accept the refreshed quote. | NOT TESTED — Automated budget fixtures verified totals, fees and missing exchange rates, and Chromium verified confirm-before-refresh. The full multi-week browser fixture was not run with all inputs combined. |
+| Cancel Google authorization, save after authorizing, and simulate a save where one event succeeds and another fails. Retry and reschedule an activity whose event was kept outside the plan. | Cancellation preserves the plan and offers an .ics download. Retrying updates the mapped event and creates the missing one without duplication. Rescheduling offers to reconnect the kept event. | Import the .ics file into the test calendar and compare event details and local times. Clear those test events before checking live sync. Inspect event IDs, sync results, and the selected plan’s events after each attempt. | BLOCKED — No authorized Google Calendar account or separate live test calendar was available. Controlled reconciliation fixtures and the Demo Calendar action ran separately. |
+| Delay provider responses, submit repeatedly during loading, then simulate quota, permission, and refresh failures. | Loading is visible, duplicate submissions are disabled, and a failed refresh preserves the last valid display. Errors explain what failed and offer retry or a local fallback where applicable. | Compare request counts, displayed data, and retry behavior. Inspect browser, request, export, and log output for accidental exposure of test secrets or OAuth tokens. | NOT TESTED — Controlled Chromium verified that a later, different search supersedes a pending search without stale results. Identical in-flight submissions, permission and quota failures, and refresh preservation were not covered together. |
+| Delay the nearby-place search beyond its request timeout, then retry after restoring the service. | Loading stops, a clear retryable error appears, the selected location remains visible, and the retry displays results after success. | Check the selected location and loading/error states; confirm the retry sends a new request and replaces stale results. | PASS — Controlled production Chromium stalled the response body, saw a retryable timeout with the location preserved, retried, and displayed results. |
+| Simulate full or unavailable browser storage, a backup with invalid field values, a canceled restore, and a restore that fails after confirmation. | The app identifies the failed save and remains usable in the session. Invalid, canceled, or failed restores preserve the original data. A valid restore shows a preview, offers export first, and requires confirmation. | Compare the original stored data before and after each failed operation. Reload after a successful restore and compare the recovered records with the backup. | NOT TESTED — Automated storage tests covered quota failure and invalid backups. Recorded browser tests covered preview, invalid import and persistence. The full canceled and failed-after-confirmation browser restore sequence is not complete. |
+| Enter Demo with live data already saved, disconnect the network, and navigate every tab and the plan comparison. Simulate Calendar export to Google, then exit Demo. | Demo remains usable offline and labels every demo view. Its Calendar action states that no real event was created. Live plans and lists are preserved. | Inspect the network log for live API requests and compare the saved live data before and after Demo. | PASS — Chromium exercised Explore, Saved, Plan, Trip, comparison, and the simulated Calendar action after going offline. Demo labels were visible, the network log had zero external requests, and exiting preserved the seeded live plans, saved activities and lists. |
 
 For each check, record the fixture or setup, browser and layout, actual result, and pass or fail. Capture evidence where useful, such as a screenshot, a redacted request, a stored record comparison, or a test event ID. Mark a check blocked if its required integration or test setup is unavailable and record what is missing. Validation passes when every required check matches its expected result. After changes to calculations, rerun the cases below and the applicable checks above.
+
+### Cross-cutting validation checks
+
+| Check | Actual result |
+|---|---|
+| Current Chrome main workflows | PASS — Production Chromium verified Explore, controlled Trip and Plan, and Demo planning and responsive controls. This browser check does not certify all feature cases below. |
+| Current Safari main workflows | BLOCKED — Safari WebDriver timed out during session creation. |
+| Current Firefox main workflows | BLOCKED — Firefox was unavailable in the validation environment. |
+| Current Edge main workflows | BLOCKED — Microsoft Edge was unavailable in the validation environment. |
+| Phone and desktop layouts | PASS — Chromium checked desktop, 375-CSS-pixel phone and 768-CSS-pixel tablet workflows; prior 320-CSS-pixel evidence records all four tabs without horizontal overflow. |
+| Keyboard-only navigation and screen-reader announcements | BLOCKED — The focused calendar-date and drawer-return checks passed in Chromium. No assistive-technology session was available for announcements. |
+| Default units and metric labels | PASS — Recorded weather and radius checks verified US customary defaults and metric labels, listed in Cases 1 and 18. |
+| Currency defaults, rate source, timestamp and fallback | NOT TESTED — Currency and conversion fixture tests pass. All rate and timestamp labels were not verified through the same browser flow. |
+| Device time format | NOT TESTED — Cases 11 and 16 record partial evidence; both system clock preferences were not tested across all required views. |
+| Navigation and Trip switching | PASS — Current Chromium switched between the four tabs and verified independent plan selection in Plan and Trip. |
+| Readable counts, ratings, percentages and times | NOT TESTED — Selected screens were inspected; no complete cross-tab and assistive-technology label review was performed. |
 
 ## Validation cases
 
@@ -562,19 +578,19 @@ Inputs:
 
 | Output | Expected result | Actual result |
 |---|---:|---|
-| Radius sent to the places search | 16,093.44 meters | Radius conversion calculates 16,093.44 meters; a live request was not run |
-| Activity A | Shown | Pass: the 5-mile demo activity appears |
-| Activity B | Shown | Pass: the 9.9-mile demo activity appears |
-| Activity C | Hidden | Pass: the 10.1-mile demo activity is hidden at a 10-mile radius |
+| Radius sent to the places search | 16,093.44 meters | PASS — Controlled Chromium captured 16,093.44 meters in the default Geoapify request. A live published-origin probe accepted the decimal radius. The Overpass fallback uses buffered bounds for wider-area suggestions. |
+| Activity A | Shown | PASS — Recorded Chromium Demo evidence shows the 5-mile Museum of Art. |
+| Activity B | Shown | PASS — Recorded Chromium Demo evidence shows the 9.9-mile Wasatch Scenic Overlook. |
+| Activity C | Hidden | PASS — Current Chromium Demo excluded Utah Lake Day Area at 10.1 miles. |
 
 In Filter and Sort, type a radius directly into the number box. Use controlled provider responses for the large-radius checks.
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Type 3,000 miles, then switch to kilometers | The value is accepted and shown as 4,828.032 km after switching. The map covers the same area | Pass: the radius and map label show 4,828.032 km; live map coverage was not tested |
-| Type 3,000.1 miles or 4,828.033 km | The number box reports the limit in the selected unit. The last valid radius is preserved and the invalid entry sends no search request | Pass: 4,828.033 km shows the 4,828.032 km limit, preserves the last valid map radius, and disables search |
-| Submit 3,000 miles with places in multiple provider query areas | Each place-search request stays within provider limits. In-radius results from different areas are shown once per provider place ID, and results outside the selected radius are excluded | Pending: large-radius multi-area Overpass behavior and controlled live-provider responses have not been verified; no Google Maps key is required |
-| Simulate a request limit that leaves part of the selected area unsearched | The full selected radius remains on the map and the results are labeled as partial coverage | Pending: partial Overpass coverage was not simulated |
+| Type 3,000 miles, then switch to kilometers | The value is accepted and shown as 4,828.032 km after switching. The map covers the same area | PASS — Recorded browser or fixture evidence: the radius and map label show 4,828.032 km; live map coverage was not tested. |
+| Type 3,000.1 miles or 4,828.033 km | The number box reports the limit in the selected unit. The last valid radius is preserved and the invalid entry sends no search request | PASS — Recorded browser or fixture evidence: 4,828.033 km shows the 4,828.032 km limit, preserves the last valid map radius, and disables search. |
+| Submit 3,000 miles with places in multiple provider query areas | Each place-search request stays within provider limits. In-radius results from different areas are shown once per provider place ID, and results outside the selected radius are excluded | FAIL — Explore caps the live provider query at 50,000 meters. The configured implementation cannot cover the selected 3,000-mile region across areas. |
+| Simulate a request limit that leaves part of the selected area unsearched | The full selected radius remains on the map and the results are labeled as partial coverage | PASS — Controlled Chromium set a 3,000-mile radius, saw the 31.1-mile queried area, and saw an explicit Partial coverage notice while the map retained the selected radius. |
 
 ### Case 2: Weather Plans Stay Separate
 
@@ -586,15 +602,15 @@ Use a saved forecast with an 80% precipitation probability during a scheduled ac
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Plan A weather status | Outdoor activity receives a rain notice and is not weather fit | Calculation test passed for outdoor precipitation above 40%; Chrome Demo comparison displayed fit for the bundled sunny fixture. |
-| Plan B weather status | Indoor activity is marked weather fit | Chrome Demo comparison displayed Weather fit for the rainy indoor sample plan. |
-| Switching from Plan A to Plan B | Displays the museum visit | Chrome Demo selected Plan B and opened its scheduled Provo Activity Center entry. |
-| Switching back to Plan A | The hike remains scheduled | Fill in after implementation |
-| Sunny/outdoor plan at 20% precipitation | Outdoor activity is marked weather fit | Fill in after implementation |
-| Rainy/indoor plan at 20% precipitation | Forecast appears without a fit label | Fill in after implementation |
-| Either plan at 35% or 40% precipitation | Forecast appears without a fit label | Calculation tests passed at both thresholds for the outdoor profile; the rainy indoor profile uses the same neutral interval. |
-| Default weather display | Seven-day summary is shown | Pass: all seven daily forecasts appear in a single row in the blue-tinted forecast box, with labeled °F temperatures and thermometer icons |
-| Selecting a forecast day | That day's hourly forecast expands | Pass: selecting a day opens its hourly forecast and selecting it again collapses it |
+| Plan A weather status | Outdoor activity receives a rain notice and is not weather fit | PASS — Controlled Chromium used the 80% hourly forecast and displayed Not weather fit and a rain notice for the outdoor hike. |
+| Plan B weather status | Indoor activity is marked weather fit | PASS — Controlled Chromium used the same 80% forecast for the indoor museum and displayed Weather fit. |
+| Switching from Plan A to Plan B | Displays the museum visit | PASS — Switching the Plan dropdown to Rainy Plan displayed the museum. |
+| Switching back to Plan A | The hike remains scheduled | PASS — Switching back to Sunny Plan retained the hike. |
+| Sunny/outdoor plan at 20% precipitation | Outdoor activity is marked weather fit | PASS — Exact 20% hourly fixture in planning.test.mjs returned Weather fit for the sunny outdoor activity. |
+| Rainy/indoor plan at 20% precipitation | Forecast appears without a fit label | PASS — Exact 20% hourly fixture in planning.test.mjs returned no fit label for the rainy indoor activity. |
+| Either plan at 35% or 40% precipitation | Forecast appears without a fit label | PASS — Exact 35% and 40% hourly fixtures returned no fit label for either profile. |
+| Default weather display | Seven-day summary is shown | PASS — Recorded browser or fixture evidence: all seven daily forecasts appear in a single row in the blue-tinted forecast box, with labeled °F temperatures and thermometer icons. |
+| Selecting a forecast day | That day's hourly forecast expands | PASS — Recorded browser or fixture evidence: selecting a day opens its hourly forecast and selecting it again collapses it. |
 
 ### Case 3: Route Optimization
 
@@ -618,9 +634,9 @@ Expected total travel time: **2 + 3 + 4 = 9 minutes**
 
 | Output | Expected result | Actual result |
 |---|---|---|
-| Suggested stop order after H | A, B, C | Blocked: the current OSRM adapter has no controlled travel-time table fixture for this case |
-| Total travel time | 9 minutes | Blocked: the current OSRM adapter has no controlled travel-time table fixture for this case |
-| Saved itinerary before applying suggestion | Remains C, B, A | Not verified in the browser |
+| Suggested stop order after H | A, B, C | PASS — Controlled Chromium Trip test displayed H → A → B → C using the specified OSRM time matrix. |
+| Total travel time | 9 minutes | PASS — The controlled Chromium preview displayed 9 minutes. The adapter regression also verified 540 seconds. |
+| Saved itinerary before applying suggestion | Remains C, B, A | PASS — The controlled Chromium test inspected storage and confirmed H → C → B → A remained until Apply. |
 
 ### Case 4: Save One Plan to Google Calendar
 
@@ -628,9 +644,9 @@ Create Plan A with one activity and Plan B with a different activity. Select Pla
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Events added | Plan B’s scheduled activities only | Blocked: no authorized Calendar test account was available |
-| Plan A activities | Not added | Blocked: no authorized Calendar test account was available |
-| Save Plan B again | Existing event updates; no duplicate is created | Provider fixture tests verify deterministic-ID conflict reconciliation; live Calendar behavior is blocked pending authorization |
+| Events added | Plan B’s scheduled activities only | BLOCKED — No authorized Google Calendar test account or deployed OAuth client setup was available. |
+| Plan A activities | Not added | BLOCKED — No authorized test calendar was available to inspect which events were created. |
+| Save Plan B again | Existing event updates; no duplicate is created | BLOCKED — The deterministic-ID test fixture reconciled an ambiguous create response. Live repeated save requires an authorized test calendar. |
 
 ### Case 5: Trip Date Range Does Not Reschedule Activities
 
@@ -638,9 +654,9 @@ Create a plan starting January 1 with a trip length of 3 days. Add Activity A on
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Trip Map before changing the date range | Activities A and B are shown; Activity C is outside the range | Fill in after implementation |
-| Trip Map after changing the date range | Only Activity B is shown | Fill in after implementation |
-| Calendar activities after changing the date range | All three activities retain their original dates and times | Not verified in the browser |
+| Trip Map before changing the date range | Activities A and B are shown; Activity C is outside the range | PASS — Controlled Chromium Trip itinerary included January 1 and 2 and excluded the January 4 activity. |
+| Trip Map after changing the date range | Only Activity B is shown | PASS — Changing Plan start to January 2 and length to 2 days left only the January 2 activity in the Trip itinerary. |
+| Calendar activities after changing the date range | All three activities retain their original dates and times | PASS — The Chromium test compared the saved activities before and after changing the range. Original dates and local times were unchanged. |
 
 ### Case 6: Trip Budget
 
@@ -652,9 +668,9 @@ Inputs:
 
 | Output | Expected result | Actual result |
 |---|---:|---|
-| Whole-trip known-cost total | $70.00 USD | Calculation test passed for USD 70.00 from the fixture estimate and starting-price offer. |
-| Unknown-cost label | Cost unknown shown separately | The starting-price fixture remained outside the known total and counted as one activity with unknown cost. |
-| Budget status | Over budget by at least $10.00; total incomplete because of the unknown activity | The USD 60.00 fixture showed USD 10.00 over budget and an incomplete total in Chrome Demo. |
+| Whole-trip known-cost total | $70.00 USD | PASS — The exact planning.test.mjs fixture produced USD 70.00 from USD 20.00, USD 35.00, and USD 15.00 quotes. |
+| Unknown-cost label | Cost unknown shown separately | PASS — The same fixture counted the fourth activity as unknown. Recorded Chrome Demo displayed the unknown-cost line separately. |
+| Budget status | Over budget by at least $10.00; total incomplete because of the unknown activity | PASS — The exact fixture returned a USD 10.00 overage and an incomplete total. Recorded Chrome Demo showed both warnings. |
 
 ### Case 7: Plan Comparison
 
@@ -662,10 +678,10 @@ Create Plan A and Plan B with different weather fit, activity counts, costs, tra
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Comparison shows both plans | Plan A and Plan B appear side by side | Chrome Demo opened the comparison in Plan with Plan A and Plan B. |
-| Weather fit | Each plan shows its own status | Fill in after implementation |
-| Cost and travel time | Each plan shows its independently calculated totals | Chrome Demo showed the 12-minute bundled route estimate; live route estimates await the Trip implementation. |
-| Activity count and budget status | Each plan shows its own count and budget status, including both over-budget and incomplete labels when both apply | Fill in after implementation |
+| Comparison shows both plans | Plan A and Plan B appear side by side | PASS — Current Chromium opened the comparison within Plan and displayed both fixture alternatives. |
+| Weather fit | Each plan shows its own status | PASS — Controlled Chromium displayed separate statuses for Sunny Plan and Rainy Plan under the same 80% hourly forecast. |
+| Cost and travel time | Each plan shows its independently calculated totals | FAIL — Controlled Chromium displayed USD 70.00 and USD 60.00 independently. Live Plan comparison displays Estimated travel time unavailable for a routable multi-stop plan; current route results are confined to Trip. |
+| Activity count and budget status | Each plan shows its own count and budget status, including both over-budget and incomplete labels when both apply | PASS — Controlled Chromium displayed 2 and 3 scheduled activities, separate budget statuses, and both over-budget and incomplete warnings for Sunny Plan. |
 
 ### Case 8: Opening Hours, Reservations, and Demo Mode
 
@@ -677,12 +693,12 @@ Inputs:
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Opening-hours status | The place is shown as possibly closed during the scheduled activity | Calculation tests passed for an activity ending at closing and an activity extending past closing or across a break. |
-| Variable hours | The place is labeled `Hours vary` | Calculation test passed for the Hours vary label; the Explore date-filter result was previously verified. |
-| Missing hours | The place is labeled `Hours unknown`, not incorrectly marked closed | Calculation test passed for the Hours unknown label; the Explore date-filter result was previously verified. |
-| Reservation label | Reservation required is shown | Pass: shown in the Provo Activity Center demo details |
-| Demo map and plans | Sample locations and Plan A/Plan B are available | Chrome showed bundled Demo plans and found Museum of Art within the 10-mile Explore search. |
-| Demo Calendar action | No real Google Calendar event is created | Not reverified in this Phase 5 pass; live Calendar authorization remains unavailable |
+| Opening-hours status | The place is shown as possibly closed during the scheduled activity | PASS — The controlled opening-hours test returned May be closed during the scheduled time for a visit spanning the closing gap. |
+| Variable hours | The place is labeled `Hours vary` | PASS — The controlled opening-hours test returned Hours vary for the variable-hours fixture. |
+| Missing hours | The place is labeled `Hours unknown`, not incorrectly marked closed | PASS — The controlled opening-hours test returned Hours unknown when the source had no hours. |
+| Reservation label | Reservation required is shown | PASS — Recorded browser or fixture evidence: shown in the Provo Activity Center demo details. |
+| Demo map and plans | Sample locations and Plan A/Plan B are available | PASS — Current Chromium Demo mounted the map and found Museum of Art; the comparison displayed Plan A and Plan B with the network disabled after loading. |
+| Demo Calendar action | No real Google Calendar event is created | PASS — Current Chromium clicked Save selected plan to Google Calendar in Demo and observed the message that no real event was created; live plan data was unchanged. |
 
 ### Case 9: Saved Activities Available While Planning
 
@@ -690,10 +706,10 @@ Open the Plan tab on desktop and on a phone.
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Main navigation | On each of Explore, Saved, Plan, and Trip, the bar shows all four destinations and identifies the current tab. On a phone, all destinations are reachable without horizontal scrolling | Pass: all four destinations are visible and reachable at a 375-pixel viewport without horizontal overflow |
-| Desktop Plan view | Saved activities remain visible beside the calendar | Chrome Demo scheduled and dragged activities from the panel beside the calendar. |
-| Phone Plan view | A labeled control opens the saved-activities drawer without leaving Plan | Chrome Demo opened and closed the drawer at a 375-CSS-pixel phone layout without horizontal overflow. |
-| Plan comparison | Opens within Plan and does not add another main tab | Chrome Demo displayed the comparison within Plan. |
+| Main navigation | On each of Explore, Saved, Plan, and Trip, the bar shows all four destinations and identifies the current tab. On a phone, all destinations are reachable without horizontal scrolling | PASS — Recorded browser or fixture evidence: all four destinations are visible and reachable at a 375-pixel viewport without horizontal overflow. |
+| Desktop Plan view | Saved activities remain visible beside the calendar | PASS — Current Chromium used the desktop saved-activities panel and dragged a saved activity into the calendar. |
+| Phone Plan view | A labeled control opens the saved-activities drawer without leaving Plan | PASS — Current Chromium opened the drawer in Plan at 375 CSS pixels, closed it, and verified focus return and no horizontal overflow. |
+| Plan comparison | Opens within Plan and does not add another main tab | PASS — Current Chromium opened the comparison from Plan and remained on the Plan tab. |
 
 ### Case 10: Removed Activities and Google Calendar Events
 
@@ -701,12 +717,12 @@ Save a plan containing two activities to Google Calendar, then remove one activi
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Removed activity event | The app asks whether to keep or delete its Google Calendar event | Fill in after implementation |
-| Keep choice | The event is not deleted, its mapping remains, and later saves do not prompt again | Fill in after implementation |
-| Later plan save | Kept-outside-plan event is not updated | Fill in after implementation |
-| Confirmed delete | The event mapping is removed only after Google Calendar confirms deletion | Provider fixture test confirms an already-absent event is treated as completed; live deletion was not verified |
-| Delete failure | The mapping remains and the failure is shown | Not verified against an authorized Calendar account |
-| Whole-plan deletion | Unresolved mappings remain available for a user decision or retry | Code and storage validation added; browser deletion/retry flow not verified |
+| Removed activity event | The app asks whether to keep or delete its Google Calendar event | BLOCKED — This end-to-end check requires an authorized Calendar account and its OAuth configuration. The current provider and storage fixture results do not establish live behavior. |
+| Keep choice | The event is not deleted, its mapping remains, and later saves do not prompt again | BLOCKED — This end-to-end check requires an authorized Calendar account and its OAuth configuration. The current provider and storage fixture results do not establish live behavior. |
+| Later plan save | Kept-outside-plan event is not updated | BLOCKED — This end-to-end check requires an authorized Calendar account and its OAuth configuration. The current provider and storage fixture results do not establish live behavior. |
+| Confirmed delete | The event mapping is removed only after Google Calendar confirms deletion | BLOCKED — This end-to-end check requires an authorized Calendar account and its OAuth configuration. The current provider and storage fixture results do not establish live behavior. |
+| Delete failure | The mapping remains and the failure is shown | BLOCKED — This end-to-end check requires an authorized Calendar account and its OAuth configuration. The current provider and storage fixture results do not establish live behavior. |
+| Whole-plan deletion | Unresolved mappings remain available for a user decision or retry | BLOCKED — This end-to-end check requires an authorized Calendar account and its OAuth configuration. The current provider and storage fixture results do not establish live behavior. |
 
 ### Case 11: Device Time Format, Activity Time Zones, and Daylight-Saving Changes
 
@@ -714,12 +730,12 @@ Schedule an activity for 9:30 a.m. on April 14 in the `America/New_York` time zo
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Stored activity | Date, local time, and `America/New_York` time zone remain unchanged | Fill in after implementation |
-| Calendar event | Event uses the activity's stored time zone | Fill in after implementation |
-| Device time format | With Device default selected, an afternoon activity appears as 2:30 p.m. on a device that exposes a 12-hour preference and as 14:30 on one that exposes a 24-hour preference. Check calendar, itinerary, and hourly forecast times | Fill in after implementation |
-| Time format fallback and override | When device preference is unavailable, the browser locale supplies the default. Each explicit override survives reload. Stored times and exported event times remain the same | Fill in after implementation |
-| Repeated daylight-saving local time | User is asked to select which occurrence | Fill in after implementation |
-| Nonexistent daylight-saving local time | User is asked to choose a valid time; no silent shift occurs | Fill in after implementation |
+| Stored activity | Date, local time, and `America/New_York` time zone remain unchanged | PASS — Chromium switched from America/New_York to America/Los_Angeles and retained the April 14 activity at 09:30 in America/New_York. |
+| Calendar event | Event uses the activity's stored time zone | BLOCKED — The .ics fixture verified IANA time-zone handling. Verifying the created Google Calendar event requires a live OAuth test account. |
+| Device time format | With Device default selected, an afternoon activity appears as 2:30 p.m. on a device that exposes a 12-hour preference and as 14:30 on one that exposes a 24-hour preference. Check calendar, itinerary, and hourly forecast times | NOT TESTED — The three UI surfaces were not exercised with both system clock preferences. |
+| Time format fallback and override | When device preference is unavailable, the browser locale supplies the default. Each explicit override survives reload. Stored times and exported event times remain the same | PASS — Chromium tested en-US versus en-GB with Device default, persisted both explicit overrides through reload, and verified unchanged stored activity times and .ics start/end values. |
+| Repeated daylight-saving local time | User is asked to select which occurrence | PASS — The Chromium editor required choosing an occurrence for 01:30 on the autumn transition in America/New_York. |
+| Nonexistent daylight-saving local time | User is asked to choose a valid time; no silent shift occurs | PASS — The editor rejected 02:30 on the spring transition and left saved activities unchanged. |
 
 ### Case 12: Unknown Ratings, Prices, and Sorting
 
@@ -727,13 +743,13 @@ Search results include one unrated place, one place with unknown price data, and
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| No minimum rating | Unrated place remains in results | Fill in after implementation |
-| Minimum rating active | Unrated place is excluded | Fill in after implementation |
-| Unknown price level | With a price-level filter active, an unknown price level passes that filter only when the unknown-price setting is on | Fill in after implementation |
-| Exact ticket price and unknown offers | With the exact ticket-price filter active, a qualifying exact offer passes the filter with either setting. If no exact offer qualifies, an unknown offer passes the filter only when the unknown-price setting is on | Fill in after implementation |
-| No price filter active | Toggling the unknown-price setting leaves the results unchanged | Fill in after implementation |
-| Sort by rating, price level, or exact ticket price | Unknown values appear after known values | Fill in after implementation |
-| Open on selected date with unknown or variable hours | Place is not shown as confirmed open | Fill in after implementation |
+| No minimum rating | Unrated place remains in results | PASS — The controlled filter fixture retained the unrated result with no minimum. |
+| Minimum rating active | Unrated place is excluded | PASS — The controlled filter fixture excluded the unrated result with a minimum of 4 stars. |
+| Unknown price level | With a price-level filter active, an unknown price level passes that filter only when the unknown-price setting is on | PASS — The controlled filter fixture retained unknown price levels only when enabled with a 1-level cap. |
+| Exact ticket price and unknown offers | With the exact ticket-price filter active, a qualifying exact offer passes the filter with either setting. If no exact offer qualifies, an unknown offer passes the filter only when the unknown-price setting is on | PASS — The controlled USD 40.00 cap kept the USD 39.00 exact offer and respected the unknown setting for starting and missing offers. |
+| No price filter active | Toggling the unknown-price setting leaves the results unchanged | PASS — The controlled fixture returned the same four records with the unknown-price setting toggled and no active price filter. |
+| Sort by rating, price level, or exact ticket price | Unknown values appear after known values | PASS — The controlled fixture asserted the order of all IDs for rating, price level, and exact price sorts, with unknowns last. |
+| Open on selected date with unknown or variable hours | Place is not shown as confirmed open | PASS — The controlled date fixture excluded variable and unknown hours and retained the confirmed opening interval. |
 
 ### Case 13: Local Data Migration and Recovery
 
@@ -741,10 +757,10 @@ Load valid data from a supported older schema version, then test a failed migrat
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Supported older version | Data migrates and remains intact | Automated tests pass for version 1 and version 2 migration to schema version 3; legacy Trip settings move to the active plan, other plans receive defaults, and migrated data is stored only after validation |
-| Migration failure | Original data remains available and is not overwritten | Pass: simulated quota failure returned a migration error and left the original stored value unchanged |
-| Malformed data | Recoverable error is shown with export or reset options | Pass: malformed JSON remained untouched; the error was shown and the recovery panel opened with Reset app data available |
-| Unknown future version | Data is reported as unsupported and is not overwritten | Pass: future-version data remained untouched, was reported as unsupported, and Reset app data was available |
+| Supported older version | Data migrates and remains intact | PASS — Current remediation.test.mjs verifies supported version 1 and 2 data migrating to version 3, preserving independent plans and Trip preferences. |
+| Migration failure | Original data remains available and is not overwritten | PASS — Recorded browser or fixture evidence: simulated quota failure returned a migration error and left the original stored value unchanged. |
+| Malformed data | Recoverable error is shown with export or reset options | PASS — Recorded browser or fixture evidence: malformed JSON remained untouched; the error was shown and the recovery panel opened with Reset app data available. |
+| Unknown future version | Data is reported as unsupported and is not overwritten | PASS — Recorded browser or fixture evidence: future-version data remained untouched, was reported as unsupported, and Reset app data was available. |
 
 ### Case 14: Keyboard and Assistive Technology
 
@@ -752,11 +768,11 @@ Use the app without a mouse and check calendar controls on desktop and phone lay
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Main navigation and controls | Every control is keyboard reachable with visible focus | Fill in after implementation |
-| Calendar dates | Keyboard navigation and activation work | Chrome verified that the right arrow moves focus to the next calendar date. |
-| Dynamic status updates | Changes are announced to assistive technology | Fill in after implementation |
-| Dialogs and drawers | Focus returns to the control that opened them | Chrome returned focus to Open saved activities after closing the phone drawer. |
-| Phone touch targets | Targets are at least 44 CSS pixels in each dimension where practical | Fill in after implementation |
+| Main navigation and controls | Every control is keyboard reachable with visible focus | NOT TESTED — Current Chromium verified date focus and saved-drawer focus return. A keyboard-only traversal of every control at both sizes is incomplete. |
+| Calendar dates | Keyboard navigation and activation work | PASS — Current Chromium focused the first Plan date and sent Right Arrow; focus moved to the second date. |
+| Dynamic status updates | Changes are announced to assistive technology | BLOCKED — Screen-reader speech and announcements were not verified because an assistive-technology test session was unavailable. |
+| Dialogs and drawers | Focus returns to the control that opened them | PASS — Current Chromium closed the 375-CSS-pixel drawer and observed focus on Open saved activities. |
+| Phone touch targets | Targets are at least 44 CSS pixels in each dimension where practical | NOT TESTED — Phone layouts were checked at 375 CSS pixels. A full touch-target measurement audit was not run. |
 
 ### Case 15: Provider Offers and Exact Price Filtering
 
@@ -764,13 +780,13 @@ The selected authorized integrations return four activities for the selected dat
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Exact quote below the limit | Activity remains visible with provider, ticket type, date/party applicability, quote time, original currency, and fee status | Fill in after implementation |
-| Exact quote above the limit | Activity is excluded when it has no other qualifying or unknown offer | Fill in after implementation |
-| Starting price | Activity follows the unknown-price setting and is labeled `From $25.00`; it is not described as meeting the limit | Fill in after implementation |
-| Missing quote, unknown-price setting on | Activity remains visible as `Cost unknown` | Fill in after implementation |
-| Missing quote, unknown-price setting off | Activity is excluded | Fill in after implementation |
-| Refresh changes a selected quote | User sees the change and must confirm before the saved snapshot and totals change | Chrome Demo kept the USD 30.00 snapshot when declined and saved the refreshed USD 31.00 snapshot after confirmation. |
-| Provider coverage wording | UI does not claim that offers cover every marketplace provider | Fill in after implementation |
+| Exact quote below the limit | Activity remains visible with provider, ticket type, date/party applicability, quote time, original currency, and fee status | BLOCKED — No authorized live activity supplier is configured. The current USD 40.00 controlled filter fixture separates USD 39.00, USD 45.00, USD 25.00 starting and missing offers; this supplies calculation evidence only. |
+| Exact quote above the limit | Activity is excluded when it has no other qualifying or unknown offer | BLOCKED — No authorized live activity supplier is configured. The current USD 40.00 controlled filter fixture separates USD 39.00, USD 45.00, USD 25.00 starting and missing offers; this supplies calculation evidence only. |
+| Starting price | Activity follows the unknown-price setting and is labeled `From $25.00`; it is not described as meeting the limit | BLOCKED — No authorized live activity supplier is configured. The current USD 40.00 controlled filter fixture separates USD 39.00, USD 45.00, USD 25.00 starting and missing offers; this supplies calculation evidence only. |
+| Missing quote, unknown-price setting on | Activity remains visible as `Cost unknown` | BLOCKED — No authorized live activity supplier is configured. The current USD 40.00 controlled filter fixture separates USD 39.00, USD 45.00, USD 25.00 starting and missing offers; this supplies calculation evidence only. |
+| Missing quote, unknown-price setting off | Activity is excluded | BLOCKED — No authorized live activity supplier is configured. The current USD 40.00 controlled filter fixture separates USD 39.00, USD 45.00, USD 25.00 starting and missing offers; this supplies calculation evidence only. |
+| Refresh changes a selected quote | User sees the change and must confirm before the saved snapshot and totals change | PASS — Current Chromium Demo retained the USD 30.00 snapshot after decline, then accepted the USD 31.00 refresh after explicit confirmation. Controlled Demo only. |
+| Provider coverage wording | UI does not claim that offers cover every marketplace provider | NOT TESTED — The application distinguishes unavailable ticket prices. Wording with multiple live supplier offers was not exercised. |
 
 ### Case 16: Traveler Counts and Currency Conversion
 
@@ -778,16 +794,16 @@ The traveler party is two adults and one child. Activity A has date- and party-a
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Activity A total | $75.00 for the activity | Calculation test passed at USD 75.00. |
-| Activity B original total | €50.00 retained and shown | Fill in after implementation |
-| Activity B USD equivalent | $55.00 estimated USD equivalent, with rate source and timestamp | Calculation test passed at USD 55.00 using the stored USD 1.10 per EUR rate. |
-| Trip total | $130.00 estimated USD equivalent | Calculation test passed at USD 130.00. |
-| Budget status | Within budget, labeled as an estimated USD equivalent | Calculation test found a complete USD 130.00 estimated total against the USD 140.00 budget. |
-| Destination-local currency | Select a location in France and verify the default display currency is EUR | Pass: a controlled France location result selected EUR. |
-| Currency coverage | Compare the selector with the configured source's supported currency list. Every supported code is selectable and searchable | Pass: the live rate source populated the currency selector; searching `Japanese Yen` found selectable JPY. |
-| Display currency change | Set the display currency to JPY with a fixture rate of 150 JPY per USD. The trip total also shows an estimated 19,500 JPY with rate details. Original quotes, USD amounts, filter results, and budget status stay the same. Reload and confirm JPY is still selected | Partial: JPY selection persisted after reload. Budget and filter conversions were separately checked; the complete JPY 19,500 trip-total fixture was not exercised in the browser. |
-| Display-currency budget and filter inputs | With fixture rates of 150 JPY per USD and 0.8 EUR per USD, enter JPY 15,000 as the budget and EUR 8 as the ticket cap | Pass: JPY 15,000 was stored as USD 100, and EUR 8 converted to a USD 10 filter cap. |
-| Missing display rate | Withhold the selected currency's rate and verify `Conversion unavailable` appears alongside available original and USD prices | Pass: with JPY omitted from the controlled rate response, the app displayed that conversion to JPY was unavailable and that original currency amounts remain visible. |
+| Activity A total | $75.00 for the activity | PASS — Controlled Chromium displayed USD 75.00 for two adults and one child. |
+| Activity B original total | €50.00 retained and shown | PASS — Controlled Chromium displayed the EUR 50.00 original activity total alongside USD 55.00, retaining both original ticket snapshots. |
+| Activity B USD equivalent | $55.00 estimated USD equivalent, with rate source and timestamp | PASS — Controlled Chromium displayed USD 55.00 and the stored EUR conversion source, rate and timestamp. |
+| Trip total | $130.00 estimated USD equivalent | PASS — Controlled Chromium displayed the USD 130.00 trip total with the estimated USD equivalent label. |
+| Budget status | Within budget, labeled as an estimated USD equivalent | PASS — Controlled Chromium displayed Within budget and the estimated USD equivalent label for the USD 140.00 budget. |
+| Destination-local currency | Select a location in France and verify the default display currency is EUR | PASS — Recorded browser or fixture evidence: a controlled France location result selected EUR. |
+| Currency coverage | Compare the selector with the configured source's supported currency list. Every supported code is selectable and searchable | PASS — Live Chromium matched all 166 returned codes to enabled selector options. Product search returned Japanese Yen by name and Swiss Franc by its ISO code. |
+| Display currency change | Set the display currency to JPY with a fixture rate of 150 JPY per USD. The trip total also shows an estimated 19,500 JPY with rate details. Original quotes, USD amounts, filter results, and budget status stay the same. Reload and confirm JPY is still selected | NOT TESTED — Controlled Chromium displayed JPY 19,500 alongside USD 130.00 with rate details, preserved the plan and quotes, and retained JPY after reload. The same browser flow did not replay the Explore filter results. |
+| Display-currency budget and filter inputs | With fixture rates of 150 JPY per USD and 0.8 EUR per USD, enter JPY 15,000 as the budget and EUR 8 as the ticket cap | PASS — Recorded browser or fixture evidence: JPY 15,000 was stored as USD 100, and EUR 8 converted to a USD 10 filter cap. |
+| Missing display rate | Withhold the selected currency's rate and verify `Conversion unavailable` appears alongside available original and USD prices | PASS — Recorded browser or fixture evidence: with JPY omitted from the controlled rate response, the app displayed that conversion to JPY was unavailable and that original currency amounts remain visible. |
 
 ### Case 17: One Saved Activity in Multiple Lists
 
@@ -795,8 +811,8 @@ Save the same map result to an existing list and a newly created list, then remo
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| After saving to both lists | One saved-activity record is linked to both lists | Fill in after implementation |
-| After removing from one list | Activity remains in the other list with the same saved-activity ID | Fill in after implementation |
+| After saving to both lists | One saved-activity record is linked to both lists | PASS — Current Chromium saved Museum of Art in two lists and found one Saved activity card. |
+| After removing from one list | Activity remains in the other list with the same saved-activity ID | PASS — Current Chromium removed Museum of Art from the new list while retaining its original list entry and single Saved activity card. |
 
 ### Case 18: Weather Forecast Coverage and Units
 
@@ -804,10 +820,10 @@ Use a weather provider response that covers January 1 through January 5 and sche
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Forecast coverage | Available date range is shown; January 6 is `Weather unknown`, with no extrapolated forecast or fit label | Partial: demo forecast coverage is displayed; scheduled dates beyond coverage are pending the Plan build step |
-| Default weather units | Temperature is Fahrenheit, wind is miles per hour, and precipitation is inches | Pass: demo forecast displays Fahrenheit, miles per hour, and inches |
-| Alternate units | Metric display is available and all displayed values retain unit labels | Pass: metric temperature, wind, and precipitation conversions display unit labels |
-| Distance display | Miles are the default, with the selected unit labeled | Pass: mile and kilometer displays include their selected units |
+| Forecast coverage | Available date range is shown; January 6 is `Weather unknown`, with no extrapolated forecast or fit label | PASS — Controlled Chromium displayed forecast coverage through January 5 and Weather unknown on the January 6 scheduled activity. |
+| Default weather units | Temperature is Fahrenheit, wind is miles per hour, and precipitation is inches | PASS — Recorded browser or fixture evidence: demo forecast displays Fahrenheit, miles per hour, and inches. |
+| Alternate units | Metric display is available and all displayed values retain unit labels | PASS — Recorded browser or fixture evidence: metric temperature, wind, and precipitation conversions display unit labels. |
+| Distance display | Miles are the default, with the selected unit labeled | PASS — Recorded browser or fixture evidence: mile and kilometer displays include their selected units. |
 
 ### Case 19: Local Backup and OAuth Token Safety
 
@@ -815,10 +831,10 @@ Export valid local data, inspect the backup, then restore it. Also test an inval
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Export | Versioned JSON includes saved app data but no API secrets or OAuth tokens | Pass: backup serialization produced a versioned JSON round-trip and stripped injected API-key and access-token fields; source inspection found no Calendar token persistence in app storage |
-| Restore preview | Valid backup is validated and previewed before replacement | Pass: browser preview showed saved-record counts; replacement was disabled until confirmation, then restored data survived reload |
-| Invalid backup | Current local data remains intact and an error is shown | Pass: malformed backup showed a validation error and the current saved search remained unchanged |
-| OAuth authorization | Access and refresh tokens are not persisted in local storage or exported backup | Blocked: no authorized Calendar test account was available; code inspection confirmed tokens are held transiently, and backup tests confirmed credential fields are stripped |
+| Export | Versioned JSON includes saved app data but no API secrets or OAuth tokens | PASS — Recorded browser or fixture evidence: backup serialization produced a versioned JSON round-trip and stripped injected API-key and access-token fields; source inspection found no Calendar token persistence in app storage. |
+| Restore preview | Valid backup is validated and previewed before replacement | PASS — Recorded browser or fixture evidence: browser preview showed saved-record counts; replacement was disabled until confirmation, then restored data survived reload. |
+| Invalid backup | Current local data remains intact and an error is shown | PASS — Recorded browser or fixture evidence: malformed backup showed a validation error and the current saved search remained unchanged. |
+| OAuth authorization | Access and refresh tokens are not persisted in local storage or exported backup | BLOCKED — The controlled backup test strips injected credential fields. A live OAuth session and test account are required to verify token handling during authorization. |
 
 ### Case 20: Switch Between Trips
 
@@ -826,11 +842,11 @@ Create Plan A and Plan B with different dates, activities, and route orders. Swi
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Switch in Plan | The calendar and plan summary reflect Plan B | Fill in after implementation |
-| Open Trip and switch plans | Trip opens on Plan B and shows its itinerary. Selecting Plan A refreshes the map, trip dates, itinerary, and route order for Plan A | Not verified in the browser; per-plan preference migration has automated coverage |
-| Return to Plan | Plan A remains selected. Switching back to Plan B shows its original dates, activities, and route order | Not verified in the browser |
-| Per-plan Trip preferences | Changing selected days or travel mode on one plan does not change another plan | Automated test confirms new plans have independent day arrays and travel-mode preferences; browser switching was not verified |
-| No saved plans | Trip explains how to create a plan instead of presenting a broken or misleading selection | Pass: with no persisted plans, Trip displayed “No trip plan yet” and directed the user to Plan |
+| Switch in Plan | The calendar and plan summary reflect Plan B | PASS — Controlled Chromium switched plans through the Plan dropdown and opened Trip on the selected museum plan. |
+| Open Trip and switch plans | Trip opens on Plan B and shows its itinerary. Selecting Plan A refreshes the map, trip dates, itinerary, and route order for Plan A | PASS — Switching plans through the Trip dropdown changed itinerary and map markers; the separate dates and route orders were preserved. |
+| Return to Plan | Plan A remains selected. Switching back to Plan B shows its original dates, activities, and route order | PASS — Returning to Plan retained the Trip-selected plan. Switching back showed the second plan and preserved its original activities in storage. |
+| Per-plan Trip preferences | Changing selected days or travel mode on one plan does not change another plan | PASS — Controlled Chromium changed Plan A to walking and verified Plan B remained on driving. The stored selected day remained associated with Plan A. |
+| No saved plans | Trip explains how to create a plan instead of presenting a broken or misleading selection | PASS — Recorded browser or fixture evidence: with no persisted plans, Trip displayed “No trip plan yet” and directed the user to Plan. |
 
 ### Case 21: Explore Filter Controls and Layout Switcher
 
@@ -838,12 +854,12 @@ In Demo mode, search Provo, Utah, open Filter and Sort, and search for "museum".
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Activity search | Museum of Art appears for "museum"; changing the search text updates local demo matches; an empty search is allowed and shows nearby places | Pass: "museum" showed Museum of Art, changing to "hiking" removed it, and clearing the search showed nearby places |
-| Opening-hours range | A 09:00–17:00 range includes the museum; a 09:00–19:00 range excludes it; incomplete or reversed times block search and saving | Pass: 09:00–17:00 included it, 09:00–19:00 excluded it, and incomplete/reversed times disabled both actions |
-| Saved search | Restoring the saved search restores activity search text and opening-hours settings | Pass: "museum", 09:00 start, and 17:00 end restored |
-| Restore after location error | A valid saved search clears an earlier location lookup error and runs at its saved location | Pass: after an unrecognized location showed an error, restoring Provo weekend cleared it and displayed the Demo map and results |
-| Phone/computer modes | The bottom-right control switches modes and indicates the active layout; phone mode fits a phone-width viewport without horizontal overflow | Pass: switcher changed modes; at a 375-pixel viewport, phone layout and document were both 375 pixels wide |
-| Sort control | Sort by remains readable and compact within Filter and Sort | Pass: control width measured at 272 pixels (17 rem) |
+| Activity search | Museum of Art appears for "museum"; changing the search text updates local demo matches; an empty search is allowed and shows nearby places | PASS — Recorded browser or fixture evidence: "museum" showed Museum of Art, changing to "hiking" removed it, and clearing the search showed nearby places. |
+| Opening-hours range | A 09:00–17:00 range includes the museum; a 09:00–19:00 range excludes it; incomplete or reversed times block search and saving | PASS — Recorded browser or fixture evidence: 09:00–17:00 included it, 09:00–19:00 excluded it, and incomplete/reversed times disabled both actions. |
+| Saved search | Restoring the saved search restores activity search text and opening-hours settings | PASS — Recorded browser or fixture evidence: "museum", 09:00 start, and 17:00 end restored. |
+| Restore after location error | A valid saved search clears an earlier location lookup error and runs at its saved location | PASS — Recorded browser or fixture evidence: after an unrecognized location showed an error, restoring Provo weekend cleared it and displayed the Demo map and results. |
+| Phone/computer modes | The bottom-right control switches modes and indicates the active layout; phone mode fits a phone-width viewport without horizontal overflow | PASS — Recorded browser or fixture evidence: switcher changed modes; at a 375-pixel viewport, phone layout and document were both 375 pixels wide. |
+| Sort control | Sort by remains readable and compact within Filter and Sort | PASS — Recorded browser or fixture evidence: control width measured at 272 pixels (17 rem). |
 
 ### Case 22: Explore Layout and Fixed Filters
 
@@ -851,15 +867,15 @@ Open Filter and Sort, scroll through its controls, and then close it. Check Expl
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Fixed Filter and Sort | The panel stays anchored to the viewport; scrolling its controls does not scroll the page behind it | Pass: panel remains fixed, scrolls internally, and keeps the page stationary; closing it restores page scrolling |
-| Explore content placement | Location and weather remain in the sidebar; activity results are shown below the map | Pass: location and forecast stay in the sidebar; activity results moved below the map |
-| Explore heading on phone | “Find somewhere worth going.” wraps within the available width, scales down, and has tighter top spacing | Pass: at 320-pixel phone width, the heading scaled to 21.6 pixels, allowed natural wrapping, and stayed within the viewport. |
-| Explore list access | A phone user can hide the map and go directly to activity results with the Map/List toggle | Pass: List hid the map while keeping Activity results visible; Map restored the map. |
-| Explore search retry | A failed or delayed nearby search stops loading, explains the failure, preserves the selected location, and offers Retry | Pass: a controlled provider failure stopped loading and showed Retry with the location retained; retrying with a successful response showed results. |
-| Selected activity details | Details appear directly below the selected activity card and stay with that activity | Pass: selecting a result showed its description and details immediately beneath its card. |
-| Phone tab overflow | Explore, Saved, Plan, and Trip have no clipped content or horizontal scrolling at phone widths | Pass: all four tabs had no horizontal overflow at 320-pixel and 375-pixel viewport widths. |
-| Trip return-to-origin control | The checkbox and label stay together without clipping at phone width | Pass: at 320-pixel viewport width, the label remained one flex-aligned control without horizontal overflow. |
-| Layout switcher icon | Only the icon for the alternate layout is shown, and its label names the layout it will switch to | Pass: computer mode shows only the phone icon and label; phone mode shows only the computer icon and label |
+| Fixed Filter and Sort | The panel stays anchored to the viewport; scrolling its controls does not scroll the page behind it | PASS — Recorded browser or fixture evidence: panel remains fixed, scrolls internally, and keeps the page stationary; closing it restores page scrolling. |
+| Explore content placement | Location and weather remain in the sidebar; activity results are shown below the map | PASS — Recorded browser or fixture evidence: location and forecast stay in the sidebar; activity results moved below the map. |
+| Explore heading on phone | “Find somewhere worth going.” wraps within the available width, scales down, and has tighter top spacing | PASS — Recorded browser or fixture evidence: at 320-pixel phone width, the heading scaled to 21.6 pixels, allowed natural wrapping, and stayed within the viewport. |
+| Explore list access | A phone user can hide the map and go directly to activity results with the Map/List toggle | PASS — Recorded browser or fixture evidence: List hid the map while keeping Activity results visible; Map restored the map. |
+| Explore search retry | A failed or delayed nearby search stops loading, explains the failure, preserves the selected location, and offers Retry | PASS — Current controlled production Chromium recovered from provider failure and stalled response body, keeping the selected location and retrying successfully. |
+| Selected activity details | Details appear directly below the selected activity card and stay with that activity | PASS — Recorded browser or fixture evidence: selecting a result showed its description and details immediately beneath its card. |
+| Phone tab overflow | Explore, Saved, Plan, and Trip have no clipped content or horizontal scrolling at phone widths | PASS — Recorded browser or fixture evidence: all four tabs had no horizontal overflow at 320-pixel and 375-pixel viewport widths. |
+| Trip return-to-origin control | The checkbox and label stay together without clipping at phone width | PASS — Recorded browser or fixture evidence: at 320-pixel viewport width, the label remained one flex-aligned control without horizontal overflow. |
+| Layout switcher icon | Only the icon for the alternate layout is shown, and its label names the layout it will switch to | PASS — Recorded browser or fixture evidence: computer mode shows only the phone icon and label; phone mode shows only the computer icon and label. |
 
 ### Case 23: Weekly Forecast and Map-Linked Activity Search
 
@@ -867,11 +883,11 @@ In Demo mode, search Provo, Utah, then search for "museum" in Filter and Sort. C
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Weekly forecast | All seven days appear in one row in a blue-tinted box with thermometer icons and no introductory “The week ahead” heading | Pass: all seven forecast cards appeared in one row with temperature icons; neither “The week ahead” nor “LOCAL FORECAST” appeared, and expanding a day and switching to metric still worked |
-| Search placement | Activity search and its Search activities action are in Filter and Sort, with no separate activity search input beside the location controls | Pass: activity search and its action are in the filter panel; the separate activity input is absent |
-| Results placement | Search results appear below the map and are filtered by the activity search and other selected filters | Pass: the museum result appeared below the map; activity search and opening-hours filters changed the results |
-| Map markers | Each visible result has a numbered pin; map pins and result numbers match, and selecting either selects the same activity | Pass: the one-result museum search showed matching pin and list numbers; clearing the query showed four matching numbered pins and results, with selection synchronized in both directions |
-| Clear activity search | An empty activity search shows nearby places without an activity-category restriction | Pass: clearing the activity search showed four nearby places |
+| Weekly forecast | All seven days appear in one row in a blue-tinted box with thermometer icons and no introductory “The week ahead” heading | PASS — Recorded browser or fixture evidence: all seven forecast cards appeared in one row with temperature icons; neither “The week ahead” nor “LOCAL FORECAST” appeared, and expanding a day and switching to metric still worked. |
+| Search placement | Activity search and its Search activities action are in Filter and Sort, with no separate activity search input beside the location controls | PASS — Recorded browser or fixture evidence: activity search and its action are in the filter panel; the separate activity input is absent. |
+| Results placement | Search results appear below the map and are filtered by the activity search and other selected filters | PASS — Recorded browser or fixture evidence: the museum result appeared below the map; activity search and opening-hours filters changed the results. |
+| Map markers | Each visible result has a numbered pin; map pins and result numbers match, and selecting either selects the same activity | PASS — Recorded browser or fixture evidence: the one-result museum search showed matching pin and list numbers; clearing the query showed four matching numbered pins and results, with selection synchronized in both directions. |
+| Clear activity search | An empty activity search shows nearby places without an activity-category restriction | PASS — Recorded browser or fixture evidence: clearing the activity search showed four nearby places. |
 
 ### Case 24: Compact Filter Groups and Forecast Presentation
 
@@ -879,11 +895,11 @@ In Demo mode, open Filter and Sort and inspect the dropdowns, rating and pricing
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Compact dropdowns | Filter and Sort dropdowns use compact heights and widths while their options remain readable | Pass: all four dropdowns measured 35 pixels high; the three main filters measured 272 pixels wide and the unit selector 128 pixels; all options remained available |
-| Rating section | Minimum rating is enclosed by an outlined Rating group | Pass: the Rating fieldset had a solid outline and contained the minimum-rating control |
-| Pricing section | Maximum price level, maximum exact ticket price, and unknown-price checkbox appear together in an outlined Pricing group | Pass: all three controls appeared inside the bordered Pricing fieldset, and the unknown-price checkbox toggled off and back on |
-| Activity search label | The duplicate visible “Search” label is absent while the input remains accessibly named | Pass: no standalone visible “Search” label remained and the input's accessible name was “Activity search” |
-| Forecast heading | “Weather” titles the box; “LOCAL FORECAST” and “The week ahead” are absent; weekly weather cards and the measurement switch remain available | Pass: “Weather” appeared above all seven forecast cards, without “LOCAL FORECAST” or “The week ahead”; the measurement switch remained available |
+| Compact dropdowns | Filter and Sort dropdowns use compact heights and widths while their options remain readable | PASS — Recorded browser or fixture evidence: all four dropdowns measured 35 pixels high; the three main filters measured 272 pixels wide and the unit selector 128 pixels; all options remained available. |
+| Rating section | Minimum rating is enclosed by an outlined Rating group | PASS — Recorded browser or fixture evidence: the Rating fieldset had a solid outline and contained the minimum-rating control. |
+| Pricing section | Maximum price level, maximum exact ticket price, and unknown-price checkbox appear together in an outlined Pricing group | PASS — Recorded browser or fixture evidence: all three controls appeared inside the bordered Pricing fieldset, and the unknown-price checkbox toggled off and back on. |
+| Activity search label | The duplicate visible “Search” label is absent while the input remains accessibly named | PASS — Recorded browser or fixture evidence: no standalone visible “Search” label remained and the input's accessible name was “Activity search”. |
+| Forecast heading | “Weather” titles the box; “LOCAL FORECAST” and “The week ahead” are absent; weekly weather cards and the measurement switch remain available | PASS — Recorded browser or fixture evidence: “Weather” appeared above all seven forecast cards, without “LOCAL FORECAST” or “The week ahead”; the measurement switch remained available. |
 
 ### Case 25: Opening Date, Map Scrolling, and Saved Search Placement
 
@@ -891,11 +907,11 @@ In Demo mode, open Filter and Sort, enable **Open on selected date**, and inspec
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Opening date group | Enabling the date filter reveals a date selector inside an outlined Opening date group; optional time controls remain in the group | Pass: enabling the checkbox revealed the date selector and both optional time controls inside a solid-outline Opening date fieldset; the date selector accepted Dec 5, 2026 |
-| Unknown-price option | The checkbox is inside the outlined Pricing group and remains operable | Pass: the checkbox was inside Pricing and toggled off and back on |
-| Weather title | The blue forecast box is titled “Weather” without restoring “The week ahead” | Pass: the box displayed “Weather” above seven daily cards and had no “The week ahead” heading |
-| Map scroll behavior | Scrolling the Explore page moves the map upward with the page instead of keeping it fixed | Pass: the map wrapper computed to static positioning and moved upward by 500 pixels when the page scrolled 500 pixels |
-| Saved searches position | Saved searches appear in the sidebar directly below the Start with a place section | Pass: the sidebar children placed the saved-search panel immediately after the location and weather panel |
+| Opening date group | Enabling the date filter reveals a date selector inside an outlined Opening date group; optional time controls remain in the group | PASS — Recorded browser or fixture evidence: enabling the checkbox revealed the date selector and both optional time controls inside a solid-outline Opening date fieldset; the date selector accepted Dec 5, 2026. |
+| Unknown-price option | The checkbox is inside the outlined Pricing group and remains operable | PASS — Recorded browser or fixture evidence: the checkbox was inside Pricing and toggled off and back on. |
+| Weather title | The blue forecast box is titled “Weather” without restoring “The week ahead” | PASS — Recorded browser or fixture evidence: the box displayed “Weather” above seven daily cards and had no “The week ahead” heading. |
+| Map scroll behavior | Scrolling the Explore page moves the map upward with the page instead of keeping it fixed | PASS — Recorded browser or fixture evidence: the map wrapper computed to static positioning and moved upward by 500 pixels when the page scrolled 500 pixels. |
+| Saved searches position | Saved searches appear in the sidebar directly below the Start with a place section | PASS — Recorded browser or fixture evidence: the sidebar children placed the saved-search panel immediately after the location and weather panel. |
 
 ### Case 26: Scheduled Activity Removal
 
@@ -903,9 +919,9 @@ In Demo mode, remove a scheduled activity from the Plan calendar. Check cancella
 
 | Check | Expected result | Actual result |
 |---|---|---|
-| Remove control | Each scheduled activity shows a direct **Remove from plan** control without opening Details | Pass: every scheduled card displayed an accessible Remove from plan button |
-| Cancel removal | Canceling the confirmation leaves the scheduled activity unchanged | Pass: dismissing the confirmation left the scheduled-event count unchanged |
-| Confirm removal | Confirming removes that scheduled occurrence from the plan and route order but leaves its saved activity available | Pass: confirming removed one scheduled occurrence from the Plan calendar; saved-activity records are not modified by the removal handler |
+| Remove control | Each scheduled activity shows a direct **Remove from plan** control without opening Details | PASS — Chromium found the direct Remove from plan button on the calendar card without opening Details. |
+| Cancel removal | Canceling the confirmation leaves the scheduled activity unchanged | PASS — Canceling the confirmation left the scheduled occurrence in storage. |
+| Confirm removal | Confirming removes that scheduled occurrence from the plan and route order but leaves its saved activity available | PASS — Confirmation removed the scheduled occurrence and its route-order ID and retained the saved-activity ID. |
 
 ## Out of scope
 

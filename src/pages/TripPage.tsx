@@ -28,7 +28,7 @@ export function TripPage({ state, demo, onChange, onViewPlan }: Props) {
   const [route, setRoute] = useState<{ key: string; result: RouteResult } | null>(null)
   const [routeError, setRouteError] = useState<{ key: string; message: string } | null>(null)
   const [routeLoadingKey, setRouteLoadingKey] = useState<string | null>(null)
-  const [suggestion, setSuggestion] = useState<{ key: string; order: string[] } | null>(null)
+  const [suggestion, setSuggestion] = useState<{ key: string; order: string[]; durationSeconds: number } | null>(null)
   const [suggestionMessage, setSuggestionMessage] = useState('')
   const [returnToOrigin, setReturnToOrigin] = useState(false)
   const [calendarMessage, setCalendarMessage] = useState('')
@@ -112,8 +112,9 @@ export function TripPage({ state, demo, onChange, onViewPlan }: Props) {
 
   const visibleRoute = route?.key === routeInputKey ? route.result : null
   const visibleRouteError = routeError?.key === routeInputKey ? routeError.message : ''
-  const visibleSuggestion = suggestion?.key === routeInputKey ? suggestion.order : null
+  const visibleSuggestion = suggestion?.key === routeInputKey ? suggestion : null
   const routeLoading = routeLoadingKey === routeInputKey
+  const stopNames = new Map(plan.scheduledActivities.map((activity) => [activity.id, activity.name]))
 
   async function calculateRoutes() {
     const requestId = ++routeRequestId.current
@@ -181,7 +182,18 @@ export function TripPage({ state, demo, onChange, onViewPlan }: Props) {
       if (!next) {
         setSuggestionMessage('Route order suggestions unavailable.')
       } else {
-        setSuggestion({ key: requestKey, order: next })
+        const preview = await routeProvider.getRoute({
+          stops: next.map((id) => stops.find((stop) => stop.id === id)!),
+          travelMode: plan.tripPreferences.travelMode,
+          returnToOrigin,
+        })
+        if (requestId !== suggestionRequestId.current || routeInputKeyRef.current !== requestKey) return
+        const expectedLegs = next.length - (returnToOrigin ? 0 : 1)
+        if (preview.legs.length !== expectedLegs) {
+          setSuggestionMessage('Route order suggestions unavailable.')
+          return
+        }
+        setSuggestion({ key: requestKey, order: next, durationSeconds: preview.totalDurationSeconds })
       }
     } catch {
       if (requestId === suggestionRequestId.current && routeInputKeyRef.current === requestKey) {
@@ -196,7 +208,7 @@ export function TripPage({ state, demo, onChange, onViewPlan }: Props) {
     invalidateRouteState()
     onChange({
       plans: state.plans.map((item) => item.id === plan.id
-        ? { ...item, routeOrderByDate: { ...item.routeOrderByDate, [date]: visibleSuggestion } }
+        ? { ...item, routeOrderByDate: { ...item.routeOrderByDate, [date]: visibleSuggestion.order } }
         : item),
     })
     setSuggestion(null)
@@ -415,6 +427,7 @@ export function TripPage({ state, demo, onChange, onViewPlan }: Props) {
       <div className="trip-workspace">
         <div className="trip-map" aria-label="Trip locations map">
           <ActivityMap
+            showTiles={!demo}
             center={mapCenter}
             radiusMeters={25_000}
             distanceUnit="miles"
@@ -468,6 +481,10 @@ export function TripPage({ state, demo, onChange, onViewPlan }: Props) {
         <button type="button" onClick={() => void requestSuggestion()}>Suggest route order</button>
         {visibleSuggestion && <button type="button" onClick={applySuggestion}>Apply suggested order</button>}
       </div>
+      {visibleSuggestion && <p className="trip-route-status" role="status">
+        Suggested order: {visibleSuggestion.order.map((id) => plan.scheduledActivities.find((activity) => activity.id === id)?.name).join(' → ')}
+        {' · '}{formatDuration(visibleSuggestion.durationSeconds)}
+      </p>}
       <p className="trip-route-status" role="status">
         {routeLoading
           ? 'Loading route data…'
@@ -477,6 +494,17 @@ export function TripPage({ state, demo, onChange, onViewPlan }: Props) {
               ? `Route estimate · ${formatDistance(visibleRoute.totalDistanceMeters)} · ${formatDuration(visibleRoute.totalDurationSeconds)} · ${visibleRoute.legs.length} calculated legs${visibleRoute.unavailableLegs?.length ? ` · ${visibleRoute.unavailableLegs.length} unavailable legs` : ''}`
               : suggestionMessage}
       </p>
+
+      {visibleRoute && (visibleRoute.legs.length > 0 || Boolean(visibleRoute.unavailableLegs?.length)) && (
+        <ul aria-label="Estimated route legs">
+          {visibleRoute.legs.map((leg, index) => (
+            <li key={index}>{stopNames.get(leg.fromStopId)} → {stopNames.get(leg.toStopId)} · {formatDistance(leg.distanceMeters)} · {formatDuration(leg.durationSeconds)}</li>
+          ))}
+          {visibleRoute.unavailableLegs?.map((leg, index) => (
+            <li key={index}>{stopNames.get(leg.fromStopId)} → {stopNames.get(leg.toStopId)} · Route unavailable</li>
+          ))}
+        </ul>
+      )}
 
       <div className="trip-calendar-actions">
         <button type="button" onClick={saveCalendar}>Save selected plan to Google Calendar</button>

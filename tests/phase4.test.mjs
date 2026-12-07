@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createIcs, escapeIcsText } from '../src/domain/calendar.ts'
 import { activityDraft, newPlan } from '../src/domain/planning.ts'
-import { DemoRouteProvider } from '../src/services/routing.ts'
+import { DemoRouteProvider, OpenStreetMapRouteProvider } from '../src/services/routing.ts'
 
 test('ics export uses resolved activity instants and escapes text', () => {
   const plan = newPlan('Plan, one')
@@ -65,4 +65,42 @@ test('route preview does not mutate independent plan route order', () => {
   assert.deepEqual(second.routeOrderByDate, {})
   assert.deepEqual(first.routeOrderByDate, {})
   assert.deepEqual(previewed.routeOrderByDate['2026-12-04'], preview)
+})
+
+test('live adapter fixes only the origin and finds the nine-minute route from the specification matrix', async (t) => {
+  const stops = ['H', 'C', 'B', 'A'].map((id, index) => ({
+    id, coordinates: { latitude: 40, longitude: -112 + index / 100 },
+  }))
+  // The table response is in request order H, C, B, A, and durations are in seconds.
+  const durations = [
+    [0, 720, 480, 120],
+    [1200, 0, 240, 420],
+    [360, 240, 0, 180],
+    [120, 420, 180, 0],
+  ]
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (new URL(url).pathname.startsWith('/table/')) return Response.json({ durations })
+    return Response.json({ routes: [{ legs: [120, 180, 240].map((duration) => ({ duration, distance: 100 })) }] })
+  })
+  const request = { stops, travelMode: 'driving', returnToOrigin: false }
+  const provider = new OpenStreetMapRouteProvider()
+  const order = await provider.suggestOrder(request)
+  assert.deepEqual(order, ['H', 'A', 'B', 'C'])
+  assert.deepEqual(stops.map((stop) => stop.id), ['H', 'C', 'B', 'A'])
+  const preview = await provider.getRoute({ ...request, stops: order.map((id) => stops.find((stop) => stop.id === id)) })
+  assert.equal(preview.totalDurationSeconds, 540)
+  assert.deepEqual(await provider.suggestOrder({ ...request, returnToOrigin: true }), ['H', 'A', 'C', 'B'])
+})
+
+test('an unavailable driving leg is identified and excluded from totals', async (t) => {
+  const stops = ['H', 'A', 'B'].map((id, index) => ({
+    id, coordinates: { latitude: 40, longitude: -112 + index / 100 },
+  }))
+  t.mock.method(globalThis, 'fetch', async () => Response.json({
+    routes: [{ legs: [{ distance: 1200, duration: 150 }, null] }],
+  }))
+  const route = await new OpenStreetMapRouteProvider().getRoute({ stops, travelMode: 'driving', returnToOrigin: false })
+  assert.equal(route.totalDurationSeconds, 150)
+  assert.equal(route.totalDistanceMeters, 1200)
+  assert.deepEqual(route.unavailableLegs, [{ fromStopId: 'A', toStopId: 'B' }])
 })
