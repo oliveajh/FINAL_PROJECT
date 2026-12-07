@@ -183,3 +183,7 @@
 - Asked to pull the latest changes from GitHub and summarize teammate updates.
 - Pulled `origin/main` and compared the history with the previous teammate update at `174c052`. Only Hanna’s prompt-log commits followed that update.
 - The pull confirmed that local `main` was already current at `fa87d6f`. No teammate changes came in and no calculations changed or required validation.
+
+- Asked where to access the website link a teammate published.
+- Found Olivea’s GitHub Pages URL, https://oliveajh.github.io/FINAL_PROJECT/, in the project log and deployment configuration.
+- The public URL returned HTTP 200. No application calculations changed.
