@@ -1,5 +1,7 @@
 # Final specification validation
 
+The [December 9, 2026 release verification](./FINAL_SUBMISSION_VALIDATION.md#december-9-2026-release-verification) records the published Live and Demo workflows for the search and map fixes.
+
 Audit date is December 6, 2026. The original requirements and expected results remain in [spec.md](spec.md#validation-plan). Every validation row has a classification. An entry marked NOT TESTED may contain partial evidence, with the missing part identified. A controlled or Demo result applies only to that setup.
 
 ## Coverage and evidence

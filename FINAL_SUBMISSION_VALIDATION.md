@@ -1,6 +1,13 @@
 # Final submission validation
 
-## Validation outcome
+## December 9, 2026 release verification
+
+- The [GitHub Pages release workflow](https://github.com/oliveajh/FINAL_PROJECT/actions/runs/48392893000) built and deployed application commit `91d0e9a16e3fc6d1269910fff7d6725f41ef10ca`. The [published site](https://oliveajh.github.io/FINAL_PROJECT/) returned HTTP 200 and served `index-DYpwddba.js`.
+- **Live Chromium workflow.** Provo, Utah returned Geoapify suggestions in 465 milliseconds and 23 nearby places. All five Geoapify places requests returned HTTP 200 in 894–1,262 milliseconds. Open-Meteo and OpenStreetMap also returned HTTP 200. Saved Los Hermanos and Mo’ Bettahs to a named list, scheduled both in one plan, opened Trip, and calculated an 8.5-mile, 15-minute driving route using live OSRM (HTTP 200 in 420 milliseconds). The downloaded `.ics` contained both events.
+- **Demo Chromium workflow.** Demo displayed detailed OpenStreetMap tiles online. Disconnecting switched to the bundled Census map with markers and attribution, with the caption below the map. Searched Provo, saved Museum of Art to a list, scheduled it, calculated a 3.3-mile, 7-minute Demo route, and exported the activity in an `.ics` file with zero external requests while offline. The calendar simulation reported that no real event was created. Exiting Demo preserved the live plan.
+- **Local and source checks.** The README documents the authorized origin `http://localhost:5173`. The release passed all 69 automated tests, TypeScript checking, lint, production build, and whitespace checks. The staged scan found no environment files or credential patterns, and neither configured Geoapify key appears in the release diff. `spec.md` is unchanged. The production JavaScript bundle remains above the 500-kilobyte warning threshold.
+
+## Prior submission validation outcome
 
 The original audit has **161 checks: 126 PASS, 2 FAIL, 22 BLOCKED, and 11 NOT TESTED**. After the approved scope revision, **19 checks are archived** and **142 checks remain in scope: 132 PASS, 0 FAIL, 2 BLOCKED, and 8 NOT TESTED**. The preserved audit remains in [FINAL_VALIDATION_REPORT.md](./FINAL_VALIDATION_REPORT.md); active outcomes and evidence are recorded in [spec.md](./spec.md).
 
