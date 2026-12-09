@@ -298,7 +298,7 @@ export function TripPage({ state, demo, onChange, onViewPlan }: Props) {
       <div className="trip-workspace">
         <div className="trip-map" aria-label="Trip locations map">
           <ActivityMap
-            showTiles={!demo}
+            demo={demo}
             center={mapCenter}
             radiusMeters={25_000}
             distanceUnit="miles"

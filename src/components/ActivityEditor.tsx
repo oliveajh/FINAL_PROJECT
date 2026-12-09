@@ -10,7 +10,7 @@ import {
 } from '../domain/planning'
 import { replacementQuote } from '../domain/quotes'
 import { searchDemoLocations } from '../demo/demo-data'
-import { geocodeLocation } from '../services/openstreetmap'
+import { geocodeLocation } from '../services/location-search'
 import { refreshActivityOffers } from '../services/pricing'
 import { DisplayPrice } from './DisplayPrice'
 import { money } from './currency-context'

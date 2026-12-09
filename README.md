@@ -5,7 +5,7 @@ Website: https://oliveajh.github.io/FINAL_PROJECT/
 
 ## Explore and Saved build
 
-Explore uses Photon for location lookup, Geoapify for the live pilot when its origin-restricted browser key is configured, and Overpass as the manual fallback. Live searches are limited to a 50-kilometer radius. Geoapify samples the area using a center query and, when capped, up to four directional queries; provider result limits and failed subqueries are disclosed. Results are not a complete list of nearby activities. The map scrolls with the page; category and local name/type filters, sorting, and activity details work on the fetched dataset. Explicitly tagged hiking routes can appear as **Hikes and trails**; generic paths are not assumed to be hikes, and availability depends on provider coverage. Open-Meteo provides forecasts. Public geocoding, place-search, routing, weather, currency-rate, and map-tile services require an internet connection and may throttle requests or be temporarily unavailable. The map displays OpenStreetMap attribution.
+Explore uses Geoapify for location lookup and nearby activities when its origin-restricted browser key is authorized. City lookup can fall back to Open-Meteo or Photon, and nearby activities can fall back to Overpass. Live searches are limited to a 50-kilometer radius. Geoapify samples the area using a center query and, when capped, up to four directional queries; provider result limits and failed subqueries are disclosed. Results are not a complete list of nearby activities. The map scrolls with the page; category and local name/type filters, sorting, and activity details work on the fetched dataset. Explicitly tagged hiking routes can appear as **Hikes and trails**; generic paths are not assumed to be hikes, and availability depends on provider coverage. Open-Meteo provides forecasts. Public geocoding, place-search, routing, weather, currency-rate, and map-tile services require an internet connection and may throttle requests or be temporarily unavailable. The map displays OpenStreetMap attribution.
 
 Google Maps and Places are not used. Live Google Calendar synchronization and reconciliation, live supplier ticket pricing, and live walking, bicycling, and transit routing are outside this submission. The Trip page retains its built-in itinerary, budget and live driving routes, and exports one-time `.ics` calendar files. Other travel modes remain available in Demo. Live ratings and venue price levels are not supplied by the current discovery sources; rating and price controls appear only when the current data includes those fields. Descriptions, opening hours, websites and Wikidata enrichment are optional and appear only when supplied. Currency conversion and user-entered expense estimates remain available.
 
@@ -79,15 +79,16 @@ area. Search errors and partial results can be retried from Explore.
 ### Activity discovery and GitHub Pages
 
 Geoapify is the default when a browser key is configured. Explore displays the
-active provider. **Use Overpass fallback** reruns the current location search
-with Overpass. With no key configured, Explore starts on Overpass. Both live
+active provider. A failed Geoapify request falls back to Overpass.
+**Use Overpass fallback** reruns the current location search with Overpass. With no key configured, Explore starts on Overpass. Both live
 providers enforce the 50-kilometer radius limit. Demo uses bundled data independently
 of both providers.
 
 For local use, add `VITE_GEOAPIFY_API_KEY` to the ignored `.env.local` and restart
-Vite. Use a separate Free-plan key restricted to your exact local origin, such
-as `http://localhost:5173`. Add `?places=overpass` to the URL to start on Overpass
-for testing.
+Vite. The authorized local origin is `http://localhost:5173`. Open
+`http://localhost:5173/FINAL_PROJECT/` and keep Vite on port 5173. The local
+and GitHub Pages builds use separate origin-restricted browser keys.
+Add `?places=overpass` to the URL to start on Overpass for testing.
 
 For GitHub Pages:
 
@@ -136,3 +137,12 @@ The published app is at <https://oliveajh.github.io/FINAL_PROJECT/>. See
   `NEAR_ME_TEST_URL=http://localhost:5173/FINAL_PROJECT/ node tests/explore.browser.mjs --geoapify`.
   Set `NEAR_ME_WEBDRIVER` as above for Safari, or add `--live` for real provider
   smoke checks. The controlled test intercepts provider requests in the browser.
+
+Live location lookup uses Geoapify when authorized. For city and postal-code
+lookups, the app can fall back to Open-Meteo before trying Photon. Open-Meteo uses
+using [GeoNames data](https://www.geonames.org/) under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The app formats
+provider results for display. Demo maps use OpenStreetMap tiles when available and fall back to simplified
+roads and water from
+[U.S. Census Bureau TIGERweb](https://tigerweb.geo.census.gov/tigerwebmain/TIGERweb_main.html)
+for the bundled Demo locations.

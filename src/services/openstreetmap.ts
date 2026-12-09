@@ -12,7 +12,7 @@ export const maximumOverpassRadius = maximumLiveRadiusMeters
 
 export async function geocodeLocation(query: string, signal?: AbortSignal): Promise<SearchLocation[]> {
   const parameters = new URLSearchParams({ q: query, limit: '5' })
-  const data = await requestJson(photonUrl + '?' + parameters, { signal }, 'Location search', 12_000, (response) => {
+  const data = await requestJson(photonUrl + '?' + parameters, { signal }, 'Location search', 4_000, (response) => {
     if (!response.ok) throw new Error('Location search is temporarily unavailable. Please try again.')
   })
   if (!isFeatureCollection(data)) throw new Error('Location search returned an unexpected response.')

@@ -1049,6 +1049,12 @@ button:disabled {
   margin: 0;
 }
 
+.osm-map-frame {
+  overflow: hidden;
+  border: 1px solid #d5d0bf;
+  border-radius: 0.55rem;
+}
+
 .google-map-frame,
 .demo-map-frame,
 .map-empty {
@@ -1065,11 +1071,12 @@ button:disabled {
   height: min(68vh, 46rem);
   min-height: 28rem;
 }
+.openstreetmap-map.offline-basemap { background: #f1eddf; }
 .explore-mobile-view-controls { display: none; }
 .osm-activity-marker { background: transparent; border: 0; }
 .osm-activity-marker span { display: grid; width: 28px; height: 28px; place-items: center; border: 2px solid #fff; border-radius: 50%; background: #be6243; color: #fff; font-weight: 800; box-shadow: 0 1px 5px #17232c80; }
 .osm-activity-marker.is-selected span { background: #28333d; transform: scale(1.15); }
-.osm-map-caption { position: absolute; inset: auto 0 0; padding: .35rem .6rem; background: #fff; font-size: .75rem; }
+.osm-map-caption { padding: .35rem .6rem; background: #fff; font-size: .75rem; }
 
 .map-empty,
 .map-setup-message,

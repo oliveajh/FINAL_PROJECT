@@ -27,7 +27,8 @@ import { CurrencyContext } from '../components/currency-context'
 import { QuoteDetails } from '../components/ActivityEditor'
 import { PlaceInfo } from '../components/PlaceInfo'
 import { WeatherPanel } from '../components/WeatherPanel'
-import { geocodeLocation, maximumOverpassRadius, searchOpenStreetMap } from '../services/openstreetmap'
+import { maximumOverpassRadius, searchOpenStreetMap } from '../services/openstreetmap'
+import { geocodeLocation } from '../services/location-search'
 import { geoapifyKey, searchGeoapify } from '../services/geoapify'
 import { loadWeatherForecast } from '../services/open-meteo'
 import { currencyForCountry, formatCurrencyInput } from '../domain/currency'
@@ -346,14 +347,33 @@ export function ExplorePage({
     pendingPlacesKey.current = placesKey
     setIsSearching(true)
     try {
-      const search = useGeoapifyForSearch ? searchGeoapify : searchOpenStreetMap
-      const response = await search({ center: activeLocation, radiusMeters: Math.min(requestRadius, maximumOverpassRadius),
-        distribute: useGeoapifyForSearch, activityQuery: useGeoapifyForSearch ? undefined : query || undefined }, request.signal)
+      const searchPlaces = async (geoapify: boolean) => {
+        const providerRadius = geoapify ? requestRadius : radiusToMeters(activeFilters.radius, activeFilters.distanceUnit) + milesToMeters(5)
+        const search = geoapify ? searchGeoapify : searchOpenStreetMap
+        const response = await search({ center: activeLocation, radiusMeters: Math.min(providerRadius, maximumOverpassRadius),
+          distribute: geoapify, activityQuery: geoapify ? undefined : query || undefined }, request.signal)
+        return { ...response, center, query, requestRadius: providerRadius }
+      }
+
+      let usedGeoapify = useGeoapifyForSearch
+      let next
+      try {
+        next = await searchPlaces(usedGeoapify)
+      } catch (primaryError) {
+        if (!usedGeoapify || request.signal.aborted) throw primaryError
+        try {
+          next = await searchPlaces(false)
+          usedGeoapify = false
+        } catch {
+          throw primaryError
+        }
+      }
       if (request.signal.aborted) return
-      const next = { ...response, center, query, requestRadius }
+      if (usedGeoapify !== useGeoapifyForSearch) setPreferGeoapify(false)
+      const actualCacheKey = placeCacheKey(center, usedGeoapify, query)
       const cache = activityCache.current
-      cache.delete(cacheKey)
-      cache.set(cacheKey, next)
+      cache.delete(actualCacheKey)
+      cache.set(actualCacheKey, next)
       if (cache.size > 12) cache.delete(cache.keys().next().value!)
       setDataset(next)
     } catch (error) {
@@ -706,7 +726,7 @@ export function ExplorePage({
           </div>
           <div className="map-display">
             <ActivityMap
-              showTiles={!demoMode}
+              demo={demoMode}
               center={location}
               distanceUnit={filters.distanceUnit}
               onSelectPlace={setSelectedPlaceId}

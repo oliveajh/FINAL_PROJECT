@@ -65,6 +65,10 @@ async function connect() {
       return result.result.value
     },
     screenshot: async () => (await send('Page.captureScreenshot', { format: 'png' })).data,
+    async setOffline(offline) {
+      await send('Network.enable')
+      await send('Network.emulateNetworkConditions', { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 })
+    },
     async close() {
       socket.close()
       await fetch(origin + '/json/close/' + target.id)
@@ -80,22 +84,24 @@ function installFixtures(points) {
     originalTimeout(callback, state.fail === 'body' && [14_000, 10_000, 25_000].includes(delay) ? 120 : delay, ...args)
   window.fetch = async (input, options) => {
     const url = new URL(typeof input === 'string' ? input : input.url, location.href)
-    if (url.hostname.includes('photon')) {
-      const query = url.searchParams.get('q')
+    const usesGeoapifyGeocoding = url.hostname === 'api.geoapify.com' && url.pathname === '/v1/geocode/search'
+    if (usesGeoapifyGeocoding || url.hostname.includes('photon')) {
+      const query = url.searchParams.get(usesGeoapifyGeocoding ? 'text' : 'q')
       state.calls.push(['geocode', query])
       if (state.fail === 'geocode') return new Response('', { status: 503 })
       // A delayed outcome that deliberately ignores abort exercises UI response ownership.
       if (state.slow === query) await new Promise((resolve) => setTimeout(resolve, 700))
       const point = points[query]
       return Response.json({ features: point ? [{
-        geometry: { coordinates: [point[1], point[0]] }, properties: { name: query },
+        geometry: { coordinates: [point[1], point[0]] },
+        properties: { name: query, formatted: query, lat: point[0], lon: point[1] },
       }] : [] })
     }
     if (url.hostname === 'api.geoapify.com') {
       const [, lat, radius] = url.searchParams.get('filter').slice('circle:'.length).split(',').map(Number)
       const city = Object.keys(points).find((name) => points[name][0] === lat)
       state.calls.push(['geoapify', city, radius])
-      if (state.fail === 'activities') return new Response('', { status: 503 })
+      if (state.fail === 'activities' || state.fail === 'geoapify-only') return new Response('', { status: 503 })
       if (state.fail === 'quota') return new Response('', { status: 429 })
       if (state.fail === 'permission') return new Response('', { status: 403 })
       const [latitude, longitude] = points[city]
@@ -117,7 +123,7 @@ function installFixtures(points) {
       const radius = circle ? Number(circle[1]) : (Number(box[3]) - Number(box[1])) / 2 * Math.PI / 180 * 6_371_008.8
       const city = Object.keys(points).find((name) => Math.abs(points[name][0] - latitude) < .000001)
       state.calls.push(['activities', city, radius, query])
-      if (state.fail === 'activities') return new Response('', { status: 503 })
+      if (['activities', 'quota', 'permission'].includes(state.fail)) return new Response('', { status: 503 })
       if (state.fail === 'body') return {
         ok: true, status: 200, json: () => new Promise((_resolve, reject) => {
           options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true })
@@ -309,6 +315,11 @@ try {
       await click('Use Geoapify')
       await waitFor(visible('Powered by Geoapify'))
       await waitFor(result('Salt Lake City Museum'))
+      await evaluate("window.searchFixture.fail = 'geoapify-only'")
+      await search('New York')
+      await waitFor(visible('Overpass fallback'))
+      await waitFor(result('New York Museum'))
+      assert.equal(await evaluate("Boolean(document.querySelector('.activity-results [role=alert]'))"), false)
       console.log('Controlled Geoapify browser acceptance passed in ' + (webdriver ? 'Safari' : 'Chromium'))
     } else if (baselineLock) {
       await evaluate("window.searchFixture.slow = 'New York'")
@@ -335,6 +346,8 @@ try {
       assert.equal(await evaluate(result('Hike Test Location Park')), false)
       await input('#activity-category', '')
       await click('Close')
+      await search('Salt Lake City')
+      await waitFor(result('Salt Lake City Park'))
       await filters()
       const beforeSort = await evaluate('window.searchFixture.calls.length')
       await input('#sort-results', 'alphabetical')
@@ -406,11 +419,20 @@ try {
       assert.equal(await evaluate(result('London Museum')), false)
       if (await evaluate("Boolean(document.querySelector('.filter-panel'))")) await click('Close')
 
+      await browser.setOffline?.(true)
       await click('Try Demo')
       const calls = await evaluate('window.searchFixture.calls.length')
       await search('Provo')
       await waitFor(result('Museum of Art'))
       assert.equal(await evaluate('window.searchFixture.calls.length'), calls)
+      await waitFor("document.querySelector('.leaflet-offline-geography-pane path')")
+      if (browser.setOffline) assert.equal(await evaluate("document.querySelectorAll('.leaflet-tile').length"), 0)
+      const mapLayout = await evaluate(`(() => {
+        const caption = document.querySelector('.osm-map-caption').getBoundingClientRect()
+        const attribution = document.querySelector('.leaflet-control-attribution').getBoundingClientRect()
+        return { captionTop: caption.top, attributionBottom: attribution.bottom }
+      })()`)
+      assert.ok(mapLayout.captionTop >= mapLayout.attributionBottom, JSON.stringify(mapLayout))
       await filters()
       assert.equal(await evaluate("[...document.querySelector('#activity-category').options].some(option => option.value === 'hiking' && option.textContent === 'Hikes and trails')"), true)
       await input('#activity-category', 'hiking')
@@ -442,7 +464,9 @@ try {
       assert.deepEqual(await evaluate("[...document.querySelectorAll('.plan-event-title')].map(item => item.textContent.trim())"), existingPlan.activities)
       await click('Saved')
       await waitFor(visible('Provo River Parkway'))
+      await browser.setOffline?.(false)
       await click('Exit Demo')
+      await click('Explore')
       await search('London')
       await waitFor(result('London Museum'))
       console.log('Production browser acceptance passed in ' + (webdriver ? 'Safari' : 'Chromium'))
